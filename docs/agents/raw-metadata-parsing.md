@@ -343,7 +343,7 @@ shows them.
   GR III, GR IIIx): every one matches.
 - The note's own JPEG (0x0002 `PreviewImageSize`, 0x0003
   `PreviewImageLength`, 0x0004 `PreviewImageStart`, note-relative) is
-  720x480 on all nine samples, under the 1280 px preview floor, so it could
+  720x480 on all nine samples, under the 1600 px preview width (`PREVIEW_MIN_WIDTH`), so it could
   only make the thumbnail. It is not read: the thumbnail, the preview and
   the 1:1 view all come from the full-size JPEG, as on a RAF. Measured once
   on 2026-11-29 on a shared Windows host, pass 1 cost 44.5 ms per file on

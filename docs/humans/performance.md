@@ -125,7 +125,7 @@ The Pentax and Ricoh GR DNGs carry no small JPEG preview: their one JPEG is
 the full-size one (6000x4000 to 7360x4912, 2.9 to 6.4MB on the samples), so
 like a RAF every thumbnail and every preview decodes it. Their Pentax
 MakerNote also holds a 720x480 JPEG (13 to 57KB), too small to be the
-preview (under the 1280 px floor), which could only make the thumbnail.
+preview (under the 1600 px `PREVIEW_MIN_WIDTH`), which could only make the thumbnail.
 
 Measured once each on 2026-11-29 on Windows 11 (i7-13700) with a release
 build of `crates/cli`, one thread, warm, on a folder of the nine Pentax /
