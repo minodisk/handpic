@@ -142,8 +142,10 @@ const SCHEMA_VERSION: i64 = 28;
 /// `CropHiSpeed` / `CropArea`); a re-extracted row resets
 /// `faces_extractor`, so pass 2 re-scores it too. `15` reads the lens name of
 /// Pentax and Ricoh DNGs out of the Pentax MakerNote they write as
-/// `DNGPrivateData`, so their rows gain a `lens_model`.
-const EXTRACTOR_VERSION: i64 = 15;
+/// `DNGPrivateData`, so their rows gain a `lens_model`. `16` reads the
+/// shooting settings out of IFD0 when a DNG has no ExifIFD (the Android
+/// phone DNGs) and the Leica M10's aperture out of its MakerNote.
+const EXTRACTOR_VERSION: i64 = 16;
 
 /// The version of what the second pass, `handpic_core::scan::extract_analysis`,
 /// produces, stored on every `files` row as `faces_extractor` next to its

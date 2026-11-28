@@ -64,6 +64,11 @@ const TAG_LEICA_FOCUS_DISTANCE: u16 = 0x0304;
 /// container's byte order.
 const LEICA_HEADER: &[u8] = b"LEICA\0";
 const LEICA_HEADER_LEN: usize = 8;
+/// The version bytes of the M10 / Q2 note (exiftool's `MakerNoteLeica9`),
+/// the one note whose `FNumber` is read.
+const LEICA_NOTE_VERSION_9: &[u8] = b"\x02\x00";
+/// Leica MakerNote `FNumber`, an SLONG in thousandths.
+const TAG_LEICA_F_NUMBER: u16 = 0x035a;
 /// Leica MakerNote `PreviewImage`, an UNDEFINED JPEG whose value is its file
 /// offset: 1472x976 on the M (Typ 240) and the M Monochrom (Typ 246), whose
 /// strips hold only a 160x120 one.
@@ -93,6 +98,7 @@ const TYPE_UNDEFINED: u16 = 7;
 const TYPE_SHORT: u16 = 3;
 const TYPE_LONG: u16 = 4;
 const TYPE_RATIONAL: u16 = 5;
+const TYPE_SLONG: u16 = 9;
 const TYPE_SRATIONAL: u16 = 10;
 
 /// Location of one embedded image inside an ARW.
@@ -470,25 +476,9 @@ fn byte(t: &Tiff, entry: &Entry) -> Option<u8> {
     (typ == TYPE_BYTE && count == 1).then_some(inline_bytes(t, value)[0])
 }
 
-/// Follow IFD0 -> ExifIFD (0x8769) -> MakerNote (0x927c) for the shooting
-/// settings and the focus point. Any of the three may be absent, which is not
-/// an error; an offset pointing outside the container is.
-fn exif(t: &Tiff, ifd0: &[Entry]) -> Result<Shot> {
-    let mut shot = Shot::default();
-    for e in ifd0 {
-        match e.0 {
-            TAG_MAKE => shot.make = ascii(t, e)?,
-            TAG_MODEL => shot.model = ascii(t, e)?,
-            _ => {}
-        }
-    }
-
-    let Some((at, _)) = find(ifd0, TAG_EXIF_IFD) else {
-        return Ok(shot);
-    };
-    let (exif_ifd, _) = read_ifd(t, at as usize)?;
-
-    for e in &exif_ifd {
+/// Fill the shooting settings out of one IFD's entries.
+fn shooting(t: &Tiff, entries: &[Entry], shot: &mut Shot) -> Result<()> {
+    for e in entries {
         match e.0 {
             TAG_DATE_TIME_ORIGINAL => shot.capture_time = ascii(t, e)?,
             TAG_SUB_SEC_TIME_ORIGINAL => shot.subsec = ascii(t, e)?,
@@ -506,6 +496,34 @@ fn exif(t: &Tiff, ifd0: &[Entry]) -> Result<Shot> {
             _ => {}
         }
     }
+    Ok(())
+}
+
+/// Follow IFD0 -> ExifIFD (0x8769) -> MakerNote (0x927c) for the shooting
+/// settings and the focus point. Any of the three may be absent, which is not
+/// an error; an offset pointing outside the container is. The shooting
+/// settings are read out of IFD0 first, where TIFF/EP allows them and the
+/// phone DNGs with no ExifIFD write them, then out of the ExifIFD, whose
+/// values win.
+fn exif(t: &Tiff, ifd0: &[Entry]) -> Result<Shot> {
+    let mut shot = Shot::default();
+    for e in ifd0 {
+        match e.0 {
+            TAG_MAKE => shot.make = ascii(t, e)?,
+            TAG_MODEL => shot.model = ascii(t, e)?,
+            _ => {}
+        }
+    }
+    shooting(t, ifd0, &mut shot)?;
+
+    let Some((at, _)) = find(ifd0, TAG_EXIF_IFD) else {
+        if shot.f_number.is_some() {
+            shot.estimated_f_number = None;
+        }
+        return Ok(shot);
+    };
+    let (exif_ifd, _) = read_ifd(t, at as usize)?;
+    shooting(t, &exif_ifd, &mut shot)?;
 
     let maker = maker_note_ifd(t, &exif_ifd, shot.make.as_deref())?;
     shot.focus_mode = maker
@@ -571,7 +589,11 @@ fn exif(t: &Tiff, ifd0: &[Entry]) -> Result<Shot> {
     if shot.f_number.is_some() {
         shot.estimated_f_number = None;
     }
-    shot.focus_distance_mm = leica_focus_distance(t, &exif_ifd)?;
+    let leica = leica_note(t, &exif_ifd)?;
+    shot.focus_distance_mm = leica.focus_distance_mm;
+    if shot.f_number.is_none() && shot.estimated_f_number.is_none() {
+        shot.estimated_f_number = leica.f_number;
+    }
     shot.focus = shot.focus.or(sigma_af_point(
         t,
         &exif_ifd,
@@ -582,27 +604,44 @@ fn exif(t: &Tiff, ifd0: &[Entry]) -> Result<Shot> {
     Ok(shot)
 }
 
-/// `FocusDistance` out of a Leica MakerNote. Only the one tag is read: the
-/// note's own `FNumber` is 1.0 on M-mount lenses and is not trusted. The
-/// note's IFD is in the container's byte order: big-endian in an M (Typ 240)
-/// DNG, little-endian in an M10 one.
-fn leica_focus_distance(t: &Tiff, exif_ifd: &[Entry]) -> Result<Option<u32>> {
+/// What `leica_note` reads out of a Leica MakerNote.
+#[derive(Default)]
+struct LeicaNote {
+    focus_distance_mm: Option<u32>,
+    /// The note's `FNumber`, from a `02 00` note only.
+    f_number: Option<f64>,
+}
+
+/// `FocusDistance` and, from an M10 / Q2 (`02 00`) note, `FNumber` out of a
+/// Leica MakerNote. The M11-P's note carries 1.0 in `FNumber` on M-mount
+/// lenses, so the caller takes it only when the ExifIFD has neither
+/// `FNumber` nor `ApertureValue` (the M10's case). The note's IFD is in the
+/// container's byte order: big-endian in an M (Typ 240) DNG, little-endian in
+/// an M10 one.
+fn leica_note(t: &Tiff, exif_ifd: &[Entry]) -> Result<LeicaNote> {
     let Some(entry) = exif_ifd.iter().find(|e| e.0 == TAG_MAKER_NOTE) else {
-        return Ok(None);
+        return Ok(LeicaNote::default());
     };
     let (at, count) = (entry.1 as usize, entry.3 as usize);
-    if count <= LEICA_HEADER_LEN
-        || !t
-            .bytes(at, count)
-            .is_ok_and(|note| note.starts_with(LEICA_HEADER))
-    {
-        return Ok(None);
-    }
+    let Some(version_9) = t
+        .bytes(at, count)
+        .ok()
+        .filter(|note| count > LEICA_HEADER_LEN && note.starts_with(LEICA_HEADER))
+        .map(|note| &note[LEICA_HEADER.len()..LEICA_HEADER_LEN] == LEICA_NOTE_VERSION_9)
+    else {
+        return Ok(LeicaNote::default());
+    };
     let (note, _) = read_ifd(t, at + LEICA_HEADER_LEN)?;
-    Ok(note
-        .iter()
-        .find(|e| e.0 == TAG_LEICA_FOCUS_DISTANCE)
-        .and_then(|e| integer(t, e)))
+    let entry = |tag: u16| note.iter().find(|e| e.0 == tag);
+    Ok(LeicaNote {
+        focus_distance_mm: entry(TAG_LEICA_FOCUS_DISTANCE).and_then(|e| integer(t, e)),
+        f_number: entry(TAG_LEICA_F_NUMBER)
+            .filter(|_| version_9)
+            .filter(|e| e.2 == TYPE_SLONG && e.3 == 1)
+            .map(|e| e.1 as i32)
+            .filter(|&v| v > 0)
+            .map(|v| f64::from(v) / 1000.0),
+    })
 }
 
 /// The AF point out of a Sigma BF MakerNote, on the
@@ -1313,6 +1352,82 @@ pub(crate) mod tests {
         assert_eq!(shot.focal_length, None);
     }
 
+    /// The shooting tags of an Android `DngCreator` DNG, in IFD0 with no
+    /// ExifIFD.
+    fn ifd0_shooting_entries(rationals_at: usize, date_at: usize) -> Vec<(u16, u16, u32, u32)> {
+        vec![
+            (TAG_EXPOSURE_TIME, TYPE_RATIONAL, 1, rationals_at as u32),
+            (TAG_F_NUMBER, TYPE_RATIONAL, 1, (rationals_at + 8) as u32),
+            (TAG_ISO, TYPE_SHORT, 1, 50),
+            (
+                TAG_DATE_TIME_ORIGINAL,
+                TYPE_ASCII,
+                DATE.len() as u32,
+                date_at as u32,
+            ),
+            (
+                TAG_FOCAL_LENGTH,
+                TYPE_RATIONAL,
+                1,
+                (rationals_at + 16) as u32,
+            ),
+        ]
+    }
+
+    #[test]
+    fn reads_the_shooting_settings_out_of_ifd0_without_an_exif_ifd() {
+        let rationals_at = 8 + ifd_len(5);
+        let date_at = rationals_at + 24;
+        let mut buf = tiff(&ifd0_shooting_entries(rationals_at, date_at));
+        for v in [2_597_402u32, 1_000_000_000, 22, 10, 38, 10] {
+            buf.extend_from_slice(&v.to_le_bytes());
+        }
+        buf.extend_from_slice(DATE);
+
+        let shot = parse(&buf).unwrap().shot;
+        assert_eq!(
+            shot.exposure_time,
+            Some(Rational {
+                num: 2_597_402,
+                den: 1_000_000_000
+            })
+        );
+        assert_eq!(shot.f_number, Some(Rational { num: 22, den: 10 }));
+        assert_eq!(shot.iso, Some(50));
+        assert_eq!(shot.focal_length, Some(Rational { num: 38, den: 10 }));
+        assert_eq!(shot.capture_time.as_deref(), Some("2026:09:13 09:23:33"));
+        assert!(shot.estimated_f_number.is_none());
+    }
+
+    #[test]
+    fn an_exif_ifd_value_wins_over_ifd0s() {
+        let rationals_at = 8 + ifd_len(6);
+        let date_at = rationals_at + 24;
+        let exif_at = date_at + DATE.len();
+        let exif_rationals_at = exif_at + ifd_len(2);
+        let mut entries = ifd0_shooting_entries(rationals_at, date_at);
+        entries.push((TAG_EXIF_IFD, TYPE_LONG, 1, exif_at as u32));
+        let mut buf = tiff(&entries);
+        for v in [1u32, 100, 22, 10, 38, 10] {
+            buf.extend_from_slice(&v.to_le_bytes());
+        }
+        buf.extend_from_slice(DATE);
+        assert_eq!(buf.len(), exif_at);
+        buf.extend_from_slice(&ifd(&[
+            (TAG_F_NUMBER, TYPE_RATIONAL, 1, exif_rationals_at as u32),
+            (TAG_ISO, TYPE_SHORT, 1, 400),
+        ]));
+        for v in [4u32, 1] {
+            buf.extend_from_slice(&v.to_le_bytes());
+        }
+
+        let shot = parse(&buf).unwrap().shot;
+        assert_eq!(shot.f_number, Some(Rational { num: 4, den: 1 }));
+        assert_eq!(shot.iso, Some(400));
+        assert_eq!(shot.exposure_time, Some(Rational { num: 1, den: 100 }));
+        assert_eq!(shot.focal_length, Some(Rational { num: 38, den: 10 }));
+    }
+
     #[test]
     fn no_exif_ifd_leaves_every_field_none() {
         let a = parse(&tiff(&[(TAG_ORIENTATION, 3, 1, 1)])).unwrap();
@@ -1562,6 +1677,82 @@ pub(crate) mod tests {
         assert_eq!(shot.focus_distance_mm, Some(921));
         assert!(shot.focus.is_none());
         assert!(shot.af_tracking.is_none() && shot.focus_frame.is_none());
+    }
+
+    /// A Leica-made TIFF whose ExifIFD holds a MakerNote of the given
+    /// version bytes with `FNumber` as an SLONG of `f_number`, and an
+    /// `ApertureValue` of `av` when given.
+    fn tiff_with_leica_f_number(
+        version: [u8; 2],
+        f_number: i32,
+        av: Option<(u32, u32)>,
+    ) -> Vec<u8> {
+        let mut note = b"LEICA\0".to_vec();
+        note.extend_from_slice(&version);
+        note.extend_from_slice(&ifd(&[(
+            TAG_LEICA_F_NUMBER,
+            TYPE_SLONG,
+            1,
+            f_number as u32,
+        )]));
+        let make = b"Leica Camera AG\0";
+        let exif_entries = 1 + usize::from(av.is_some());
+        let exif_at = 8 + ifd_len(2);
+        let maker_at = exif_at + ifd_len(exif_entries);
+        let make_at = maker_at + note.len();
+        let av_at = make_at + make.len();
+        let mut buf = tiff(&[
+            (TAG_MAKE, TYPE_ASCII, make.len() as u32, make_at as u32),
+            (TAG_EXIF_IFD, TYPE_LONG, 1, exif_at as u32),
+        ]);
+        let mut exif = vec![(
+            TAG_MAKER_NOTE,
+            TYPE_UNDEFINED,
+            note.len() as u32,
+            maker_at as u32,
+        )];
+        if av.is_some() {
+            exif.push((TAG_APERTURE_VALUE, TYPE_RATIONAL, 1, av_at as u32));
+        }
+        buf.extend_from_slice(&ifd(&exif));
+        buf.extend_from_slice(&note);
+        buf.extend_from_slice(make);
+        if let Some((n, d)) = av {
+            buf.extend_from_slice(&n.to_le_bytes());
+            buf.extend_from_slice(&d.to_le_bytes());
+        }
+        buf
+    }
+
+    #[test]
+    fn reads_the_m10_aperture_out_of_a_version_9_leica_note() {
+        let shot = parse(&tiff_with_leica_f_number([2, 0], 5600, None))
+            .unwrap()
+            .shot;
+        assert!(shot.f_number.is_none());
+        assert_eq!(shot.estimated_f_number, Some(5.6));
+
+        let shot = parse(&tiff_with_leica_f_number([2, 0], 0, None))
+            .unwrap()
+            .shot;
+        assert!(shot.estimated_f_number.is_none());
+    }
+
+    #[test]
+    fn the_leica_note_aperture_loses_to_the_aperture_value() {
+        // The M11-P writes 1.0 in the note on M-mount lenses.
+        let shot = parse(&tiff_with_leica_f_number([2, 0], 1000, Some((4, 1))))
+            .unwrap()
+            .shot;
+        assert_eq!(shot.estimated_f_number, Some(4.0));
+    }
+
+    #[test]
+    fn another_leica_note_version_has_no_aperture() {
+        let shot = parse(&tiff_with_leica_f_number([2, 0xff], 5600, None))
+            .unwrap()
+            .shot;
+        assert!(shot.f_number.is_none() && shot.estimated_f_number.is_none());
     }
 
     /// The offset and length of the 160x120 strip JPEG in `leica_dng`'s IFD0.

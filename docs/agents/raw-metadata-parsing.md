@@ -41,6 +41,30 @@ for `count == 1` and reads the array (range-checked) otherwise.
   does) to cover the array path.
 - Source: [leica-dng-support learnings, Step 1](../plans/_archived/20260918-leica-dng-support/learnings.md#step-1).
 
+### The shooting tags can sit in IFD0, with no ExifIFD (Measured)
+
+TIFF/EP allows the Exif shooting tags in IFD0, and Android's `DngCreator`
+writes them there with no ExifIFD (0x8769) at all: the HUAWEI ANE-LX1,
+OnePlus A6003, Xiaomi M2010J19CG and Google Pixel 2 XL DNGs of raw.pixls.us
+carry `ExposureTime` (0x829a) and `FNumber` (0x829d) as RATIONAL, `ISO`
+(0x8827) as a SHORT count 1, `DateTimeOriginal` (0x9003) as ASCII 20 and
+`FocalLength` (0x920a) as RATIONAL in IFD0. `exif` runs the same tag match
+(`shooting`) over IFD0's entries first, then over the ExifIFD's, so an
+ExifIFD value overrides IFD0's, and clears `estimated_f_number` after both
+when an `FNumber` was found.
+
+- The phones' exposure times are `n/1000000000` (2597000/1000000000 for
+  exiftool's 1/385); the engine's `shutter` prints `1/<rounded>`.
+- A DNG with an ExifIFD is unchanged in practice: on the listed DNG bodies'
+  samples, the only shooting tag in IFD0 is the M10's and the M10-R's
+  `DateTimeOriginal`, equal to their ExifIFD's.
+- These four phones still fail with `no embedded preview` (their only image
+  is the uncompressed raw); their error rows now carry the shooting
+  settings.
+- Tests: `reads_the_shooting_settings_out_of_ifd0_without_an_exif_ifd`,
+  `an_exif_ifd_value_wins_over_ifd0s`.
+- Source: the `docs/plans/20261128-camera-support-closeouts/` plan's Step 2.
+
 ### A count-1 `SHORT` entry's padding can be nonzero (Hit)
 
 A `SHORT` with `count == 1` occupies the first two bytes of the entry's value
@@ -147,21 +171,38 @@ note (exiftool's `MakerNoteLeica9`) is `LEICA\0 02 00` and a little-endian
 IFD in a little-endian DNG, while the M (Typ 240) / M Monochrom (Typ 246) note
 (`MakerNoteLeica6` / `7`) is `LEICA\0 02 ff` and a big-endian IFD in a
 big-endian DNG (`4c45 4943 4100 02ff 001f 0300 0007 ...` at the note start),
-so `leica_focus_distance` reads it in the container's order, with no
-per-note byte-order sniff. `leica_focus_distance` reads only `FocusDistance`,
-tag 0x0304, a LONG count 1 (value inline), taken as millimeters. The note's
-own `FNumber` is 1.0 on M-mount lenses and is not read.
+so `leica_note` reads it in the container's order, with no per-note
+byte-order sniff. `leica_note` reads `FocusDistance`, tag 0x0304, a LONG
+count 1 (value inline), taken as millimeters, and, from a `02 00` note only
+(`LEICA_NOTE_VERSION_9`), `FNumber`, tag 0x035a (`TAG_LEICA_F_NUMBER`).
 
-- The aperture comes from the ExifIFD instead: `ApertureValue` (0x9202, APEX,
+- The aperture comes from the ExifIFD first: `ApertureValue` (0x9202, APEX,
   RATIONAL) converts as `2^(AV/2)` into `estimated_f_number`, which `exif`
   clears when `FNumber` is present, so it is only used when `FNumber` is
   absent.
+- The note's `FNumber` is the fallback when the ExifIFD has neither
+  `FNumber` nor `ApertureValue`, the M10's case (its M10-R sample writes
+  `ApertureValue` 5.6, the M10 sample neither). It is an SLONG count 1,
+  inline, in thousandths (5600 on the M10, f/5.6, exiftool's Leica
+  `FNumber`), stored as `estimated_f_number` (`f/5.6 (est.)`): an M body has
+  no aperture coupling, so the value is the camera's guess. `arw::integer`
+  takes only SHORT and LONG, so the SLONG is read on its own; a value of 0
+  or less is ignored. The M11-P samples carry 1.0 there on M-mount lenses,
+  which is why the note's value never overrides an Exif tag; a `02 00` body
+  with neither Exif tag and a 1.0 in the note would show `f/1 (est.)` (none
+  is known). Another note version (the M (Typ 240)'s `02 ff`, whose note has
+  no 0x035a) gives no aperture, and `FarNote::take` reads none. Tests:
+  `reads_the_m10_aperture_out_of_a_version_9_leica_note`,
+  `the_leica_note_aperture_loses_to_the_aperture_value`,
+  `another_leica_note_version_has_no_aperture`.
 - Testing: a "non-Sony note is skipped" fixture needs a valid empty Leica IFD
   (`leica_note(&[])`). A `0xffff` entry count after the header, which the
   Sony-only parser used to ignore, is an out-of-range IFD error once the
   Leica parse reads it.
 - Source: [leica-dng-support learnings, Step 3](../plans/_archived/20260918-leica-dng-support/learnings.md#step-3)
-  (the exiftool comparison over the samples).
+  (the exiftool comparison over the samples), and the
+  `docs/plans/20261128-camera-support-closeouts/` plan's Step 2 (the M10's
+  note `FNumber`).
 
 ### Leica M (Typ 240) / M Monochrom (Typ 246): the preview is in the MakerNote, past the prefix (Measured)
 
@@ -249,7 +290,7 @@ that fits in the entry and so is read from the value field
   room for an IFD after its header. So the size check comes before the
   offset / range check: `count <= SIGMA_HEADER_LEN` returns `None` first, and
   only a longer note whose range runs past the buffer bails. This is the
-  same order `leica_focus_distance` uses with `LEICA_HEADER_LEN`. Test:
+  same order `leica_note` uses with `LEICA_HEADER_LEN`. Test:
   `a_sigma_bf_maker_note_with_an_inline_value_is_none`.
 - The same vendor writes `Make` differently by body: the BF writes `Sigma` /
   `Sigma BF`, the fp L `SIGMA` / `SIGMA fp L`. So the gate is a

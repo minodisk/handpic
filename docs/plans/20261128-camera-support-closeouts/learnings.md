@@ -27,6 +27,40 @@
 - The guide's new section cites the plan as a backticked path, since the
   plan folder moves under `_archived/` when it completes.
 
+## Step 2
+
+- The M10's note FNumber is tag 0x035a, type 9 (SLONG) count 1, inline,
+  5600 (`exiftool -v3` shows `int32s[1]` at note 0x18f6). `arw::integer`
+  takes only SHORT and LONG, so `leica_note` reads it with its own type
+  check. `leica_focus_distance` became `leica_note`, which returns both
+  values from one walk of the note; the version gate is the note's bytes 6
+  and 7 (`02 00`).
+- The four phone DNGs: every shooting tag is in IFD0, none in an ExifIFD
+  (they have none). On every other DNG sample the only shooting tag in IFD0
+  is `DateTimeOriginal` on the M10 and the M10-R, equal to their ExifIFD's
+  (`exiftool -IFD0:DateTimeOriginal -ExifIFD:DateTimeOriginal`), so the IFD0
+  pass cannot change what those files read.
+- Checked with a local release build of `crates/cli` (`handpic-cli info`
+  now also prints the exposure, the f-number, the estimated f-number, the
+  ISO and the focal length): the M10 gives `estimated f_number: 5.6`, the
+  M10-R keeps 5.5789... from its `ApertureValue` (shown `f/5.6 (est.)`), the
+  four phones give exiftool's values (2597000/1000000000 = 1/385,
+  470196/1000000000 = 1/2127 and so on). Every line the earlier build
+  printed for the 38 DNG samples is unchanged except the four phones'
+  `capture_time`, now filled.
+- The early return in `exif` for a file without an ExifIFD needs the
+  `f_number` / `estimated_f_number` cleanup too, since IFD0 can now fill
+  both.
+- One release build (incremental, 10 s) was enough; the baseline was the
+  Step 1 build still in `target/release`.
+
+- `mise run ci:local` was refused by the session's permission classifier,
+  so the local checks were `cargo test -p handpic-core --lib arw::` (47
+  passed) and `cargo clippy -p handpic-core -p handpic-cli --all-targets
+  -- -D warnings` (clean); the engine change is the `EXTRACTOR_VERSION`
+  constant and its doc comment, and the Markdown link check is left to the
+  PR's GitHub checks.
+
 ## Deferred issues (todo candidates)
 
 - Samsung GX10 / GX20 DNGs: ExifTool reads a `SAMSUNG\0` `DNGPrivateData`
