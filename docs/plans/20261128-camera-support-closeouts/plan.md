@@ -150,7 +150,7 @@ Taken on 2026-11-28 before Step 1, each the recommended option of
     - The filter menu's `Lens` section and the meta pane read the stored
       `lens_model`; nothing in `crates/app` should need a change.
 
-- [ ] Step 2: Read the Leica M10's aperture and the phone DNGs' Exif tags in IFD0
+- [x] Step 2: Read the Leica M10's aperture and the phone DNGs' Exif tags in IFD0
   - Done when:
     - The M10 sample (id 1603) shows an aperture of 5.6, as `exiftool`'s
       Leica `FNumber` does, and the M10-R sample (id 7853) still shows the
@@ -402,3 +402,4 @@ Taken on 2026-11-28 before Step 1, each the recommended option of
 ## Progress
 
 - (2026-11-29) Step 1 complete
+- (2026-11-29) Step 2 complete

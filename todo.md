@@ -293,22 +293,6 @@ Files: `crates/core/src/arw.rs`, `crates/core/src/reader.rs`.
 
 - [ ] Measure pass 1 and a page turn on a folder of Pentax or Ricoh DNGs against a body with a small preview. If the cost shows, read the Pentax MakerNote's preview for the thumbnail (its size first: under 1280 px on the long edge it cannot serve as the preview), as the Leica M (Typ 240) MakerNote preview is read.
 
-### Core: Leica M10 shows no aperture, and four phone DNGs show no shooting settings
-
-#### Background
-
-Found in the 2026-11-27 raw.pixls.us survey.
-
-- The Leica M10 sample has no `FNumber` and no `ApertureValue`; its aperture (5.6) is only in the Leica MakerNote, which Handpic does not read for it, so the meta pane shows no aperture (`docs/humans/cameras.md` says so). The M10-R records `ApertureValue` and is fine.
-- On the HUAWEI ANE-LX1, OnePlus A6003, Xiaomi M2010J19CG and Google Pixel 2 XL DNGs, `reader::read_metadata` returns the make and the model but none of the shooting fields (exposure, aperture, ISO, focal length, exposure bias, capture time), although `exiftool` reads them. These four also have no embedded JPEG preview, so they are outside what Handpic supports and are not listed; the missing fields may still point at an Exif layout other DNGs share. The cause is not known.
-
-Files: `crates/core/src/arw.rs`, `crates/core/src/reader.rs`, `docs/humans/cameras.md`, `docs/humans/cameras.ja.md`.
-
-#### TODO
-
-- [ ] Read the Leica M10's aperture from its Leica MakerNote, check it against `exiftool`, and drop the "no aperture" sentence from both cameras docs.
-- [ ] Find where `exiftool` reads the shooting fields of the four phone DNGs from, and decide whether Handpic should read them there. Done when the cause is written here or fixed.
-
 ### Core: M-RAW RAF files are unverified
 
 #### Background

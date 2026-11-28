@@ -137,6 +137,21 @@ fn info(path: &Path) -> Result<()> {
     );
     println!("subsec: {}", a.shot.subsec.as_deref().unwrap_or("-"));
     println!("lens: {}", a.shot.lens_model.as_deref().unwrap_or("-"));
+    let rational = |r: Option<handpic_core::arw::Rational>| match r {
+        Some(r) => format!("{}/{}", r.num, r.den),
+        None => "-".into(),
+    };
+    println!("exposure: {}", rational(a.shot.exposure_time));
+    println!("f_number: {}", rational(a.shot.f_number));
+    match a.shot.estimated_f_number {
+        Some(f) => println!("estimated f_number: {f}"),
+        None => println!("estimated f_number: -"),
+    }
+    match a.shot.iso {
+        Some(iso) => println!("iso: {iso}"),
+        None => println!("iso: -"),
+    }
+    println!("focal_length: {}", rational(a.shot.focal_length));
     match a.shot.focus {
         Some(f) => println!("focus: {} {} {} {}", f.sensor_w, f.sensor_h, f.x, f.y),
         None => println!("focus: -"),
