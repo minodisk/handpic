@@ -402,3 +402,4 @@ Taken on 2026-11-28 before Step 1, each the recommended option of
 ## Progress
 
 - (2026-11-29) Step 1 complete
+- (2026-11-29) Step 2 complete
