@@ -466,8 +466,8 @@ mod tests {
         let entries = 2 + usize::from(lens.is_some());
         let exif_at = 8 + 2 + entries * 12 + 4;
         let lens_at = exif_at + 2 + 12 + 4;
-        let lens = lens.map(|l| format!("{l} "));
-        let make = format!("{make} ");
+        let lens = lens.map(|l| format!("{l}\0"));
+        let make = format!("{make}\0");
         let make_at = match &lens {
             Some(l) => lens_at + l.len(),
             None => exif_at,
@@ -490,7 +490,7 @@ mod tests {
         if lens.is_some() {
             ifd0.insert(1, (TAG_EXIF_IFD, 4, 1, (exif_at as u32).to_le_bytes()));
         }
-        let mut buf = b"II* ".to_vec();
+        let mut buf = b"II\x2a\x00".to_vec();
         buf.extend_from_slice(&8u32.to_le_bytes());
         buf.extend_from_slice(&ifd(true, &ifd0));
         if let Some(l) = &lens {
@@ -591,7 +591,7 @@ mod tests {
 
     #[test]
     fn a_far_header_of_another_maker_does_not_fail_the_bounded_parse() {
-        let mut adobe = b"Adobe MakN".to_vec();
+        let mut adobe = b"Adobe\0MakN".to_vec();
         adobe.extend_from_slice(&[0xff; 32]);
         let buf = dng_of("Apple", &adobe, None);
         // The note starts past the buffer: the header is out of sight.
