@@ -219,7 +219,7 @@ Taken on 2026-11-28 before Step 1, each the recommended option of
       iPhone 12 Pro, Leica, Sigma) read the same values as before: the IFD0
       pass must not change a file that has an Exif IFD.
 
-- [ ] Step 3: Measure what the full-size JPEG of Pentax and Ricoh DNGs costs, and act on it
+- [x] Step 3: Measure what the full-size JPEG of Pentax and Ricoh DNGs costs, and act on it
   - Done when (both outcomes):
     - Pass 1 and one preview read + decode are measured **once each** on a
       folder of the Pentax / Ricoh samples and on a folder of a small-preview

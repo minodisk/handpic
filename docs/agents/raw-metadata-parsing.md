@@ -341,7 +341,19 @@ shows them.
 - Checked against `exiftool -LensType` on the nine raw.pixls.us samples
   (K-1, K-1 Mark II x2, K-3 Mark III, K-3 Mark III Monochrome, K-70, KP,
   GR III, GR IIIx): every one matches.
-- Source: camera-support-closeouts, Step 1 (`docs/plans/20261128-camera-support-closeouts/`, under `_archived/` once it completes).
+- The note's own JPEG (0x0002 `PreviewImageSize`, 0x0003
+  `PreviewImageLength`, 0x0004 `PreviewImageStart`, note-relative) is
+  720x480 on all nine samples, under the 1280 px preview floor, so it could
+  only make the thumbnail. It is not read: the thumbnail, the preview and
+  the 1:1 view all come from the full-size JPEG, as on a RAF. Measured once
+  on 2026-11-29 on a shared Windows host, pass 1 cost 44.5 ms per file on
+  the nine samples (11.2 ms on nine ARWs), half the 89.7 ms per file
+  accepted for RAF, and the preview decode 86.5 ms, the RAF's
+  (`docs/humans/performance.md`, "Pentax and Ricoh DNG"). Revisit it only if
+  pass 1 on these bodies goes clearly past the RAF figure; then fill a
+  thumbnail tier from the note, adding the note's start to
+  `PreviewImageStart` for a file offset.
+- Source: camera-support-closeouts, Steps 1 and 3 (`docs/plans/20261128-camera-support-closeouts/`, under `_archived/` once it completes).
 
 ### Sony MakerNote fields: verify each tag's type and model `Condition` in Sony.pm directly (Hit)
 

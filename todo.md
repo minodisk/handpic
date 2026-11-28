@@ -281,18 +281,6 @@ samples, as done for the Sigma BF `0x0147` in
       `crates/core/src/arw.rs` and the archived plan's
       [Trade-offs and risks](docs/plans/_archived/20260924-sigma-bf-af-point/plan.md#trade-offs-and-risks)).
 
-### Core: Pentax and Ricoh DNGs read the full-size JPEG for every thumbnail and preview
-
-#### Background
-
-Found in the 2026-11-27 raw.pixls.us survey. The Pentax and Ricoh GR DNGs hold no small JPEG preview: IFD0 has only a 160x120 uncompressed image, and the one JPEG is the full-size one at the end of the file (2.9 to 6.4 MB on the samples, 6000x4000 to 7360x4912). Handpic therefore reads and decodes that JPEG for every thumbnail and every preview of these bodies. The Pentax MakerNote also holds a preview of about 52 KB, which Handpic does not use. Nobody has measured what this costs on a folder of such files.
-
-Files: `crates/core/src/arw.rs`, `crates/core/src/reader.rs`.
-
-#### TODO
-
-- [ ] Measure pass 1 and a page turn on a folder of Pentax or Ricoh DNGs against a body with a small preview. If the cost shows, read the Pentax MakerNote's preview for the thumbnail (its size first: under 1280 px on the long edge it cannot serve as the preview), as the Leica M (Typ 240) MakerNote preview is read.
-
 ### Core: M-RAW RAF files are unverified
 
 #### Background
