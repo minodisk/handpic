@@ -49,9 +49,9 @@ open. It changes no code, re-runs nothing and leaves no manual check.
       test-copies line carries the `Restart Now` warning.
     - `git diff main -- todo.md` shows no change outside those five
       sections and the one `---` rule named below.
-    - `mise run ci:local` passes locally (it runs lychee, the repository's
-      only Markdown check, because the branch changed Markdown) and the
-      PR's GitHub checks pass.
+    - The PR's GitHub checks pass (lychee, the repository's only Markdown
+      check). The local `mise run ci:local` was not run; CI replaced it
+      (see `learnings.md`).
   - Implementation approach (as far as it is known; omit if unknown):
     - Files changed: `todo.md`, `docs/plans/20261129-todo-ci-checks/results.md`
       (new), and this `plan.md` (step mark and Progress). No code, no
@@ -198,3 +198,6 @@ open. It changes no code, re-runs nothing and leaves no manual check.
   paragraph would contradict the text added after it.
 
 ## Progress
+
+- 2026-11-29: Step 1 done (results.md, learnings.md, todo.md). The local
+  `mise run ci:local` was replaced by the PR's GitHub checks (lychee).

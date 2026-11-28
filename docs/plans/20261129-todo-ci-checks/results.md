@@ -65,6 +65,11 @@ not found.
   folder, so the quit handlers' `quit: ...` lines cannot appear and the hang
   cannot be placed among the handlers.
 - The cause was not identified and nothing was fixed.
+- Earlier leads: the original 2026-11-23 hang from before the watchdog (run
+  45091844682 attempt 1, job 137424185183, cancelled at the 30-minute
+  limit), and `docs/plans/_archived/20261128-uitest-watchdog/plan.md`
+  ("Trade-offs and risks"), which lists what was ruled out and the
+  unbounded `join`s still to suspect.
 - The item is removed from `todo.md` by the user's decision that `todo.md`
   items which only wait for a future event are removed. This section is the
   remaining record of the `quitting`-phase hang.
