@@ -315,18 +315,6 @@ samples, as done for the Sigma BF `0x0147` in
       `crates/core/src/arw.rs` and the archived plan's
       [Trade-offs and risks](docs/plans/_archived/20260924-sigma-bf-af-point/plan.md#trade-offs-and-risks)).
 
-### Core: Pentax and Ricoh DNGs show no lens name
-
-#### Background
-
-Found in the 2026-11-27 raw.pixls.us survey. The DNGs of the Pentax K-1, K-1 Mark II, K-3 Mark III, K-3 Mark III Monochrome, K-70 and KP and of the Ricoh GR III and GR IIIx carry no Exif lens name; the lens is recorded only in the Pentax MakerNote's `LensType`, which Handpic does not read, so the meta pane shows no lens for them (`docs/humans/cameras.md` says so).
-
-Files: `crates/core/src/arw.rs`, `crates/core/src/reader.rs`, `docs/humans/cameras.md`, `docs/humans/cameras.ja.md`.
-
-#### TODO
-
-- [ ] Read the lens from the Pentax MakerNote's `LensType` on the Pentax and Ricoh DNGs (exiftool's `Pentax.pm` holds the id table), check it against `exiftool` on the raw.pixls.us samples, and drop the "no lens name" sentence from both cameras docs.
-
 ### Core: Pentax and Ricoh DNGs read the full-size JPEG for every thumbnail and preview
 
 #### Background

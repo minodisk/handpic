@@ -73,7 +73,7 @@ Taken on 2026-11-28 before Step 1, each the recommended option of
 
 ## Steps
 
-- [ ] Step 1: Read the lens name of Pentax and Ricoh DNGs from the Pentax MakerNote
+- [x] Step 1: Read the lens name of Pentax and Ricoh DNGs from the Pentax MakerNote
   - Done when:
     - `reader::read_metadata` gives a `shot.lens_model` equal to `exiftool`'s
       `LensType` on each sample below, and a DNG with an Exif `LensModel`
