@@ -3502,8 +3502,12 @@ cancels the view's scan (the `scan::Running` it cloned at the open), so a
 timed-out test leaves no pass 2 worker running next to the later tests.
 Otherwise it calls `TestAppContext::quit`, which
 runs the quit handlers (the scan stop, the stores and the writer drained, the
-settings writes drained): about 0.5 ms with nothing queued, asserted under
-1 s, below every drain's 2 s timeout. The writer and settings threads close
+settings writes drained): about 0.5 ms with nothing queued. Each handler
+adds the name of a stop or drain that timed out to the view's test-only
+`quit_timeouts`, which the `Ui` cloned at the open, and the drop fails the
+test unless it is empty. The quit's wall-clock time is not asserted: a
+1 s bound on it (`QUIT_MAX`) failed at 1.5 s to 4.0 s on a loaded host with
+every drain done. The writer and settings threads close
 their SQLite files only after the senders the view held are dropped, a little
 after the quit, so the drop retries removing the temporary folder (gone
 after about 11 ms, one retry) and fails the test if it is still held after
@@ -3529,11 +3533,19 @@ when the hung thread holds that lock. `Ui::read` and direct `ui.cx` calls are
 not instrumented: a hang inside one is reported as
 `test body, after <last phase>`.
 
-- Rule: do not treat a `the quit handlers took` 1.5 s to 4.0 s failure
-  against `QUIT_MAX` in `ci:local`'s whole-crate parallel run on a shared
-  host as a regression of the quit path. It flaked before the watchdog, and
-  the UI tests alone and a rerun passed. Run the UI tests alone first. See
-  [the watchdog's learnings](../plans/_archived/20261128-uitest-watchdog/learnings.md).
+- Rule: assert what the quit handlers report, not how long the quit took.
+  The removed `QUIT_MAX` (1 s) failed at 1.5 s to 4.0 s in `ci:local`'s
+  whole-crate parallel run on a shared host while the UI tests alone and a
+  rerun passed (see
+  [the watchdog's learnings](../plans/_archived/20261128-uitest-watchdog/learnings.md)),
+  and was the likely cause of three unrelated tests failing in one Windows
+  CI job. A `the quit timed out on [...]` failure names a stop or drain
+  that ran out its own 2 s timeout.
+- Rule: a unit test that asserts a bounded flush or drain gives it a
+  test-only bound far above a write's time (`judgment.rs`'s tests'
+  `FLUSH_MAX`, 30 s), never the app's 2 s `DRAIN_TIMEOUT`, which a flushed
+  sidecar write and its index update can outrun on a busy runner. Such a
+  bound only bounds a loaded runner; it is no timing claim.
 
 - Rule: build a UI test on `Ui`, wait on the app's threads with
   `wait_until`, never a fixed sleep, and drop the `Ui` to end it.

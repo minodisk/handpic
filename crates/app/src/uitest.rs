@@ -39,10 +39,6 @@ const WAIT: Duration = Duration::from_secs(10);
 /// lock, which would otherwise hold the CI job to its own limit.
 const PHASE_MAX: Duration = Duration::from_secs(60);
 
-/// Under every quit handler's drain timeout, so a quit that waits one out
-/// fails the test.
-const QUIT_MAX: Duration = Duration::from_secs(1);
-
 /// The `log` records of every test in the process, each stamped with the
 /// time since the first `Ui` opened, which a timed-out `wait_until` prints
 /// for its own folder: no logger is installed under `cargo test` otherwise.
@@ -176,6 +172,9 @@ pub struct Ui {
     view: Option<Entity<Handpic>>,
     /// The view's scan, cancelled when the `Ui` drops while panicking.
     scan: Running,
+    /// The quit handlers' stops and drains that timed out, asserted empty
+    /// after the quit.
+    quit_timeouts: Arc<Mutex<Vec<&'static str>>>,
     /// Taken at the drop, which removes it once the app's threads let go.
     dir: Option<TempDir>,
     /// Last, so it still watches while `cx` drops after `Drop::drop`.
@@ -217,13 +216,13 @@ impl Ui {
         watchdog.set("setting the scan priorities");
         // Pass 2 at the app's lowest priority starves past `WAIT` behind the
         // other tests running in parallel, on every OS.
-        let scan = view.update(&mut cx, |view, _| {
+        let (scan, quit_timeouts) = view.update(&mut cx, |view, _| {
             view.scan_priorities = Priorities {
                 extract: Priority::Normal,
                 faces: Priority::Normal,
                 allfaces: Priority::Normal,
             };
-            view.scan.clone()
+            (view.scan.clone(), view.quit_timeouts.clone())
         });
         watchdog.set("the open's run_until_parked");
         cx.run_until_parked();
@@ -232,6 +231,7 @@ impl Ui {
             cx,
             view: Some(view),
             scan,
+            quit_timeouts,
             dir: Some(dir),
             watchdog,
         }
@@ -407,10 +407,9 @@ impl Drop for Ui {
             return;
         }
         self.watchdog.set("quitting");
-        let started = Instant::now();
         self.cx.cx.quit();
-        let quit = started.elapsed();
-        assert!(quit < QUIT_MAX, "the quit handlers took {quit:?}");
+        let timeouts = self.quit_timeouts.lock().unwrap().clone();
+        assert!(timeouts.is_empty(), "the quit timed out on {timeouts:?}");
         self.watchdog.set("removing the temporary folder");
         let dir = self.dir.take().unwrap().keep();
         assert!(

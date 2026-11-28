@@ -33,3 +33,34 @@
   then points at a file with `Facts`).
 - `Ui::open_folder` now calls `Ui::open_folder_named`, which takes the
   folder's name, for tests that open more than one folder.
+
+## Step 3
+
+- What was read: `Writer::flush` sends `Message::Flush` and the writer
+  thread writes everything pending at once and replies, so `DEBOUNCE`
+  (300 ms) plays no part in the quit-drain judgment test; its assumption was
+  that the XMP write plus `mark_written` finish inside the 2 s
+  `sidecar::DRAIN_TIMEOUT`. `crates/engine/src/sidecar.rs`'s own test notes a
+  write alone can take over 300 ms on CI, and
+  `docs/agents/shared-crates.md` already asks sidecar tests for a 30 s
+  budget. The two `folderops` tests' only explicit waits are `wait_until`'s
+  10 s `WAIT`; what all three failing tests' UI siblings shared was the `Ui`
+  drop's `quit < QUIT_MAX` (1 s) wall-clock assert, recorded failing at
+  1.5 s to 4.0 s on a loaded host. The failing log is gone, so that is the
+  likely cause, not a confirmed one.
+- What changed: `judgment.rs`'s tests bound their eight asserted
+  `flush` / `drain` calls by a test-only `FLUSH_MAX` (30 s). The quit
+  handlers in `main.rs` add the name of each stop or drain that timed out
+  (`scan stop` when `Stopped::held` is false or `retired` is `Some(false)`,
+  `judgment stores`, `sidecar writer`, `settings writes`) to the view's
+  `#[cfg(test)]` `quit_timeouts` through `note_timeouts`; `Ui` clones it at
+  the open, next to `scan`, and its drop asserts it empty in place of
+  `QUIT_MAX`, which is gone. The rename test's last assert prints the view's
+  `step_note`, which `rename_ran` sets to the error on a failed rename.
+- The test log (`TestLog`) was not usable for the quit check: the quit lines
+  name no temporary folder and every test in the process shares the log.
+- At the user's direction the `todo.md` item was removed whole, first
+  checkbox included. The plan's Purpose section still says the first
+  checkbox stays; it was left as written (only the Done-when, Decisions and
+  Trade-offs lines were asked for).
+- No test was run in a loop or under generated load.

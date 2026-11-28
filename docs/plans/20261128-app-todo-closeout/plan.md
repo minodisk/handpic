@@ -132,7 +132,7 @@ rest.
     - Wait with `wait_until` / `wait_idle`, never a fixed sleep (app.md's UI
       test rules).
 
-- [ ] Step 3: Remove the wall-clock assumptions the three flaky Windows tests rest on
+- [x] Step 3: Remove the wall-clock assumptions the three flaky Windows tests rest on
   - Done when:
     - `judgment::tests::the_quit_drain_writes_a_key_inside_the_debounce` no
       longer fails when the flushed sidecar write takes longer than the
@@ -153,9 +153,7 @@ rest.
     - `docs/agents/app.md`'s UI test section matches the changed check.
     - In `todo.md`, the item
       `### App: three Windows crates/app tests failed once and passed on a re-run (folderops, judgment)`
-      loses only its second checkbox. The first stays, and the Background
-      gains one sentence on what was read and changed, so the next failure is
-      read against the new bounds.
+      is removed whole, both checkboxes included (see Decisions).
     - No test was run in a loop or under generated load.
     - `mise run ci:local` passes locally and the PR's GitHub checks pass.
   - Implementation approach (as far as it is known; omit if unknown):
@@ -217,6 +215,12 @@ Taken by the develop run without asking (each had a clear recommendation):
 - Three PRs (one per step): Step 3 changes documented test rules and can
   revert on its own.
 
+Directed by the user after the plan was written:
+
+- Item 2's `todo.md` item is removed whole in Step 3, its first checkbox
+  (save the job log on the next failure) included, instead of keeping that
+  checkbox: todos that only wait on a future event are being removed.
+
 ## Trade-offs and risks
 
 - Step 1 reverses a documented rule. `docs/agents/app.md` says the strip's
@@ -225,8 +229,9 @@ Taken by the develop run without asking (each had a clear recommendation):
   the path into something that needs the verbatim form (a path over
   `MAX_PATH`); none is known.
 - Step 3 cannot be proven: the failing log expired and loops are forbidden,
-  so the fix removes assumptions found by reading. The first checkbox stays
-  for that reason.
+  so the fix removes assumptions found by reading. The `todo.md` item is
+  removed anyway (see Decisions), so a recurrence is noticed only when CI
+  fails again, and is then read against the new bounds.
 - Step 3's option A adds a small test-visible signal to product code.
 - Step 2 replaces a real-device check with a state-level test. It asserts the
   lookup the pane draws from, not pixels.

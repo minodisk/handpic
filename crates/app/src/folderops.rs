@@ -2489,7 +2489,11 @@ mod tests {
             }
         });
         ui.wait_until("the rename's end", |view| !view.gate.in_flight());
-        assert!(ui.dir().join("renamed").is_dir());
+        let note = ui.read(|view| view.step_note.clone());
+        assert!(
+            ui.dir().join("renamed").is_dir(),
+            "no renamed folder, step note {note:?}"
+        );
     }
 
     #[test]
