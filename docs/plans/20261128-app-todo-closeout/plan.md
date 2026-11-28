@@ -235,3 +235,4 @@ Taken by the develop run without asking (each had a clear recommendation):
 ## Progress
 
 - (2026-11-28) Step 1 complete
+- (2026-11-29) Step 2 complete
