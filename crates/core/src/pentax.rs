@@ -25,14 +25,26 @@ const TYPE_UNDEFINED: u16 = 7;
 /// `buf`. `None` for another maker's private data, an id not in
 /// `LENS_TYPES`, or a note wholly in `buf` that does not read; an error when
 /// `buf` ends before the note's header or IFD does, so a prefix too short is
-/// never taken for a note without a lens.
-pub(crate) fn lens_name(buf: &[u8], at: usize, count: usize) -> Result<Option<&'static str>> {
+/// never taken for a note without a lens. A header past `buf` is an error
+/// only for a `make` of PENTAX or RICOH (the header is out of sight, so the
+/// maker decides); another maker's far private data is `None`, so its bounded
+/// parse stands.
+pub(crate) fn lens_name(
+    buf: &[u8],
+    at: usize,
+    count: usize,
+    make: Option<&str>,
+) -> Result<Option<&'static str>> {
     if count <= 4 {
         // An inline value, not an offset, and too short for a note.
         return Ok(None);
     }
     let Some(header) = buf.get(at..at.saturating_add(PENTAX_IFD_AT)) else {
-        if at.saturating_add(count) > buf.len() {
+        let ours = make.is_some_and(|m| {
+            let m = m.trim_start().to_ascii_uppercase();
+            m.starts_with("PENTAX") || m.starts_with("RICOH")
+        });
+        if ours && at.saturating_add(count) > buf.len() {
             bail!("DNGPrivateData out of range");
         }
         return Ok(None);
@@ -398,6 +410,7 @@ mod tests {
 
     const TAG_EXIF_IFD: u16 = 0x8769;
     const TAG_LENS_MODEL: u16 = 0xa434;
+    const TAG_MAKE: u16 = 0x010f;
 
     /// One IFD in the given byte order: the entry count, the entries and a
     /// null next-IFD link. Each entry's value field is its four bytes in file
@@ -447,27 +460,37 @@ mod tests {
         buf
     }
 
-    /// A little-endian DNG whose IFD0 holds `note` as `DNGPrivateData` and,
-    /// with `lens`, an Exif IFD with that `LensModel`.
-    fn dng(note: &[u8], lens: Option<&str>) -> Vec<u8> {
-        let entries = 1 + usize::from(lens.is_some());
+    /// A little-endian DNG of `make` whose IFD0 holds `note` as
+    /// `DNGPrivateData` and, with `lens`, an Exif IFD with that `LensModel`.
+    fn dng_of(make: &str, note: &[u8], lens: Option<&str>) -> Vec<u8> {
+        let entries = 2 + usize::from(lens.is_some());
         let exif_at = 8 + 2 + entries * 12 + 4;
         let lens_at = exif_at + 2 + 12 + 4;
-        let lens = lens.map(|l| format!("{l}\0"));
-        let note_at = match &lens {
+        let lens = lens.map(|l| format!("{l} "));
+        let make = format!("{make} ");
+        let make_at = match &lens {
             Some(l) => lens_at + l.len(),
             None => exif_at,
         };
-        let mut ifd0 = vec![(
-            TAG_DNG_PRIVATE_DATA,
-            TYPE_BYTE,
-            note.len() as u32,
-            (note_at as u32).to_le_bytes(),
-        )];
+        let note_at = make_at + make.len();
+        let mut ifd0 = vec![
+            (
+                TAG_MAKE,
+                2,
+                make.len() as u32,
+                (make_at as u32).to_le_bytes(),
+            ),
+            (
+                TAG_DNG_PRIVATE_DATA,
+                TYPE_BYTE,
+                note.len() as u32,
+                (note_at as u32).to_le_bytes(),
+            ),
+        ];
         if lens.is_some() {
-            ifd0.insert(0, (TAG_EXIF_IFD, 4, 1, (exif_at as u32).to_le_bytes()));
+            ifd0.insert(1, (TAG_EXIF_IFD, 4, 1, (exif_at as u32).to_le_bytes()));
         }
-        let mut buf = b"II\x2a\x00".to_vec();
+        let mut buf = b"II* ".to_vec();
         buf.extend_from_slice(&8u32.to_le_bytes());
         buf.extend_from_slice(&ifd(true, &ifd0));
         if let Some(l) = &lens {
@@ -482,9 +505,15 @@ mod tests {
             ));
             buf.extend_from_slice(l.as_bytes());
         }
+        buf.extend_from_slice(make.as_bytes());
         assert_eq!(buf.len(), note_at);
         buf.extend_from_slice(note);
         buf
+    }
+
+    /// `dng_of` a Ricoh body, the maker of the samples.
+    fn dng(note: &[u8], lens: Option<&str>) -> Vec<u8> {
+        dng_of("RICOH IMAGING COMPANY, LTD.", note, lens)
     }
 
     fn lens(buf: &[u8]) -> Option<String> {
@@ -558,5 +587,19 @@ mod tests {
         let buf = dng(&adobe, None);
         // Cut short, it is still not a Pentax note.
         assert_eq!(parse(&buf[..buf.len() - 16]).unwrap().shot.lens_model, None);
+    }
+
+    #[test]
+    fn a_far_header_of_another_maker_does_not_fail_the_bounded_parse() {
+        let mut adobe = b"Adobe MakN".to_vec();
+        adobe.extend_from_slice(&[0xff; 32]);
+        let buf = dng_of("Apple", &adobe, None);
+        // The note starts past the buffer: the header is out of sight.
+        let cut = buf.len() - adobe.len();
+        assert_eq!(parse(&buf[..cut]).unwrap().shot.lens_model, None);
+        // The same cut of a Pentax or Ricoh file needs the whole file.
+        let buf = dng(&note(PENTAX_HEADER, b"II", &[7, 214, 0, 0]), None);
+        let cut = buf.len() - note(PENTAX_HEADER, b"II", &[7, 214]).len();
+        assert!(parse(&buf[..cut]).is_err());
     }
 }

@@ -673,7 +673,8 @@ pub fn parse_noted(buf: &[u8]) -> Result<(Arw, Option<FarNote>)> {
     if shot.lens_model.is_none() {
         if let Some((at, count)) = find(&ifd0, pentax::TAG_DNG_PRIVATE_DATA) {
             shot.lens_model =
-                pentax::lens_name(buf, at as usize, count as usize)?.map(String::from);
+                pentax::lens_name(buf, at as usize, count as usize, shot.make.as_deref())?
+                    .map(String::from);
         }
     }
 

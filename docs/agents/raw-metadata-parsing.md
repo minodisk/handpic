@@ -290,10 +290,13 @@ shows them.
 - Range vs contents: a note whose header or IFD runs past the buffer while
   its declared range does too is an error (the reader's whole-file retry);
   a note wholly in the buffer that does not read gives no lens. The gate is
-  the header bytes, not `Make` (all nine samples write `RICOH IMAGING
-  COMPANY, LTD.`); another maker's `DNGPrivateData` (Adobe's `Adobe\0`) is
-  skipped silently, and a count of 4 or less (Sony's `SR2Private` offset)
-  is inline, never an offset.
+  the header bytes (another maker's `DNGPrivateData`, Adobe's `Adobe\0`, is
+  skipped silently), and a count of 4 or less (Sony's `SR2Private` offset)
+  is inline, never an offset. When the header itself lies past the buffer it
+  is out of sight, so `Make` decides: only a `PENTAX` / `RICOH` make errors
+  into the whole-file retry (all nine samples write `RICOH IMAGING COMPANY,
+  LTD.`); any other maker's far private data gives no lens and keeps its
+  bounded parse, instead of costing every read a whole-file read.
 - Checked against `exiftool -LensType` on the nine raw.pixls.us samples
   (K-1, K-1 Mark II x2, K-3 Mark III, K-3 Mark III Monochrome, K-70, KP,
   GR III, GR IIIx): every one matches.
