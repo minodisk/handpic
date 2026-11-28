@@ -15,3 +15,21 @@
   last assert; replacing `b` with the shown path failed that assert on
   Windows (`None` for the pick), so the clipboard expectation is a separate
   `copied`.
+
+## Step 2
+
+- No bug: the test passes on the code as it was. The pane's lookup moved
+  into `Handpic::shown_facts` (`meta_pane` calls it), so the test asserts
+  the pane's own rule.
+- The listing and the first preview both land inside one
+  `run_until_parked`, so the in-between state is sampled from inside with
+  `cx.observe_self` on the view. `opened` ends in `cx.notify()`, so at least
+  one sample shows the second folder open with the first folder's file still
+  shown; the test asserts that it saw one.
+- Checked non-vacuous by one targeted run with `opened`'s `*at = None`
+  removed: the test failed on "the pane looked up Facts for a1.dng in the
+  second folder". The second folder is opened and scanned first, so its
+  files have `Facts` from `set_entries` at the later open (the stale index
+  then points at a file with `Facts`).
+- `Ui::open_folder` now calls `Ui::open_folder_named`, which takes the
+  folder's name, for tests that open more than one folder.
