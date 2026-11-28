@@ -83,7 +83,7 @@ rest.
     - `todo.md` is edited by other sessions: rebase on `origin/main` first
       and anchor on the item's heading, not on line numbers.
 
-- [ ] Step 2: A UI test that the meta pane shows no index rows of the previous file across a folder open
+- [x] Step 2: A UI test that the meta pane shows no index rows of the previous file across a folder open
   - Done when:
     - A test on the `crates/app/src/uitest.rs` harness opens two folders
       whose file names differ and checks that, from the moment the second

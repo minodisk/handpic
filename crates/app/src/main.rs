@@ -5278,6 +5278,14 @@ impl Handpic {
             .into_any_element()
     }
 
+    /// The index's `Facts` of the meta pane's file, looked up through its
+    /// index in `files`: none while that index is unknown.
+    fn shown_facts(&self) -> Option<&Facts> {
+        let (at, _) = self.shown.as_ref()?;
+        at.and_then(|i| self.files.get(i))
+            .and_then(|p| self.facts.get(p.to_string_lossy().as_ref()))
+    }
+
     /// The right-hand pane: the file on screen with its metadata, or why its
     /// preview failed, and the folder's notes at the bottom.
     fn meta_pane(&self, width: f32, cx: &App) -> impl IntoElement {
@@ -5290,10 +5298,8 @@ impl Handpic {
             .flex()
             .flex_col()
             .gap_3();
-        if let Some((at, shown)) = &self.shown {
-            let facts = at
-                .and_then(|i| self.files.get(i))
-                .and_then(|p| self.facts.get(p.to_string_lossy().as_ref()));
+        if let Some((_, shown)) = &self.shown {
+            let facts = self.shown_facts();
             let focus = facts.and_then(|f| f.focus.as_ref());
             let maker_note = meta::af_rows(focus.and_then(|f| f.point.as_ref()));
             let analysis = meta::analysis(

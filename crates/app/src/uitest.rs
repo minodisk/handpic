@@ -21,7 +21,9 @@ use crate::{
     args::Args,
     entries_of, file_name,
     filter::Orientation,
-    fitted_name, menu, open_index, open_main,
+    fitted_name, menu,
+    meta::Shown,
+    open_index, open_main,
     panewidths::PaneWidths,
     progress,
     scan::{Priorities, Running},
@@ -262,7 +264,12 @@ impl Ui {
     /// `photos` folder, opens it as a click in the tree does and waits for the
     /// listing, both scan passes and the current file's preview.
     pub fn open_folder(&mut self, files: &[(&str, u16)]) -> PathBuf {
-        let folder = self.dir().join("photos");
+        self.open_folder_named("photos", files)
+    }
+
+    /// `open_folder`, into a folder named `name`.
+    pub fn open_folder_named(&mut self, name: &str, files: &[(&str, u16)]) -> PathBuf {
+        let folder = self.dir().join(name);
         fs::create_dir(&folder).unwrap();
         for (name, orientation) in files {
             fs::write(folder.join(name), dng(*orientation)).unwrap();
@@ -470,6 +477,86 @@ fn opening_a_folder_lists_its_files() {
         assert_eq!(names, ["a.dng", "b.dng", "c.dng"]);
         let current: Vec<bool> = cells.iter().map(|c| c.current).collect();
         assert_eq!(current, [true, false, false]);
+    });
+}
+
+/// The view at one notify, as the meta pane sees it: the open folder, the
+/// shown file's name, whether the pane's lookup found `Facts`, and whether
+/// the file now at `stale`, an index of the previous folder, has `Facts`.
+struct MetaSample {
+    dir: Option<String>,
+    shown: Option<String>,
+    facts: bool,
+    stale_has_facts: bool,
+}
+
+fn shown_name(view: &Handpic) -> Option<String> {
+    view.shown.as_ref().map(|(_, shown)| match shown {
+        Shown::Read(meta) => meta.name.clone(),
+        Shown::Failed { name, .. } => name.clone(),
+    })
+}
+
+#[test]
+fn the_meta_pane_shows_no_index_rows_of_the_previous_file_across_a_folder_open() {
+    let mut ui = Ui::open();
+    // Opened and scanned first, so its files have `Facts` at the later open.
+    let second = ui.open_folder_named("second", &[("b1.dng", 1), ("b2.dng", 1)]);
+    let second_dir = ui.read(|view| view.dir.clone());
+    ui.open_folder_named("first", &[("a1.dng", 1), ("a2.dng", 1)]);
+    let stale = ui.read(|view| {
+        assert_eq!(shown_name(view).as_deref(), Some("a1.dng"));
+        assert!(view.shown_facts().is_some());
+        view.shown.as_ref().and_then(|(at, _)| *at).unwrap()
+    });
+    // The listing and the preview may both land in one `run_until_parked`,
+    // so the state between them is sampled on every notify.
+    let samples = Arc::new(Mutex::new(Vec::new()));
+    let sink = samples.clone();
+    ui.update(|_, cx| {
+        cx.observe_self(move |view, _| {
+            let stale_has_facts = view
+                .files
+                .get(stale)
+                .is_some_and(|p| view.facts.contains_key(p.to_string_lossy().as_ref()));
+            sink.lock().unwrap().push(MetaSample {
+                dir: view.dir.clone(),
+                shown: shown_name(view),
+                facts: view.shown_facts().is_some(),
+                stale_has_facts,
+            });
+        })
+        .detach()
+    });
+    let path = second.to_string_lossy().into_owned();
+    ui.update(|view, cx| view.open_from_tree(path, cx).detach());
+    ui.wait_idle("the second folder's listing, scan and preview", 2);
+    {
+        let samples = samples.lock().unwrap();
+        let between: Vec<&MetaSample> = samples
+            .iter()
+            .filter(|s| s.dir == second_dir && s.shown.as_deref() == Some("a1.dng"))
+            .collect();
+        assert!(
+            !between.is_empty(),
+            "no notify between the second folder's listing and its first preview"
+        );
+        for sample in between {
+            assert!(
+                sample.stale_has_facts,
+                "the second folder's file at the stale index has no Facts"
+            );
+            assert!(
+                !sample.facts,
+                "the pane looked up Facts for a1.dng in the second folder"
+            );
+        }
+    }
+    ui.read(|view| {
+        assert_eq!(shown_name(view).as_deref(), Some("b1.dng"));
+        let current = view.current_path().unwrap();
+        let own = view.facts.get(&current).unwrap();
+        assert!(view.shown_facts().is_some_and(|f| std::ptr::eq(f, own)));
     });
 }
 
