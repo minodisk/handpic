@@ -36,16 +36,6 @@ Files: `docs/plans/_archived/20261128-af-luma-reuse/luma-reuse.md`, `crates/core
 
 - [ ] When real bursts of another make are on the host, run `lumascore.patch`'s subcommand (in `docs/plans/_archived/20261128-af-luma-reuse/`) and `burst_spearman.py one` on them, and record the within-burst Spearman and the top-frame share. If the ranking holds, update the "other makes' AF bursts were not checked" sentence in `docs/agents/shared-crates.md`; if it breaks, restrict the reuse by make and bump `FACES_VERSION`.
 
-### App: confirm the split-deferred-open test fails without its fix
-
-#### Background
-
-`split-deferred-open` redirects a deferred open of a folder a `Rename by Capture Date…` split removed to the first date folder (`date_folder_ran` in `crates/app/src/folderops.rs`). Its new UI test `a_held_click_on_a_folder_a_split_removed_opens_the_first_date_folder` (same file) is meant to fail without the fix: the open of the missing `inner` runs and `view.dir` never ends with `2026-11-27`, so it times out in `wait_until`. That failing run was never done, because the local test build was killed for lack of memory; CI only shows the test passes with the fix. Plan: `docs/plans/_archived/20261127-split-deferred-open/plan.md`.
-
-#### TODO
-
-- [ ] On a host with memory to spare, revert the `gone` lines in `date_folder_ran` and run `cargo test --bin handpic folderops::tests::a_held_click_on_a_folder_a_split_removed` in `crates/app`. Confirm it fails (times out in `wait_until`), then restore the fix and confirm it passes.
-
 ### App: real-device Ctrl+C and window check of the app:watch task
 
 #### Background
@@ -206,20 +196,6 @@ dispatched, so the review-round path is still unexercised. Plan:
       and there is no `wait-pr-actionable.sh`, `sleep`, `until` / `while`,
       `git ls-remote` / `git fetch` or `gh pr view` call in between. If not
       clean, adjust `.claude/agents/pr-runner.md`.
-
-### Agents: confirm `pr-runner` script calls carry no `cd` prefix and are not doubled on a real `/pr` run
-
-#### Background
-
-The `pr-runner-verbatim-script-calls` plan extended `.claude/agents/pr-runner.md` §4 so that every script under `.claude/skills/**/scripts` it runs, the `wait-pr-actionable` call above all, is run exactly as written in its code block as a standalone Bash call: no pipes, no `tail`, no redirects, no `; echo exit=$?`, no `${PIPESTATUS[...]}`, no `;` / `&&` chaining. The rule exists because of PR #671, where `bash .claude/skills/pr/scripts/wait-pr-actionable.sh 671 | tail -12; echo exit=${PIPESTATUS[0]}` missed the `Bash(bash .claude/skills/pr/scripts/*)` allow rule and waited about 62 minutes before it ran. The script then printed `ACTION=ready` at about 150 s, but the call did not return until the 600 s timeout, most likely because a lingering child held the pipe open. A bare re-run returned in 2 s. Plan: `docs/plans/_archived/20261004-pr-runner-verbatim-script-calls/plan.md`
-
-An audit of the `pr-runner` transcripts from 2026-11-13 to 2026-11-27 found none of the 3,137 script calls decorated with a pipe, `tail`, a redirect, `${PIPESTATUS[...]}` or `sleep`. What remained: 17 runs (127 calls) prefixed `cd <worktree> &&` though the cwd is already the worktree (still 3 of 24 runs after commit 739a17ee), 4 calls chained with other commands, and 2 runs that sent the same wait call twice in one message. The `agent-rules-from-transcript-audit` plan added two prohibitions to §4: no `cd` prefix, and never the same script call twice in one message. Plan: `docs/plans/_archived/20261128-agent-rules-from-transcript-audit/plan.md`
-
-Files: `.claude/agents/pr-runner.md`
-
-#### TODO
-
-- [ ] On real `/pr` runs after the `agent-rules-from-transcript-audit` PR merges, read the `pr-runner` subagent transcripts (the subagent `.jsonl` files under the Claude Code project directory for that session). Confirm that no `.claude/skills/**/scripts` call carries a `cd` prefix and that no script call is sent twice in one message. If either recurs, strengthen the wording in `.claude/agents/pr-runner.md` §4.
 
 ### Core: Nikon crop-mode AF point offset is verified only on centered points
 
@@ -405,16 +381,6 @@ PhotoLab's database holding the old folder.
       RAW with its moved `.dop` or imports it as a new image / virtual copy,
       and either patch the `.dop`'s `Name` on rename or document what to
       expect.
-
-### App: `uitest::opens_with_no_folder` hung on `app (ubuntu-latest)`
-
-#### Background
-
-Run 45091844682 attempt 1, `app (ubuntu-latest)` (job 137424185183, 2026-11-23, cold cache), logged `test uitest::opens_with_no_folder has been running for over 60 seconds` at 01:17:55 and was cancelled at the job's 30-minute limit at 01:32:39. The rerun passed. Found by the `ci-apt-mirror-timeout` scan of rerun and failed CI runs (plan: `docs/plans/_archived/20261127-ci-apt-mirror-timeout/plan.md`); how to read such a job is in `docs/agents/github-actions-workflows.md` ("A job that hits its timeout"). The UI test harness now has a watchdog: a harness phase past 60 s writes `UI test watchdog: phase ...` with that test's log lines to stderr and aborts the test binary. What was ruled out (the bounded waits of the harness and the quit handlers) and the unbounded `join`s still to suspect are in the plan, `docs/plans/_archived/20261128-uitest-watchdog/plan.md` ("Trade-offs and risks"). Files: `crates/app/src/uitest.rs`.
-
-#### TODO
-
-- [ ] When the watchdog next fires in CI, read the phase and the log lines from the job log, find the cause and fix it. Done when the cause is fixed.
 
 ### Core: re-measure the import copy pipeline against Explorer on a fast destination
 #### Background
@@ -915,18 +881,6 @@ The `native-qa` feature added a `screenshot` MCP tool, listed only in a `--featu
 
 ---
 
-### App: watch the macOS app CI job's cold-cache duration against the 30-minute timeout after the test-support dev-dependency (native-qa)
-
-#### Background
-
-`native-qa` Step 4 added `gpui-pre-platform` with `test-support` as a dev-dependency of `crates/app`, so the GPUI crates compiled in a second variant (plain for the bundle step, `test-support` for clippy and tests), and cold-cache `app (macos-latest)` runs took 24 to 29.5 minutes against `timeout-minutes: 30` and were cancelled at the limit on #1267, #1272 and #1286. `macos-ci-bundle-reuse` (`docs/plans/20261127-macos-ci-bundle-reuse/plan.md`) made the bundle step build with the `screenshot` feature, so it reuses the test build's dependencies and compiles only `handpic-app`, and kept the limit at 30 (see "The macOS bundle step reuses the test build" in `docs/agents/app.md`). The saving is expected to bring a cold run to about 17 to 21 minutes but was not seen on a cold run yet. Files: `.github/workflows/ci.yml` (the `app` job), `mise.toml` (`app:bundle:macos`).
-
-#### TODO
-
-- [ ] A cold-cache `app (macos-latest)` job (one whose `actions/cache` step restores nothing) finishes inside the 30-minute limit on three consecutive PRs. If one does not, raise `timeout-minutes` in `.github/workflows/ci.yml` and record it in `docs/agents/app.md`.
-
----
-
 ### App: real-device check of the default window's centering on the visible area (todo-ten-closeouts)
 
 #### Background
@@ -1003,17 +957,15 @@ Files: `crates/app/packaging/windows/handpic.iss`, `docs/agents/app.md`, `docs/p
 
 #### Background
 
-The `capital-exe-name` feature ships the Cargo bin `handpic` as `Handpic.exe` in the Windows portable ZIP and the Inno Setup install, and as `Contents/MacOS/Handpic` in `Handpic.app`; Linux keeps `handpic`. The engine's updater now looks the executable up in an archive by a fixed name per install kind (`Handpic/Handpic.exe`, `Handpic/bin/handpic`) instead of the running exe's own file name, and writes it onto the running exe's path, so a portable `handpic.exe` keeps its name. The unit tests cover the lookup and the kept name, `mise run app:package:windows` was run locally and its ZIP listed, and a throwaway Inno Setup script showed an upgrade writes the new casing (`x.exe` then `DestName` `X.exe` left `X.exe`). Nobody ran a real upgrade over a 2.0.0 install, a real portable update from a test feed or the macOS bundle. A 2.0.0 portable copy is expected to fail its update (it looks for `Handpic/handpic.exe`) and to be reinstalled by hand, as accepted. Seen on macOS on 2026-11-26 (results in `docs/plans/_archived/20261126-macos-device-checks-mcp/results.md`): the DMG of `mise run app:package:macos` passed `hdiutil verify`. Its `Handpic.app`, copied to `~/Applications`, held `Contents/MacOS/Handpic`, passed `codesign --verify --strict` (ad hoc, identifier `dev.minodisk.handpic`) and launched. The update from a 2.0.0 bundle was not run (it needs a test feed). Seen in the v2.1.0 `Release` run 45712125456 on 2026-11-25 (after #1241's merge `3bafc9b`), which ran `package.yml` through `workflow_call`: its Windows job's log listed `Handpic.exe` in the installed folder and `Handpic\Handpic.exe` in the extracted ZIP, and the published v2.1.0 assets (`SHA256SUMS` checked) hold `Handpic/Handpic.exe` in the portable ZIP and `Handpic.app/Contents/MacOS/Handpic` in both macOS tarballs. Plan: `docs/plans/20261123-capital-exe-name/plan.md`.
+The `capital-exe-name` feature ships the Cargo bin `handpic` as `Handpic.exe` in the Windows portable ZIP and the Inno Setup install, and as `Contents/MacOS/Handpic` in `Handpic.app`; Linux keeps `handpic`. The engine's updater now looks the executable up in an archive by a fixed name per install kind (`Handpic/Handpic.exe`, `Handpic/bin/handpic`) instead of the running exe's own file name, and writes it onto the running exe's path, so a portable `handpic.exe` keeps its name. The unit tests cover the lookup and the kept name, `mise run app:package:windows` was run locally and its ZIP listed, and a throwaway Inno Setup script showed an upgrade writes the new casing (`x.exe` then `DestName` `X.exe` left `X.exe`). Nobody ran a real upgrade over a 2.0.0 Inno Setup install or the macOS bundle's update. A 2.0.0 portable copy is expected to fail its update (it looks for `Handpic/handpic.exe`) and to be reinstalled by hand, as accepted. Seen on macOS on 2026-11-26 (results in `docs/plans/_archived/20261126-macos-device-checks-mcp/results.md`): the DMG of `mise run app:package:macos` passed `hdiutil verify`. Its `Handpic.app`, copied to `~/Applications`, held `Contents/MacOS/Handpic`, passed `codesign --verify --strict` (ad hoc, identifier `dev.minodisk.handpic`) and launched. The update from a 2.0.0 bundle was not run (it needs a test feed). Seen in the v2.1.0 `Release` run 45712125456 on 2026-11-25 (after #1241's merge `3bafc9b`), which ran `package.yml` through `workflow_call`: its Windows job's log listed `Handpic.exe` in the installed folder and `Handpic\Handpic.exe` in the extracted ZIP, and the published v2.1.0 assets (`SHA256SUMS` checked) hold `Handpic/Handpic.exe` in the portable ZIP and `Handpic.app/Contents/MacOS/Handpic` in both macOS tarballs. Seen on Windows 11 on 2026-11-28 (results in `docs/plans/_archived/20261129-todo-ci-checks/results.md`): two portable copies of a 2.2.1-rc.1 test build (`Package` run 46152476113), one with the exe renamed to `handpic.exe` and one left `Handpic.exe`, each with its own `--settings`, `--index`, `--log` and `--mcp-port`, were offered 2.2.1-rc.2 (`Package` run 46152478884) from a test feed published by `tools/package/test-release.sh` to `minodisk/handpic-update-test`, logged `update: installed` within 5 s, and after `Restart Now` ran 2.2.1-rc.2 under the same file name. A 2.0.0 portable copy (`Handpic-2.0.0-windows-x64.zip` of the v2.0.0 release, isolated the same way) was offered 2.2.0 on the real feed and logged `update: install failed: ZipError: specified file not found in archive` (the Updates page shows `Update failed: <message>`); its exe stayed 2.0.0. Both relaunched rc copies came up without the launch's arguments, on the default settings store and index. Plan: `docs/plans/20261123-capital-exe-name/plan.md`.
 
 Files: `tools/package/windows.sh`, `crates/app/packaging/windows/handpic.iss`, `tools/package/macos.sh`, `crates/app/packaging/macos/Info.plist`, `mise.toml` (`[tasks."app:bundle:macos"]`), `crates/engine/src/update.rs` (`portable_asset`, `install`).
 
-Test copies get their own `--settings`, `--index`, `--log` and `--mcp-port`, and are quit by their own PID, never by image name.
+Test copies get their own `--settings`, `--index`, `--log` and `--mcp-port`, and are quit by their own PID, never by image name. `Restart Now` relaunches the exe without the launch's arguments (seen on 2026-11-28: both relaunched copies opened the default settings store and index), so quit a test copy by its PID rather than relaunching it when the default store must stay untouched.
 
 #### TODO
 
 - [ ] On Windows 11, over a real 2.0.0 Inno Setup install, run the new setup by hand, then (on another 2.0.0 install) through the updater with `Restart Now`. Expect `Handpic.exe` (and no `handpic.exe`) in `%LOCALAPPDATA%\Programs\Handpic`, the Start menu shortcut starting it, Settings → Apps showing Handpic with its icon, the relaunch starting the new version, and the uninstall removing the folder's files and the entry.
-- [ ] On Windows 11, a portable copy whose exe is `handpic.exe`, running a build with this change, updates from a test feed (`tools/package/test-release.sh`) to a newer build. Expect the new version after `Restart Now`; record the exe's file name afterwards (expected `handpic.exe`). Repeat with a copy whose exe is `Handpic.exe` (expected to stay `Handpic.exe`).
-- [ ] On Windows 11, a 2.0.0 portable copy offered the new release fails its install and stays on 2.0.0, as accepted; record the message shown.
 - [ ] On macOS, a 2.0.0 `Handpic.app` in `/Applications` updates to the new bundle from a test feed (`tools/package/test-release.sh`) and restarts into it. (The DMG's launch, `Contents/MacOS/Handpic` and `codesign --verify --strict` passed on 2026-11-26.)
 
 ### App: real-device check of the Windows one-line install script (install-scripts)
