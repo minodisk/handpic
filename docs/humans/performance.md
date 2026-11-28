@@ -119,6 +119,37 @@ unchanged. See "DCT-scaled decode for the whole-image search (Windows 11)"
 below for the earlier measurement of a scaled decode on the smaller DNG and
 ARW previews.
 
+## Pentax and Ricoh DNG (raw.pixls.us samples, Windows)
+
+The Pentax and Ricoh GR DNGs carry no small JPEG preview: their one JPEG is
+the full-size one (6000x4000 to 7360x4912, 2.9 to 6.4MB on the samples), so
+like a RAF every thumbnail and every preview decodes it. Their Pentax
+MakerNote also holds a 720x480 JPEG (13 to 57KB), too small to be the
+preview (under the 1600 px `PREVIEW_MIN_WIDTH`), which could only make the thumbnail.
+
+Measured once each on 2026-11-29 on Windows 11 (i7-13700) with a release
+build of `crates/cli`, one thread, warm, on a folder of the nine Pentax /
+Ricoh samples (K-1, K-1 Mark II x2, K-3 Mark III, K-3 Mark III Monochrome,
+K-70, KP, GR III, GR IIIx) against a folder of nine Sony ARWs (α1 II, α6300,
+α6400 x2, α6400A, α7 IV, α7 V x3; previews of 1616x1080 or 1440x1080). The
+host was shared with other sessions and each figure is a single run, so
+treat them as rough:
+
+| | Pentax / Ricoh DNG | ARW |
+|---|---|---|
+| Pass 1 (`handpic-cli scan <dir> 1`), per file mean / p95 | 44.5ms / 59.6ms | 11.2ms / 16.7ms |
+| Thumbnail, mean | 15.9KB | 18.2KB |
+| Preview decode (`handpic-cli bench`), mean / median / p95 | 86.5 / 77.5 / 113.8ms | 7.2 / 6.5 / 11.0ms |
+
+`bench` times the decode of the preview after its read, not the read. Pass 1
+stays at half the 89.7ms per file accepted for RAF above, and the preview
+decode matches the RAF's (90.6ms mean), so the MakerNote's JPEG is not read
+for the thumbnail. The ARW folder ran faster than on 2026-11-23 (11.2ms
+against 31.2ms), so the DNG's 4.0 times the ARW's pass 1 is set against the
+RAF's 2.9 times measured on a busier host; the absolute figure is the one
+the decision rests on. The page turn of these bodies costs what a RAF's
+does, which the MakerNote's JPEG could not change.
+
 ## Thumbnail size (Windows 11)
 
 `scan` thumbnails every file with `thumbnail_jpeg_near` towards

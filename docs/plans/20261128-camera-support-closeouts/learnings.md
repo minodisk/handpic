@@ -61,6 +61,35 @@
   constant and its doc comment, and the Markdown link check is left to the
   PR's GitHub checks.
 
+## Step 3
+
+- Measured once each on 2026-11-29 on Windows 11 (i7-13700), shared with
+  other sessions, one run per figure, release build of `crates/cli` alone
+  (incremental, 7 s), one thread, warm (the files had just been copied into
+  the run folders under the session scratchpad):
+  - Nine Pentax / Ricoh DNGs (K-1, K-1 Mark II x2, K-3 Mark III, K-3 Mark
+    III Monochrome, K-70, KP, GR III, GR IIIx; no pixel shift file):
+    `handpic-cli scan <dir> 1` 44.5 ms per file mean, 59.6 ms p95, thumbnails
+    15.9 KB mean; `handpic-cli bench` preview decode 86.5 ms mean, 77.5 ms
+    median, 113.8 ms p95.
+  - Nine Sony ARWs (alpha 1 II, 6300, 6400 x2, 6400A, 7 IV, 7 V x3, previews
+    1616x1080 or 1440x1080), copied from another session's scratchpad
+    rather than downloaded: pass 1 11.2 ms mean, 16.7 ms p95, thumbnails
+    18.2 KB mean; preview decode 7.2 ms mean, 6.5 ms median, 11.0 ms p95.
+- Decision: no code. Pass 1 at 44.5 ms per file is half the 89.7 ms RAF
+  figure the plan takes as the line, clearly inside it rather than near it,
+  and the preview decode equals the RAF's 90.6 ms. The MakerNote's 720x480
+  JPEG (`exiftool -PreviewImageSize` on all nine) could only have sped up the
+  thumbnail; the page turn and pass 2 still need the full JPEG. Recorded in
+  `docs/humans/performance.md` (and `.ja.md`), "Pentax and Ricoh DNG", and in
+  the guide's Pentax / Ricoh section.
+- Caveat: the ARW folder ran almost three times faster than on 2026-11-23
+  (11.2 ms against 31.2 ms), so the host was quieter than for the RAF run;
+  the DNG's 4.0x ARW ratio is above the RAF's 2.9x of that busier day. The
+  decision follows the plan's absolute line, not the ratio.
+- `handpic-cli bench` times the preview decode only, not the read, and also
+  runs face detection on every file; its other rows were not recorded.
+
 ## Deferred issues (todo candidates)
 
 - Samsung GX10 / GX20 DNGs: ExifTool reads a `SAMSUNG\0` `DNGPrivateData`
