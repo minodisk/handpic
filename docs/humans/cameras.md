@@ -210,9 +210,11 @@ same way on every Sony body, so the other bodies are not checked one by one.
 
 The Leica, Pentax, Ricoh, Apple, Google and Samsung bodies above write DNG.
 None of their samples recorded an AF point, an AF frame size or face
-tracking. The Pentax and Ricoh samples show no lens name, and the Leica M10
-sample shows no aperture: these bodies record them only in their MakerNote,
-which Handpic does not read for them yet. The Pixel 7 Pro sample's embedded
+tracking. The Leica M10 sample shows no aperture: the body records it only
+in its MakerNote, which Handpic does not read for it yet. The Pentax and
+Ricoh bodies record the lens only in their MakerNote too; Handpic reads it
+there, with ExifTool's lens names (a lens without an electronic contact shows
+as its class, such as `K or M Lens`). The Pixel 7 Pro sample's embedded
 JPEG is 1280x964, exactly at the 1280 px floor.
 
 The Leica M (Typ 240) and M Monochrom (Typ 246) are not listed (both were

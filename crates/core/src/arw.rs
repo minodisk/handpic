@@ -3,6 +3,7 @@
 
 use anyhow::{anyhow, bail, Result};
 
+use crate::pentax;
 use crate::sequence::Tiff;
 
 const TAG_IMAGE_WIDTH: u16 = 0x0100;
@@ -668,7 +669,14 @@ pub fn parse_noted(buf: &[u8]) -> Result<(Arw, Option<FarNote>)> {
         .map(|(v, _)| inline_short(t, v) as u16)
         .unwrap_or(1);
     let preview = embedded(&ifd0);
-    let shot = exif(t, &ifd0)?;
+    let mut shot = exif(t, &ifd0)?;
+    if shot.lens_model.is_none() {
+        if let Some((at, count)) = find(&ifd0, pentax::TAG_DNG_PRIVATE_DATA) {
+            shot.lens_model =
+                pentax::lens_name(buf, at as usize, count as usize, shot.make.as_deref())?
+                    .map(String::from);
+        }
+    }
 
     // Walk the IFD chain (IFD1, IFD2, ...) and the SubIFDs, and take the
     // largest JPEG as the full-resolution one (JpgFromRaw), falling back to

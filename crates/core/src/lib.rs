@@ -17,6 +17,7 @@ pub mod jpeg;
 pub mod nef;
 pub mod orf;
 pub mod partial;
+mod pentax;
 pub mod pose;
 pub mod raf;
 pub mod reader;

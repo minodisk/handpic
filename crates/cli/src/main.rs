@@ -136,6 +136,7 @@ fn info(path: &Path) -> Result<()> {
         a.shot.capture_time.as_deref().unwrap_or("-")
     );
     println!("subsec: {}", a.shot.subsec.as_deref().unwrap_or("-"));
+    println!("lens: {}", a.shot.lens_model.as_deref().unwrap_or("-"));
     match a.shot.focus {
         Some(f) => println!("focus: {} {} {} {}", f.sensor_w, f.sensor_h, f.x, f.y),
         None => println!("focus: -"),

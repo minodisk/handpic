@@ -3,7 +3,9 @@
 Read this before touching the TIFF / MakerNote parsing in
 `crates/core/src/arw.rs`, which reads both ARW and DNG files, in either TIFF
 byte order (IFD0, the SubIFDs, the ExifIFD, and the Sony, Leica and Sigma
-MakerNotes), or in
+MakerNotes), or in `crates/core/src/pentax.rs`, which reads the lens of a
+Pentax or Ricoh DNG (see
+[Pentax / Ricoh](#pentax--ricoh-the-makernote-is-ifd0s-dngprivatedata-and-lensrec-names-the-lens-measured)), or in
 `crates/core/src/nef.rs`, which reads Nikon NEF files (see [NEF](#nef)), or in
 `crates/core/src/cr3.rs`, which reads Canon CR3 files (see [CR3](#cr3)), or in
 `crates/core/src/raf.rs`, which reads Fujifilm RAF files (see [RAF](#raf)), or in
@@ -255,6 +257,50 @@ that fits in the entry and so is read from the value field
   `Sigma BF` (`SIGMA_BF_MODEL`).
 - Source: [sigma-bf-af-point learnings, Step 1](../plans/_archived/20260924-sigma-bf-af-point/learnings.md#step-1)
   (the exiftool comparison and the grid check).
+
+### Pentax / Ricoh: the MakerNote is IFD0's `DNGPrivateData`, and `LensRec` names the lens (Measured)
+
+The Pentax and Ricoh GR DNGs write no Exif `LensModel` and no Exif IFD
+MakerNote (0x927c). Their Pentax MakerNote is IFD0 tag 0xc634
+(`DNGPrivateData`, BYTE, the count its length: 121 to 195 KB on the samples,
+starting 0x302 to 0x3be into the file, so inside `HEAD_LIMIT`). Two headers,
+each followed by the note's own byte order (`II` / `MM`, read from the
+header, not the container's):
+
+- `PENTAX \0` + order, the IFD at note offset 10 (ExifTool's
+  `MakerNotePentax5`): K-1, K-1 Mark II, K-3 Mark III (and Monochrome),
+  K-70, KP.
+- `RICOH\0` + order, the IFD at note offset 8 (`MakerNoteRicohPentax`):
+  GR III, GR IIIx.
+
+Offsets inside the note are relative to the note start (`Base => '$start -
+10'` / `- 8` in `Exif.pm` and `MakerNotes.pm`), so `pentax::lens_name` walks
+it with `Tiff::with_order(buf, note, note_end, ..)`. It reads only tag 0x003f
+`LensRec` (BYTE, count 4, inline on every sample; count 2 to 4 accepted, as
+older bodies write fewer), whose bytes 0 and 1 are the series and the model of
+`Pentax.pm`'s `LensType`, looked up in `LENS_TYPES`, the whole
+`%pentaxLensTypes` of `Pentax.pm` 3.63 (ExifTool 13.59) without its decimal
+alternates (`3 23.1` and the like, other lenses sharing an id that ExifTool
+tells apart only in its Composite `LensID`) and without its `OTHER`
+fallbacks (series 4 read as 7, 7 as 8, 11 as 13). An id not in it gives no
+lens. ExifTool's class names (`K or M Lens`, `A Series Lens`) are shown as it
+shows them.
+
+- The note fills `Shot.lens_model` only when the Exif IFD gave none.
+- Range vs contents: a note whose header or IFD runs past the buffer while
+  its declared range does too is an error (the reader's whole-file retry);
+  a note wholly in the buffer that does not read gives no lens. The gate is
+  the header bytes (another maker's `DNGPrivateData`, Adobe's `Adobe\0`, is
+  skipped silently), and a count of 4 or less (Sony's `SR2Private` offset)
+  is inline, never an offset. When the header itself lies past the buffer it
+  is out of sight, so `Make` decides: only a `PENTAX` / `RICOH` make errors
+  into the whole-file retry (all nine samples write `RICOH IMAGING COMPANY,
+  LTD.`); any other maker's far private data gives no lens and keeps its
+  bounded parse, instead of costing every read a whole-file read.
+- Checked against `exiftool -LensType` on the nine raw.pixls.us samples
+  (K-1, K-1 Mark II x2, K-3 Mark III, K-3 Mark III Monochrome, K-70, KP,
+  GR III, GR IIIx): every one matches.
+- Source: camera-support-closeouts, Step 1 (`docs/plans/20261128-camera-support-closeouts/`, under `_archived/` once it completes).
 
 ### Sony MakerNote fields: verify each tag's type and model `Condition` in Sony.pm directly (Hit)
 

@@ -59,7 +59,10 @@ fixed header's offset of the one embedded JPEG, whose Exif is the file's,
 and the AF point from its Fujifilm MakerNote's `FocusPixel`), which `reader` dispatches to for a `.raf`, `src/orf.rs` the OM System /
 Olympus ORF parser (IFD0 and the Exif IFD of its `IIRO` TIFF, the preview from
 the MakerNote's CameraSettings, with note-relative offsets), which `reader`
-dispatches to for a `.orf`, `src/sequence.rs` the JPEG timestamp sequencer ported
+dispatches to for a `.orf`, `src/pentax.rs` the lens name of a Pentax or
+Ricoh DNG out of the Pentax MakerNote it writes as IFD0's `DNGPrivateData`
+(`LensRec` looked up in ExifTool's `%pentaxLensTypes`, embedded whole), which
+`arw.rs` reads when the Exif IFD holds no `LensModel`, `src/sequence.rs` the JPEG timestamp sequencer ported
 from lapse (orders a folder's JPEGs by capture time and writes copies with
 unique `DateTimeOriginal` seconds into `<folder>-sequenced/`), `src/copy.rs`
 the import's file copy (one sequential reader thread feeding one writer
