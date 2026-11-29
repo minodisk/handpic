@@ -637,6 +637,102 @@
   `EXTRACTOR_VERSION` change and the link check rest on the PR's GitHub
   checks.
 
+## Step 9
+
+### Samples: M-RAW RAF
+
+- Searched on 2026-11-29, in the plan's order; no M-RAW RAF found that its
+  terms let this project download and test with.
+- Host library, `D:\photos\samples\RAF` (298 RAFs): `exiftool -FileType`
+  prints `RAF` on every one, never `RAF (M-RAW)`.
+- raw.pixls.us (`getrepository.php?set=all`, fetched that day): its
+  Fujifilm rows are per-body bit depth and compression modes only; no row
+  names an HDR or multi-image mode. The only "HDR" rows are HDRMerge DNGs.
+- discuss.pixls.us `search.json`, queries `HDR RAF`, `M-RAW`,
+  `fujifilm HDR drive`, `three exposures RAF`, `HDR mode raf`: the one
+  relevant topic is 45856 ("Feature request: Fujifilm HDR RAF support"),
+  read whole: X-T5 HDR files are described, none attached or linked.
+- The two leads topic 45856 links: the fujix-forum thread
+  `threads/x-t4-hdr-mode-how-to-use-all-three-exposure-data-in-raw.105799`
+  answers a non-browser client with a 307 to a `tollbit.` pay-per-crawl
+  host, so it was not read; solentsystems.com's `hdrextract` page (the
+  `www.` host's certificate does not cover it; the bare host answers) is
+  an in-browser tool with no sample file.
+- GitHub issue search, terms `HDR RAF`, `M-RAW`, `HDR drive mode fuji`,
+  `fujifilm HDR`, `X-T4 HDR`, `X-T5 HDR`, `RAF HDR`, `raf "HDR mode"`,
+  `multi-RAW fujifilm`, across GitHub and per repository (darktable,
+  rawspeed, LibRaw, RawTherapee, Exiv2, dnglab, HDRMerge, exiftool): no
+  issue offering an M-RAW file. Code search for `FUJIFILMM-RAW` finds only
+  copies of ExifTool's `FujiFilm.pm` and a Rust port of it. ExifTool's
+  `Changes` credits its M-RAW support (12.70, 2023) to private samples.
+- `federicocunico/fujifilm_hdr_extractor` (MIT), a merger of X-T5 HDR RAFs:
+  its tests read samples from a git-ignored `data/` folder; the repository
+  holds only a feature-match fixture, no RAF; no issues.
+- `martin-marek/hdr-plus-swift` issue 26 links X-T20 "RAF HDR" files on
+  mega.nz, but their owner limited them to "developing and testing HDR
+  Plus (code in this repository)": excluded by the terms rule (and an
+  X-T20 writes no M-RAW).
+- photographyblog.com: the review pages read (WebFetch) list their RAFs,
+  but `img.photographyblog.com` answers 403 to a non-browser client, as in
+  Steps 3 and 7, so no RAF there could be screened. dpreview's sample
+  galleries state only "Reproduction ... without specific written
+  permission is prohibited", so the source was skipped (common rules,
+  terms table).
+- Result: `### Core: M-RAW RAF files are unverified` deleted from
+  `todo.md`; `raf.rs` and the guide's RAF section unchanged.
+
+### Samples: non-Sony AF bursts
+
+- A burst here: three or more consecutive frames of one non-Sony body,
+  each gap at most `BURST_GAP_MS` (1000 ms, `crates/app/src/burst.rs`),
+  each with a trusted AF point.
+- Host library: one `exiftool -fast2` pass over `NEF`, `CR3`, `RAF`, `ORF`
+  and `DNG` (1596 files) by model and `DateTimeOriginal` +
+  `SubSecTimeOriginal`. The only runs of three are the same capture
+  converted several times (EOS R6 CR3 + DNGs, 5D Mark III DNG variants,
+  Sigma fp, SHIELD Tablet HDR+ frames, no AF point) and the EOS R5 Mark II
+  `072A8595` to `_8597` at 1.78 s gaps. No burst.
+- fotopolis.pl, the library's 14 non-Sony zips (`CANON-V-RAW`,
+  `CANON_R7_RAW`, `Canon-R1-RAW`, `Canon_EOS_R10_RAW`,
+  `Canon_EOS_R5_II_RAW`, `EOS_R8_RAW`, `Fujifilm-X-E5-RAW`, `OM5II-RAW`,
+  `OM5_RAW`, `OM_System_PEN_RAW`, `RF-85-1-4RAW`, `X-T30iii-RAW`,
+  `Z5-II-RAW`, `Z50II_RAW`): each zip's central directory read by HTTP
+  range requests (a script in the scratchpad, not the zip), runs of three
+  RAW entries within 2 s of DOS time listed. The R7 `0I1A75xx`, R5 II
+  `ISO/0N6A147x`, R10 `IMG_046x` and Z50II `DSC_007x` runs grow in size
+  frame by frame: ISO series, a few seconds apart. The first 1 MB of the
+  R10 `IMG_0557` / `_0559` / `_0561` and R1 `0D3A2189` to `_2198` /
+  `_1792` / `_1794` entries, inflated into new scratchpad folders and read
+  by `exiftool`: Single-frame shooting with 0.8 to 2.5 s gaps, and the
+  R1's one Continuous High+ pair (`0D3A1792`, `_1794`, 0.33 s) has only
+  two frames in the zip. No burst. Their OM-1, Z9, Z8, R3 and R6 Mark II
+  articles link no RAW zip.
+- discuss.pixls.us, queries `burst raw files`, `burst sequence NEF`,
+  `burst CR3`, `burst RAF`, `pro capture ORF`, `AF tracking raw sequence`,
+  `continuous shooting raw`: Play Raw topics post one frame (32250
+  kingfisher RAF, 35905 woodchopping NEF); 26219 links a PowerShot G5 X
+  Mark II RAW burst roll (one CR3 holding the frames, split only by a
+  third-party tool, a compact outside the cameras docs), so not counted.
+- GitHub issue search, `burst RAF samples`, `ProCapture ORF`,
+  `burst NEF sequence`: nothing. burst.photo's gallery (hdr-plus-swift)
+  offers no RAW download and shows Sony and Nexus bursts only.
+- Result: no burst, so `lumascore.patch` was not applied and nothing was
+  measured; the "other makes' AF bursts were not checked" sentence of
+  `docs/agents/shared-crates.md` stays.
+  `### Core: the luma-reuse score's ranking on non-Sony AF bursts is unchecked`
+  deleted from `todo.md`.
+
+### Notes
+
+- No file under `crates/` or `docs/agents/` changed; only `todo.md` and
+  this plan folder.
+- The GitHub search API's 30-per-minute limit was hit once mid-search;
+  the remaining queries ran after its reset.
+- Local checks: `mise run fmt` ran; `mise run ci:local` was refused by the
+  session's permission check, as in Steps 3 to 8. Run by hand instead:
+  `lychee --offline --include-fragments` on the three changed Markdown
+  files (no error). The full link check rests on the PR's GitHub checks.
+
 ## Deferred issues (todo candidates)
 
 - GFX 100 AF point unconfirmed: photographyblog's
