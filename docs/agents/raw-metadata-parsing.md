@@ -470,25 +470,56 @@ at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
   a zero `AFImage` size.
 - On `0100` / `0101` byte 7 is not that flag. The position is valid only
   when byte 4, `AFDetectionMethod`, is 1 (contrast detect, the live view
-  AF); the same zero checks and the crop handling below apply. Phase detect
-  (0, the viewfinder AF) writes no position: byte 6 `FocusPointSchema` names
-  the grid (1 51-point, 2 11-point, 7 153-point; 3 39-point on `0100`), byte
-  8 `AFPointsUsed` is a bitmask over it (153-point: 20 bytes, bit `j` of byte
-  `i` is point `i * 8 + j + 1` of 9 rows A-I by 17 columns, E9 the center)
-  and 0x44 `PrimaryAFPoint` is the selected point, written even when focus
-  failed. ExifTool holds no pixel position for a grid point, and the D850
-  (FX) and D500 (DX) cover different parts of the frame with the same
-  153-point module, so a phase-detect shot gives `None` whether or not
-  `AFPointsUsed` names a point (the plan's option B, see
-  `docs/plans/20261128-camera-support-closeouts/plan.md`); mapping the grid
-  waits for an off-center autofocus sample.
+  AF); the same zero checks and the crop handling below apply.
+- Phase detect (`AFDetectionMethod` 0, the viewfinder AF) writes no
+  position: byte 6 `FocusPointSchema` names the grid (1 51-point, 2
+  11-point, 7 153-point; 3 39-point on `0100`), byte 8 `AFPointsUsed` is a
+  bitmask over it (7, 2, 20 and 5 bytes; bit `j` of byte `i` is point
+  `i * 8 + j + 1` in ExifTool's `%afPoints51` / `%afPoints153` /
+  `%afPoints39` order) and 0x44 `PrimaryAFPoint` is the selected point,
+  written even when focus failed (`D850_20220808_0020.NEF` has a primary
+  point and no point used), so it is never read. ExifTool holds no pixel
+  position for a grid point, and the same 153-point module covers different
+  parts of an FX (D850) and a DX (D500) frame, so `crates/core/src/nikonaf.rs`
+  holds a per-body map of point name to center, width and height in the
+  body's full-size image (8256x5504 D850, 5568x3712 D500 and D7500,
+  6000x4000 D5600), taken from the Lightroom plugin Focus Points
+  (`musselwhizzle/Focus-Points`, Apache-2.0, `crates/core/LICENSE-focuspoints`;
+  the D5600 uses its D5500 map, as the plugin does). `af_point` gives, on
+  the D850, D500 (153-point), D7500 (51-point) and D5600 (39-point) when the
+  IFD0 `Model` and the schema match, the box covering every point
+  `AFPointsUsed` names: its center as the point and its size as the frame,
+  in the map's frame, then the crop handling below. No point used, an index
+  past the schema's last or a name the map does not hold (the 153-point
+  maps hold only the 55 selectable points) gives `None`, as does every other
+  body (the D5, which has no row in the cameras docs, and the 11-point D3400
+  / D3500, which have no map). The D850's JpgFromRaw is 6192x4128, the
+  map's frame scaled by 3/4; the consumers' scaling handles it.
+- The maps were confirmed with `focusbox` on off-center AF-C samples, read
+  on 2026-11-29 with `exiftool` 13.59 (0x0008 `AFPointsUsed`; a `0101` file
+  in group or auto area also has a second `AFPointsUsed` at 0x001c, the
+  points selected before focusing, which is not read): the D850 C11 on the
+  groom (photographyblog `nikon_d850_02`, `_04`, `_05`, group area,
+  portrait) and E12 on the bride's face (`_03`), and auto area's ten points
+  around the fire ball swinger (discuss.pixls.us `_CTW6597`); the D500 A11
+  on a heron's eye (Exiv2 issue 2193, `N5X0015`); the D7500 C7 on a football
+  player's face mask (discuss.pixls.us topic 20322, portrait, single area),
+  B6 on a gecko (Exiv2 issue 880) and auto area's points around a flamenco
+  dancer (discuss.pixls.us `DSC_0603`); the D5600 D3 on a lit pegasus
+  (darktable issue 18157, `working.NEF`, portrait) and auto area's points
+  around a motocross rider (signatureedits.com `RAW_0833`). One D7500
+  3D-tracking frame (`_DSC2182`) puts E4 on the spray beside the rider's
+  shin, a point width off the subject: tracking, not the map, which the
+  single-area C7 frame confirms. No DX crop of a D850 sample was found, so
+  that path rests on the Z bodies' crop handling.
 - `0101` was measured: every D850 (raw.pixls.us ids 1835-1842) and D500
   (2504-2518) sample is manual focus, phase detect, `AFPointsUsed` `(none)`,
   `PrimaryAFPoint` E9 or G11, and gives `None`; the D5 live view sample
   (2218, AF-S, `FocusPointSchema` 0) gives `5568x3712` at (3077, 2427) with a
   588x500 area, `exiftool`'s `AFImageWidth` / `Height` and `AFAreaXPosition`
   / `YPosition`, with `CropHiSpeed` uncropped. The other `0101` samples (D5
-  1636, D7500 1531-1534, D3400, D3500) are phase detect on the center point.
+  1636, D7500 1531-1534, D3400, D3500) are phase detect on the center point;
+  the D7500's give C6 at the center of its map.
 - `0100` was measured on 17 live view samples (`AFDetectionMethod` 1,
   `FocusPointSchema` 0) from public sources, both byte orders: `info`
   gives `exiftool`'s `AFImageWidth` / `Height` and `AFAreaXPosition` /
@@ -514,7 +545,7 @@ at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
   `0100` layout (`AFImageWidth` at 0x10), so for a `0101` live view file such
   as the D5 sample it shows zeros where `exiftool` shows the position. The
   same dumps do show `ContrastDetectAF` (byte 4), so they are enough to rule
-  a file out: every D850 / D500 dump reads `Off` and so gives no point.
+  a live view position out: every D850 / D500 dump reads `Off`.
 - The position is the AF area's center in the unrotated image, origin at the
   top left, Y down, in the `AFImage` frame, which is the full image size
   (8256x5504 on the Z 9, 5568x3712 on the Z 30). Uncropped, it maps directly

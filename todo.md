@@ -186,54 +186,6 @@ dispatched, so the review-round path is still unexercised. Plan:
       `git ls-remote` / `git fetch` or `gh pr view` call in between. If not
       clean, adjust `.claude/agents/pr-runner.md`.
 
-### Core: widen camera support from public sample RAW files
-
-The user no longer owns the Sigma fp L or BF and cannot shoot new
-samples, so public sample files are the verification source for more
-cameras. Two kinds exist: raw.pixls.us (CC0; a few files per camera,
-often flat test scenes that are weak for AF-point checks; CC0 means a
-small file could be committed as a fixture, but tests prefer synthetic
-bytes as in `crates/core/src/arw.rs`) and review-site sample galleries
-(real scenes, good for AF checks, but not redistributable, so local
-verification only). Handpic reads ARW, DNG, NEF, CR3, RAF and ORF today (README.md
-"RAW formats"). The work splits into tiers, cheapest first:
-
-1. More DNG-writing cameras (Pentax, Ricoh GR, other Leica bodies,
-   phones). DNG reading already exists, so only preview/EXIF
-   extraction needs verifying on samples.
-2. AF point from MakerNotes that exiftool already decodes (Canon
-   `AFInfo`, Nikon `AFInfo2`, Fujifilm `FocusPixel`, Olympus
-   `AFPointSelected`, Panasonic `AFPointPosition`). Tag meaning and
-   coordinate system are known; samples only confirm. This presupposes
-   the RAW container is readable (tier 3), except for bodies that
-   write DNG.
-3. New RAW containers (CR3 = ISOBMFF, NEF, RAF, ...). Each needs a new
-   parser next to `crates/core/src/arw.rs`; implementation outweighs
-   verification.
-
-AF data exiftool does not decode needs inference from many off-center
-samples, as done for the Sigma BF `0x0147` in
-`docs/plans/_archived/20260924-sigma-bf-af-point/plan.md`. Files:
-`crates/core/src/arw.rs`, `crates/core/src/reader.rs`, `README.md`.
-
-#### TODO
-
-- [ ] Tier 2: read the AF point from the exiftool-decoded MakerNote
-      tags above, confirming on samples, for bodies whose container
-      Handpic can already read. Canon `AFInfo2` (EOS bodies), Nikon
-      `AFInfo2` versions `03xx` / `04xx` (Z bodies) and the live view
-      (contrast-detect) position of the Nikon DSLRs' `0100` / `0101` are
-      done (`crates/core/src/cr3.rs`, `crates/core/src/nef.rs`). Left:
-      mapping a Nikon DSLR's phase-detect AF point (a grid point name of
-      the 153-, 51- or 11-point schema, read from `AFPointsUsed`) to a
-      position, once an off-center autofocus sample exists (every D850 and
-      D500 sample on raw.pixls.us is manual focus with no point used, and
-      every other `0101` one uses the center point). Fujifilm
-      `FocusPixel` on the RAF bodies is done too
-      (`crates/core/src/raf.rs`, in the embedded JPEG's frame), and so are
-      the OM System / Olympus ORF bodies' `AFTargetInfo` and
-      `AFPointSelected` (`crates/core/src/orf.rs`).
-
 ### Core: M-RAW RAF files are unverified
 
 #### Background

@@ -20,6 +20,7 @@ notices=(
 	"crates/core/models/LICENSE:LICENSE-yunet"
 	"crates/core/models/LICENSE-mediapipe:LICENSE-mediapipe"
 	"crates/core/LICENSE-pillow:LICENSE-pillow"
+	"crates/core/LICENSE-focuspoints:LICENSE-focuspoints"
 	"LICENSE-MIT:LICENSE-MIT"
 	"LICENSE-APACHE:LICENSE-APACHE"
 )

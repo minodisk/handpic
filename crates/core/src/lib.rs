@@ -15,6 +15,7 @@ mod hevc;
 pub mod i18n;
 pub mod jpeg;
 pub mod nef;
+mod nikonaf;
 pub mod orf;
 pub mod partial;
 mod pentax;

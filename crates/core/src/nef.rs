@@ -7,14 +7,16 @@
 //! one, which is the preview. IFD0's own JPEG is a 160x120 thumbnail and the
 //! MakerNote's `PreviewIFD` JPEG is at most 640 wide, so neither is used.
 //!
-//! The AF point comes from the MakerNote's `AFInfo2` on the Z bodies and from
-//! a DSLR's live view (contrast-detect) AF, moved into a crop mode's frame by
-//! the MakerNote's `CropHiSpeed` and `CropArea`.
+//! The AF point comes from the MakerNote's `AFInfo2` on the Z bodies, from
+//! a DSLR's live view (contrast-detect) AF and, on the DSLRs `nikonaf` holds
+//! a point map for, from the viewfinder (phase-detect) points used, moved
+//! into a crop mode's frame by the MakerNote's `CropHiSpeed` and `CropArea`.
 
 use anyhow::{anyhow, Result};
 
 use crate::arw::{Arw, Codec, Embedded, FocusFrame, FocusLocation, Shot};
 use crate::exif::{self, integer, TYPE_SHORT};
+use crate::nikonaf;
 use crate::sequence::{Entry, Tiff};
 
 const TAG_SUB_IFDS: u16 = 0x014a;
@@ -32,11 +34,16 @@ const TAG_AF_INFO2: u16 = 0x00b7;
 /// when the AF area position is filled in.
 const AF_COORDINATES_AVAILABLE: usize = 7;
 /// `AFInfo2`'s `AFDetectionMethod` byte (versions `0100` and `0101`): 1 for
-/// contrast detect (live view), the only method that writes an AF area
-/// position. A phase-detect point is a grid point name, which is not mapped
-/// to a position, so a viewfinder shot has no AF point, as one whose
-/// `AFPointsUsed` is empty must.
+/// contrast detect (live view), which writes an AF area position, 0 for
+/// phase detect (the viewfinder), which names grid points that `nikonaf`
+/// places on the bodies it holds a map for. Any other body's viewfinder shot
+/// has no AF point, as one whose `AFPointsUsed` is empty must.
 const AF_DETECTION_METHOD: usize = 4;
+/// `AFInfo2`'s `FocusPointSchema` byte (versions `0100` and `0101`).
+const FOCUS_POINT_SCHEMA: usize = 6;
+/// `AFInfo2`'s `AFPointsUsed` bit field (versions `0100` and `0101`).
+const AF_POINTS_USED: usize = 8;
+const PHASE_DETECT: u8 = 0;
 /// `CropHiSpeed`, `int16u[7]`: mode, original width and height, cropped
 /// width and height, then the crop's origin.
 const TAG_CROP_HI_SPEED: u16 = 0x001b;
@@ -60,7 +67,7 @@ pub fn parse(buf: &[u8]) -> Result<Arw> {
         // The next-IFD link ends the IFD, so the inline values are in `buf` too.
         tiff.u32(at + 2 + 12 * entries.len())?;
         exif::read_exif_ifd(&tiff, &entries, &mut shot);
-        if let Some((focus, frame)) = af_point(buf, &tiff, &entries)? {
+        if let Some((focus, frame)) = af_point(buf, &tiff, &entries, shot.model.as_deref())? {
             shot.focus = Some(focus);
             shot.focus_frame = frame;
         }
@@ -107,9 +114,11 @@ fn sub_ifds(tiff: &Tiff, ifd0: &[Entry]) -> Result<Vec<usize>> {
 /// The AF area of the MakerNote's `AFInfo2`, as written by the Z bodies
 /// (versions `03xx` and `04xx`) and by the DSLRs' contrast-detect AF
 /// (versions `0100` and `0101`): its center and size in the `AFImage` frame,
-/// which is the unrotated image with the origin at the top left. `None` when
-/// the body wrote no position (auto-area before a focus lock, or a DSLR's
-/// phase-detect AF, whose point is only a grid point name).
+/// which is the unrotated image with the origin at the top left. A DSLR's
+/// phase-detect AF (versions `0100` and `0101`) names grid points instead,
+/// which `phase_detect_area` places on the bodies `model` names a map for.
+/// `None` when the body wrote no position (auto-area before a focus lock, a
+/// phase-detect AF with no point used or on a body without a map).
 ///
 /// A crop mode (DX on an FX body, 1:1, 16:9) keeps the `AFImage` frame at the
 /// uncropped size while the JPEGs hold the sensor's center, unscaled, so the
@@ -119,6 +128,7 @@ fn af_point(
     buf: &[u8],
     tiff: &Tiff,
     exif: &[Entry],
+    model: Option<&str>,
 ) -> Result<Option<(FocusLocation, Option<FocusFrame>)>> {
     let Some(e) = exif.iter().find(|e| e.tag == TAG_MAKER_NOTE) else {
         return Ok(None);
@@ -167,24 +177,47 @@ fn af_point(
         b"0400" | b"0401" | b"0402" => (0x3e, AF_COORDINATES_AVAILABLE),
         _ => return Ok(None),
     };
-    if (e.count as usize) < base + 12 {
-        return Ok(None);
-    }
-    let Ok(available) = note.bytes(info + flag, 1) else {
+    let Ok(&[available]) = note.bytes(info + flag, 1) else {
         return Ok(None);
     };
-    if available != [1] {
-        return Ok(None);
-    }
-    let v = |i: usize| note.u16(info + base + 2 * i).ok();
-    let (Some(sensor_w), Some(sensor_h), Some(x), Some(y)) = (v(0), v(1), v(2), v(3)) else {
-        return Ok(None);
+    let (focus, frame) = if flag == AF_DETECTION_METHOD && available == PHASE_DETECT {
+        let Some((focus, frame)) =
+            model.and_then(|model| phase_detect_area(&note, info, e.count as usize, model))
+        else {
+            return Ok(None);
+        };
+        (focus, Some(frame))
+    } else {
+        if (e.count as usize) < base + 12 || available != 1 {
+            return Ok(None);
+        }
+        let v = |i: usize| note.u16(info + base + 2 * i).ok();
+        let (Some(sensor_w), Some(sensor_h), Some(x), Some(y)) = (v(0), v(1), v(2), v(3)) else {
+            return Ok(None);
+        };
+        if sensor_w == 0 || sensor_h == 0 || (x == 0 && y == 0) {
+            return Ok(None);
+        }
+        let frame = v(4)
+            .zip(v(5))
+            .filter(|&(w, h)| w > 0 && h > 0)
+            .map(|(width, height)| FocusFrame { width, height });
+        (
+            FocusLocation {
+                sensor_w,
+                sensor_h,
+                x,
+                y,
+            },
+            frame,
+        )
     };
-    if sensor_w == 0 || sensor_h == 0 || (x == 0 && y == 0) {
-        return Ok(None);
-    }
-    let (width, height) = (v(4), v(5));
-    let (mut sensor_w, mut sensor_h, mut x, mut y) = (sensor_w, sensor_h, x, y);
+    let FocusLocation {
+        mut sensor_w,
+        mut sensor_h,
+        mut x,
+        mut y,
+    } = focus;
     if let Some((crop_w, crop_h)) = crop(&note, &entries).filter(|&(w, h)| {
         w > 0 && h > 0 && w <= sensor_w && h <= sensor_h && (w < sensor_w || h < sensor_h)
     }) {
@@ -201,11 +234,28 @@ fn af_point(
             x,
             y,
         },
-        width
-            .zip(height)
-            .filter(|&(w, h)| w > 0 && h > 0)
-            .map(|(width, height)| FocusFrame { width, height }),
+        frame,
     )))
+}
+
+/// The area covering the viewfinder points `AFPointsUsed` names, in the
+/// full-size JPEG's frame, on a body `nikonaf` holds a map for. `len` is the
+/// `AFInfo2` entry's length.
+fn phase_detect_area(
+    note: &Tiff,
+    info: usize,
+    len: usize,
+    model: &str,
+) -> Option<(FocusLocation, FocusFrame)> {
+    let &[schema] = note.bytes(info + FOCUS_POINT_SCHEMA, 1).ok()? else {
+        return None;
+    };
+    let n = nikonaf::used_len(model, schema)?;
+    if len < AF_POINTS_USED + n {
+        return None;
+    }
+    let used = note.bytes(info + AF_POINTS_USED, n).ok()?;
+    nikonaf::area(model, schema, used)
 }
 
 /// The crop's width and height, when `CropHiSpeed` declares one (the cropped
@@ -514,20 +564,165 @@ pub(crate) mod tests {
         }
     }
 
+    /// A phase-detect `AFInfo2` of `version` in `schema` whose `AFPointsUsed`
+    /// sets the bits of the 1-based point indices `points`.
+    fn phase_info2(w: &W, version: &[u8; 4], schema: u8, points: &[usize]) -> Field {
+        let (tag, typ, count, mut v) = af_info2(w, version, 0, [0; 6]);
+        v[5] = 1;
+        v[FOCUS_POINT_SCHEMA] = schema;
+        for &p in points {
+            v[AF_POINTS_USED + (p - 1) / 8] |= 1 << ((p - 1) % 8);
+        }
+        (tag, typ, count, v)
+    }
+
+    fn phase_af(file: &W, note: &W, model: &str, fields: &[Field]) -> Shot {
+        let buf = nef(
+            file,
+            &[file.ascii(TAG_MODEL, model), file.short(TAG_ORIENTATION, 8)],
+            &[maker_note(note, fields)],
+            &[jpeg_sub(file, 1000, 900)],
+        );
+        parse(&buf).unwrap().shot
+    }
+
+    fn located(sensor: (u16, u16), at: (u16, u16), size: (u16, u16)) -> Shot {
+        Shot {
+            focus: Some(FocusLocation {
+                sensor_w: sensor.0,
+                sensor_h: sensor.1,
+                x: at.0,
+                y: at.1,
+            }),
+            focus_frame: Some(FocusFrame {
+                width: size.0,
+                height: size.1,
+            }),
+            ..Shot::default()
+        }
+    }
+
     #[test]
-    fn a_phase_detect_af_info2_gives_no_af_point() {
-        let w = W(true);
-        for version in [b"0100", b"0101"] {
-            let (tag, typ, count, mut v) =
-                af_info2(&w, version, 0, [5568, 3712, 3077, 2427, 588, 500]);
-            v[5] = 1;
-            v[6] = 7;
-            for used in [0, 0x01] {
-                v[8 + 4] = used;
-                let s = af(&w, &w, &[(tag, typ, count, v.clone())]);
-                assert!(s.focus.is_none() && s.focus_frame.is_none(), "{version:?}");
+    fn places_the_phase_detect_point_used_of_each_mapped_body() {
+        for (file, note) in [(true, true), (true, false), (false, false)] {
+            let (file, note) = (W(file), W(note));
+            for (model, version, schema, point, want) in [
+                // A11 of the 153-point schema.
+                (
+                    "NIKON D850",
+                    b"0101",
+                    7,
+                    23,
+                    located((8256, 5504), (4554, 1928), (157, 152)),
+                ),
+                (
+                    "NIKON D500",
+                    b"0101",
+                    7,
+                    23,
+                    located((5568, 3712), (3224, 1006), (170, 170)),
+                ),
+                // E4 of the 51-point schema.
+                (
+                    "NIKON D7500",
+                    b"0101",
+                    1,
+                    15,
+                    located((5568, 3712), (2398, 2588), (304, 242)),
+                ),
+                // D3 of the 39-point schema.
+                (
+                    "NIKON D5600",
+                    b"0100",
+                    3,
+                    33,
+                    located((6000, 4000), (1915, 2470), (250, 250)),
+                ),
+            ] {
+                let s = phase_af(
+                    &file,
+                    &note,
+                    model,
+                    &[phase_info2(&note, version, schema, &[point])],
+                );
+                assert_eq!(
+                    (s.focus, s.focus_frame),
+                    (want.focus, want.focus_frame),
+                    "{model} le {}/{}",
+                    file.0,
+                    note.0
+                );
             }
         }
+    }
+
+    #[test]
+    fn several_points_used_give_the_area_covering_them() {
+        let w = W(true);
+        // E9 and C11.
+        let s = phase_af(
+            &w,
+            &w,
+            "NIKON D850",
+            &[phase_info2(&w, b"0101", 7, &[1, 21])],
+        );
+        let want = located((8256, 5504), (4341, 2546), (583, 564));
+        assert_eq!((s.focus, s.focus_frame), (want.focus, want.focus_frame));
+    }
+
+    #[test]
+    fn a_phase_detect_point_moves_into_a_crop() {
+        let w = W(false);
+        let s = phase_af(
+            &w,
+            &w,
+            "NIKON D850",
+            &[
+                crop_hi_speed(&w, (8288, 5520), (5520, 3680)),
+                crop_area(&w, 5504, 3664),
+                phase_info2(&w, b"0101", 7, &[1]),
+            ],
+        );
+        let want = located((5504, 3664), (2752, 1832), (157, 152));
+        assert_eq!((s.focus, s.focus_frame), (want.focus, want.focus_frame));
+    }
+
+    #[test]
+    fn a_phase_detect_af_info2_without_a_mapped_point_gives_no_af_point() {
+        let w = W(true);
+        for (model, version, schema, points) in [
+            // Nothing used.
+            ("NIKON D850", b"0101", 7, vec![]),
+            ("NIKON D5600", b"0100", 3, vec![]),
+            // B2, a 153-point index the 55-point map does not hold, alone
+            // and next to a mapped one.
+            ("NIKON D850", b"0101", 7, vec![139]),
+            ("NIKON D500", b"0101", 7, vec![1, 139]),
+            // Past the schema's last index.
+            ("NIKON D850", b"0101", 7, vec![154]),
+            ("NIKON D7500", b"0101", 1, vec![52]),
+            ("NIKON D5600", b"0100", 3, vec![1, 40]),
+            // A body or a schema without a map.
+            ("NIKON D5", b"0101", 7, vec![1]),
+            ("NIKON D3400", b"0101", 2, vec![1]),
+            ("NIKON D850", b"0101", 1, vec![1]),
+            ("NIKON D7500", b"0101", 7, vec![1]),
+        ] {
+            let s = phase_af(&w, &w, model, &[phase_info2(&w, version, schema, &points)]);
+            assert!(
+                s.focus.is_none() && s.focus_frame.is_none(),
+                "{model} {points:?}"
+            );
+        }
+
+        let s = af(&w, &w, &[phase_info2(&w, b"0101", 7, &[1])]);
+        assert!(s.focus.is_none(), "no Model");
+
+        let mut short = phase_info2(&w, b"0101", 7, &[1]);
+        short.3.truncate(AF_POINTS_USED + 19);
+        short.2 = short.3.len() as u32;
+        let s = phase_af(&w, &w, "NIKON D850", &[short]);
+        assert!(s.focus.is_none(), "a short AFInfo2");
     }
 
     #[test]
