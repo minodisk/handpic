@@ -283,7 +283,7 @@ mod tests {
     use handpic_core::{Flag, xmp::LabelNames};
     use handpic_engine::{
         index::{Index, IndexedFile},
-        sidecar::{DEBOUNCE, DRAIN_TIMEOUT, SidecarFormat, Writer, label_names_setting},
+        sidecar::{DEBOUNCE, SidecarFormat, Writer, label_names_setting},
     };
     use serde_json::json;
     use std::{
@@ -293,6 +293,11 @@ mod tests {
         thread,
         time::{Duration, Instant},
     };
+
+    /// The asserted flushes' and drains' bound in place of the app's 2 s
+    /// `DRAIN_TIMEOUT`, which a flushed write outran on a busy CI runner: it
+    /// only bounds a loaded runner, it is not a timing claim.
+    const FLUSH_MAX: Duration = Duration::from_secs(30);
 
     fn file(rating: Option<i8>, flag: Flag, label: Option<&str>) -> IndexedFile {
         IndexedFile {
@@ -546,7 +551,7 @@ mod tests {
         let names = label_names_setting(None);
         let set = [Command::Rate(3), Command::Pick, Command::Label("Red")];
         press(&folder, &set, SidecarFormat::Xmp, &names);
-        assert!(folder.writer.flush(DRAIN_TIMEOUT));
+        assert!(folder.writer.flush(FLUSH_MAX));
         let xmp = folder.sidecar("DSC1.xmp");
         for wanted in [
             r#"xmp:Rating="3""#,
@@ -564,7 +569,7 @@ mod tests {
             folder.judge(&own, cmd, SidecarFormat::Xmp, &names);
             own = apply(&own, &own, cmd);
         }
-        assert!(folder.writer.flush(DRAIN_TIMEOUT));
+        assert!(folder.writer.flush(FLUSH_MAX));
         let xmp = folder.sidecar("DSC1.xmp");
         assert!(xmp.contains(r#"xmp:Rating="0""#), "{xmp}");
         for gone in ["xmpDM:good", "LabelColor", "xmp:Label"] {
@@ -578,7 +583,7 @@ mod tests {
         let names = label_names_setting(None);
         let set = [Command::Rate(3), Command::Pick, Command::Label("Red")];
         press(&folder, &set, SidecarFormat::Both, &names);
-        assert!(folder.writer.flush(DRAIN_TIMEOUT));
+        assert!(folder.writer.flush(FLUSH_MAX));
         let xmp = folder.sidecar("DSC1.xmp");
         assert!(xmp.contains(r#"xmp:Rating="3""#), "{xmp}");
         let dop = folder.sidecar("DSC1.ARW.dop");
@@ -602,7 +607,7 @@ mod tests {
             SidecarFormat::Xmp,
             &names,
         );
-        assert!(folder.writer.flush(DRAIN_TIMEOUT));
+        assert!(folder.writer.flush(FLUSH_MAX));
         let xmp = folder.sidecar("DSC1.xmp");
         assert!(xmp.contains(r#"xmp:Label="Rot""#), "{xmp}");
     }
@@ -647,7 +652,7 @@ mod tests {
         let folder = Folder::new();
         let names = label_names_setting(None);
         press(&folder, &[Command::Rate(5)], SidecarFormat::Xmp, &names);
-        assert!(folder.writer.flush(DRAIN_TIMEOUT));
+        assert!(folder.writer.flush(FLUSH_MAX));
         assert!(folder.sidecar("DSC1.xmp").contains(r#"xmp:Rating="5""#));
     }
 
@@ -682,7 +687,7 @@ mod tests {
         for outcome in outcomes {
             assert_eq!(futures::executor::block_on(outcome), Ok(Ok(())));
         }
-        assert!(writer.flush(DRAIN_TIMEOUT));
+        assert!(writer.flush(FLUSH_MAX));
         let xmp = folder.sidecar("DSC1.xmp");
         assert!(xmp.contains(r#"xmp:Rating="3""#), "{xmp}");
         assert!(xmp.contains(r#"xmpDM:good="True""#), "{xmp}");
@@ -717,8 +722,8 @@ mod tests {
         );
         assert!(!queue.drain(std::time::Duration::from_millis(100)));
         drop(held);
-        assert!(queue.drain(DRAIN_TIMEOUT));
-        assert!(writer.flush(DRAIN_TIMEOUT));
+        assert!(queue.drain(FLUSH_MAX));
+        assert!(writer.flush(FLUSH_MAX));
         let xmp = folder.sidecar("DSC1.xmp");
         assert!(xmp.contains(r#"xmpDM:good="True""#), "{xmp}");
         let rows = folder.index.lock().unwrap().rows_of(&folder.dir).unwrap();

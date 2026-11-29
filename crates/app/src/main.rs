@@ -364,6 +364,18 @@ struct Opened {
     viewed: HashSet<String>,
 }
 
+/// Adds to `into` the names of `results` whose stop or drain timed out.
+#[cfg(test)]
+fn note_timeouts(into: &Mutex<Vec<&'static str>>, results: &[(&'static str, bool)]) {
+    let mut into = into.lock().unwrap();
+    into.extend(
+        results
+            .iter()
+            .filter(|(_, done)| !done)
+            .map(|(what, _)| *what),
+    );
+}
+
 /// The folder's resume point and viewed files from the index; nothing when
 /// a read fails, which only costs resuming at the first file.
 fn remembered(reader: &Mutex<Index>, dir: &str) -> (Option<String>, HashSet<String>) {
@@ -551,6 +563,10 @@ struct Handpic {
     /// The left presses the title bar's wrapper received, for the UI tests.
     #[cfg(test)]
     bar_presses: usize,
+    /// The quit handlers' stops and drains that timed out, which the UI
+    /// tests' `Ui` drop asserts empty.
+    #[cfg(test)]
+    quit_timeouts: Arc<Mutex<Vec<&'static str>>>,
     /// Bumped by every read of the index's size: an older answer is dropped.
     size_reads: u64,
     /// The main window, which an import's end checks and notifies from.
@@ -798,8 +814,12 @@ impl Handpic {
         // called, so GPUI's 200 ms bound on the returned future does not cut it.
         let stores = judgment::Queue::new();
         let running = Running::default();
+        #[cfg(test)]
+        let quit_timeouts = Arc::<Mutex<Vec<&'static str>>>::default();
         if let Some(writer) = writer.clone() {
             let (stores, running) = (stores.clone(), running.clone());
+            #[cfg(test)]
+            let timeouts = quit_timeouts.clone();
             App::on_app_quit(cx, move |_| {
                 let started = Instant::now();
                 let stopped = running.stop_within(scan::STOP_TIMEOUT);
@@ -815,6 +835,15 @@ impl Handpic {
                 let drained = writer.flush(sidecar::DRAIN_TIMEOUT);
                 log::info!(
                     "quit: judgment stores drained={stored} sidecar writer drained={drained}"
+                );
+                #[cfg(test)]
+                note_timeouts(
+                    &timeouts,
+                    &[
+                        ("scan stop", stopped.held && stopped.retired != Some(false)),
+                        ("judgment stores", stored),
+                        ("sidecar writer", drained),
+                    ],
                 );
                 async {}
             })
@@ -869,6 +898,8 @@ impl Handpic {
         };
         let writes = settings.writes.clone();
         let loaded = settings.window.clone();
+        #[cfg(test)]
+        let timeouts = quit_timeouts.clone();
         App::on_app_quit(cx, move |_| {
             if let Some(geometry) = geometry.lock().unwrap().take()
                 && Some(&geometry) != loaded.as_ref()
@@ -877,6 +908,8 @@ impl Handpic {
             }
             let drained = writes.drain(settings::DRAIN_TIMEOUT);
             log::info!("quit: settings writes drained={drained}");
+            #[cfg(test)]
+            note_timeouts(&timeouts, &[("settings writes", drained)]);
             async {}
         })
         .detach();
@@ -1045,6 +1078,8 @@ impl Handpic {
             clear: cache::ClearFlow::default(),
             #[cfg(test)]
             bar_presses: 0,
+            #[cfg(test)]
+            quit_timeouts,
             cache_modal: modal::Modal::new(window.window_handle()),
             cache_buttons: [cx.focus_handle(), cx.focus_handle()],
             size_reads: 0,
