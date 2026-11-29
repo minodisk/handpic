@@ -172,7 +172,7 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
     - The D750, D7000 and D300S are outside the support policy (released
       before 2016); they serve as evidence for the layout only.
 
-- [ ] Step 2: Read the lens name of Samsung GX10 / GX20 DNGs, or drop the checkbox
+- [x] Step 2: Read the lens name of Samsung GX10 / GX20 DNGs, or drop the checkbox
   - Done when (both outcomes):
     - The two samples were opened with `handpic-cli check` and `info`, and
       the result is in the PR body and `learnings.md`.
