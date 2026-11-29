@@ -364,8 +364,6 @@ struct Opened {
     viewed: HashSet<String>,
 }
 
-/// The folder's resume point and viewed files from the index; nothing when
-/// a read fails, which only costs resuming at the first file.
 /// Adds to `into` the names of `results` whose stop or drain timed out.
 #[cfg(test)]
 fn note_timeouts(into: &Mutex<Vec<&'static str>>, results: &[(&'static str, bool)]) {
@@ -378,6 +376,8 @@ fn note_timeouts(into: &Mutex<Vec<&'static str>>, results: &[(&'static str, bool
     );
 }
 
+/// The folder's resume point and viewed files from the index; nothing when
+/// a read fails, which only costs resuming at the first file.
 fn remembered(reader: &Mutex<Index>, dir: &str) -> (Option<String>, HashSet<String>) {
     let index = index::lock(reader);
     let last_viewed = index.last_viewed(dir).unwrap_or_else(|e| {
@@ -566,7 +566,7 @@ struct Handpic {
     /// The quit handlers' stops and drains that timed out, which the UI
     /// tests' `Ui` drop asserts empty.
     #[cfg(test)]
-    pub quit_timeouts: Arc<Mutex<Vec<&'static str>>>,
+    quit_timeouts: Arc<Mutex<Vec<&'static str>>>,
     /// Bumped by every read of the index's size: an older answer is dropped.
     size_reads: u64,
     /// The main window, which an import's end checks and notifies from.
