@@ -768,7 +768,7 @@ impl Paint {
             if let Err(e) =
                 window.paint_image(bounds, target, Corners::default(), image, 0, grayscale)
             {
-                println!("error paint: {e}");
+                crate::logger::print_line(format_args!("error paint: {e}"));
             }
         };
         if let Some((image, rect)) = self.placeholder {

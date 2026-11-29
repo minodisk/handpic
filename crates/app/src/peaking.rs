@@ -235,7 +235,7 @@ impl Paint {
         if let Some(overlay) = self.overlay.clone()
             && let Err(e) = window.paint_image(clip, target, Corners::default(), overlay, 0, false)
         {
-            println!("error paint: {e}");
+            crate::logger::print_line(format_args!("error paint: {e}"));
         }
         None
     }

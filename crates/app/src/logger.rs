@@ -57,6 +57,18 @@ impl Log for Logger {
     }
 }
 
+/// Writes `line` and a newline to stdout, the bytes `println!` writes, but
+/// ignores a write error: `println!` panics when stdout is a pipe whose
+/// reader is gone (PowerShell 7's `> file` on the GUI-subsystem release
+/// build), as `eprintln!` would on stderr.
+pub fn print_line(line: impl std::fmt::Display) {
+    write_line(&mut io::stdout(), line);
+}
+
+fn write_line(out: &mut impl Write, line: impl std::fmt::Display) {
+    let _ = writeln!(out, "{line}");
+}
+
 /// Whether `target` is this crate's or one of its modules: not a crate whose
 /// name merely starts with it (`handpic_engine`, `handpic_core`).
 fn is_own(target: &str) -> bool {
@@ -193,8 +205,32 @@ impl Sink {
 
 #[cfg(test)]
 mod tests {
-    use super::{LOG_FILE, Sink, is_own, line, log_path};
-    use std::path::{Path, PathBuf};
+    use super::{LOG_FILE, Sink, is_own, line, log_path, write_line};
+    use std::{
+        io::{self, Write},
+        path::{Path, PathBuf},
+    };
+
+    struct Closed;
+
+    impl Write for Closed {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::ErrorKind::BrokenPipe.into())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::ErrorKind::BrokenPipe.into())
+        }
+    }
+
+    #[test]
+    fn a_line_to_a_closed_writer_is_dropped_and_one_to_a_working_one_ends_in_a_newline() {
+        write_line(&mut Closed, "page 1");
+        let mut out = Vec::new();
+        write_line(&mut out, format_args!("error {}", "paint"));
+        write_line(&mut out, "a\nb");
+        assert_eq!(out, b"error paint\na\nb\n");
+    }
 
     #[test]
     fn a_line_carries_the_utc_date_time_target_and_level() {

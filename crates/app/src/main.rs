@@ -4973,7 +4973,7 @@ impl Handpic {
     }
 
     fn fail(&mut self, message: &str) {
-        println!("error {message}");
+        logger::print_line(format_args!("error {message}"));
         self.status = format!("error: {message}").into();
     }
 
@@ -5230,7 +5230,7 @@ impl Handpic {
     }
 
     fn peaking_arrived(&mut self, tag: u64, overlay: peaking::Overlay, cx: &mut Context<Self>) {
-        println!("{}", overlay.line());
+        logger::print_line(overlay.line());
         let (old, job) = self.peaking.arrived(tag, overlay.image);
         self.retire(old);
         self.send_peaking(job, cx);
@@ -6457,7 +6457,7 @@ impl Handpic {
     }
 
     fn quit(&mut self, cx: &mut Context<Self>) {
-        println!("{}", self.summary.borrow().table());
+        logger::print_line(self.summary.borrow().table());
         cx.quit();
     }
 }
@@ -6648,7 +6648,9 @@ impl Render for Handpic {
                                                         0,
                                                         grayscale,
                                                     ) {
-                                                        println!("error paint: {e}");
+                                                        logger::print_line(format_args!(
+                                                            "error paint: {e}"
+                                                        ));
                                                     }
                                                     want = fit_peaking
                                                         .paint(&image, fit, fit, window)
@@ -6678,7 +6680,7 @@ impl Render for Handpic {
                                                             presented,
                                                         );
                                                         if keyed {
-                                                            println!("{}", page.line(&stages));
+                                                            logger::print_line(page.line(&stages));
                                                             summary.borrow_mut().record(stages);
                                                         }
                                                         perfgraph::add_latency(
@@ -6686,7 +6688,7 @@ impl Render for Handpic {
                                                         );
                                                     }
                                                     if let Some(zoomed) = zoomed {
-                                                        println!("{}", zoomed.line(presented));
+                                                        logger::print_line(zoomed.line(presented));
                                                     }
                                                     for image in old {
                                                         cx.drop_image(image, None);
@@ -7462,7 +7464,7 @@ fn paint_strip(
                             0,
                             false,
                         ) {
-                            println!("error paint: {e}");
+                            logger::print_line(format_args!("error paint: {e}"));
                         }
                     }
                     None => window.paint_quad(fill(image_box, muted)),

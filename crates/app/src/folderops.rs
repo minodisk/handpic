@@ -1328,6 +1328,9 @@ impl Handpic {
                 format!("could not move: {}", failure.message),
             );
         }
+        if !split.removed {
+            self.tree.clear_listed_count(&dir, IGNORE_CASE);
+        }
         let status = datefolder::split_status(&split, &name_of(&dir));
         self.record_finished(datefolder::LABEL, status.clone());
         let opens = self
@@ -2566,6 +2569,41 @@ mod tests {
         ui.read(|view| {
             assert_eq!(view.deferred_open, None);
             assert_eq!(view.opens(), opens + 1);
+        });
+    }
+
+    #[test]
+    fn a_kept_split_folder_shows_no_count_until_listed_again() {
+        let mut ui = Ui::open();
+        expanded_folder(&mut ui);
+        let inner = drawn_path(&ui, "inner");
+        fs::write(Path::new(&inner).join("a.dng"), b"x").unwrap();
+        ui.update(|view, cx| view.tree_toggle(inner.clone(), cx));
+        ui.wait_until("the inner folder's listing", |view| {
+            row_of(view, &inner).raw_count.is_some()
+        });
+        let canonical = canonicalize(&inner);
+        let date = Path::new(&inner)
+            .with_file_name("2026-11-27")
+            .to_string_lossy()
+            .into_owned();
+        fs::create_dir(&date).unwrap();
+        let split = Split {
+            moved: vec![Moved {
+                name: "2026-11-27".into(),
+                path: date,
+                count: 1,
+            }],
+            failed: Vec::new(),
+            left: vec!["a.dng".into()],
+            removed: false,
+            warning: None,
+        };
+        ui.update(|view, cx| {
+            view.tree.set_cached_counts(Vec::new(), IGNORE_CASE);
+            view.date_folder_ran(inner.clone(), Ok(DateRan::Split(split, canonical)), cx);
+            let row = view.tree.rows().into_iter().find(|row| row.path == inner);
+            assert_eq!(row.map(|row| row.raw_count), Some(None));
         });
     }
 

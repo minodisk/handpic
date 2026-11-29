@@ -171,9 +171,15 @@ impl SettingsView {
             }
         })
         .detach();
-        // No step, minimum or maximum on the state: the field emits its steps
-        // for `group_stepped`, and a blur does not clamp a refused value.
-        let group_field = cx.new(|cx| InputState::new(window, cx));
+        // The state's default step of 1 is cleared, as it would step the text
+        // silently and never emit a step: with no step, minimum or maximum,
+        // the field emits its steps for `group_stepped`, and a blur does not
+        // clamp a refused value.
+        let group_field = cx.new(|cx| {
+            let mut state = InputState::new(window, cx);
+            state.set_step(None, window, cx);
+            state
+        });
         cx.subscribe_in(
             &group_field,
             window,
@@ -791,10 +797,12 @@ impl SettingsView {
                     SettingItem::new(
                         settingsmodal::GROUP_LABEL,
                         SettingField::render(move |_, _, _| {
-                            NumberInput::new(&group_field)
-                                .small()
-                                .w(px(120.))
-                                .accessibility_label(settingsmodal::GROUP_LABEL)
+                            div().debug_selector(|| "group-field".to_owned()).child(
+                                NumberInput::new(&group_field)
+                                    .small()
+                                    .w(px(120.))
+                                    .accessibility_label(settingsmodal::GROUP_LABEL),
+                            )
                         }),
                     )
                     .description(settingsmodal::GROUP_NOTE),
