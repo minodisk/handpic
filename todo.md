@@ -332,13 +332,18 @@ PhotoLab's database holding the old folder.
 ### Core: re-measure the import copy pipeline against Explorer on a fast destination
 #### Background
 
-The import-from-card feature's `riffle-cli copybench` measured the copy pipeline (8 MiB x 4 buffers, per-file `sync_all`) only against `D:` (a Crucial BX500, DRAM-less, 96 % full). That drive capped every method at 8-22 MB/s, including `robocopy`, while the card read alone ran at 135 MB/s. The numbers cannot tell the methods apart, and Explorer itself was never timed. The defaults stay at 8 MiB x 4, and `FILE_FLAG_SEQUENTIAL_SCAN` and dropping `sync_all` showed no gain on that drive. Plan: docs/plans/_archived/20261106-import-from-card/plan.md.
+The import-from-card feature's `riffle-cli copybench` measured the copy pipeline (8 MiB x 4 buffers, per-file `sync_all`) only against `D:` (a Crucial BX500, DRAM-less, 96 % full). That drive capped every method at 8-22 MB/s, including `robocopy`, while the card read alone ran at 135 MB/s. The numbers cannot tell the methods apart, and Explorer itself was never timed. `FILE_FLAG_SEQUENTIAL_SCAN` and dropping `sync_all` showed no gain on that drive. Plan: docs/plans/_archived/20261106-import-from-card/plan.md.
+
+A later import from the card to the BX500 ran at about 124 MB/s with the card about 70 % busy and the SSD about 50 % busy, so the pipeline stalled instead of saturating either disk. `import-copy-buffers` raised the default buffer count from 4 to 16 (8 MiB x 16) so the reader keeps reading through the writer's per-file `sync_all`; the gain is unproven, and the card's bus caps it at roughly 10 %. Plan: `docs/plans/20261129-import-copy-buffers/plan.md`.
+
+Neither measurement below can be run by an agent: it needs the user's card and USB reader, and `CLAUDE.md` forbids load tests on the shared host.
 
 Files: `crates/core/src/copy.rs`, `crates/cli/src/main.rs`, `docs/humans/performance.md`.
 
 #### TODO
 
-- [ ] Copy the same fresh, never-read files from the card into a destination on a faster or emptier drive (the NVMe `C:`) by `handpic-cli copybench <card-dir> <dst-dir>` and by an Explorer copy, with idle time between runs, and record the MB/s. Done when the table in `docs/humans/performance.md` has the Explorer row and the 8 MiB x 4 defaults and the per-file `sync_all` are confirmed or changed.
+- [ ] Copy the same fresh, never-read files from the card into a destination on a faster or emptier drive (the NVMe `C:`) by `handpic-cli copybench <card-dir> <dst-dir>` and by an Explorer copy, with idle time between runs, and record the MB/s. Done when the table in `docs/humans/performance.md` has the Explorer row and the 8 MiB x 16 defaults and the per-file `sync_all` are confirmed or changed.
+- [ ] Compare 4 and 16 buffers on Windows 11, from the USB card reader to the BX500, with a release build of `handpic-cli` from the merged main. Old count: `cargo run --release -p handpic-cli -- copybench <card-dir> <dst-dir> 8 4`; new default: `cargo run --release -p handpic-cli -- copybench <card-dir> <dst-dir>` (its line starts `chunk 8 MiB, 16 buffers:`) or `... 8 16`. Give each run an empty `<dst-dir>` (an existing destination fails as `exists:`) and files not read since the card went in (another folder of the card per run, or the card taken out and put back), or the OS cache answers. Alternate 4, 16, 4, 16 with idle time between runs, since runs on this SSD fell from run to run whatever the method, and watch the card's and the SSD's busy time. Done when the MB/s of both counts are in `docs/humans/performance.md` and `docs/humans/performance.ja.md` and the default of 16 is kept or changed back.
 
 
 ### Core: the cold-disk cost of pass 2's full-size eye read is unmeasured
