@@ -116,7 +116,7 @@ new default stays (see "Trade-offs and risks").
   first: a one-constant, reversible change whose measurement then confirms or
   reverts it, as the request asked for the change.
 - **The cause is a hypothesis.** In the archived measurement
-  ([import-from-card](../_archived/20261106-import-from-card/plan.md), run E)
+  ([import-from-card](../20261106-import-from-card/plan.md), run E)
   dropping the per-file flush showed no gain, though that run was capped by
   the nearly full drive at 8 to 22 MB/s and so says little. If the SSD's
   sustained write rate is below the card's read rate, a longer queue only
