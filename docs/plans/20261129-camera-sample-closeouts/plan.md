@@ -131,7 +131,7 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
 
 ## Steps
 
-- [ ] Step 1: Confirm the Nikon `AFInfo2` `0100` live view position on samples
+- [x] Step 1: Confirm the Nikon `AFInfo2` `0100` live view position on samples
   - Done when:
     - `handpic-cli info` gives the `AFImageWidth` / `AFImageHeight` /
       `AFAreaXPosition` / `AFAreaYPosition` that `exiftool` reports on the

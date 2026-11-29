@@ -461,8 +461,26 @@ at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
   588x500 area, `exiftool`'s `AFImageWidth` / `Height` and `AFAreaXPosition`
   / `YPosition`, with `CropHiSpeed` uncropped. The other `0101` samples (D5
   1636, D7500 1531-1534, D3400, D3500) are phase detect on the center point.
-  `0100`'s offsets are ExifTool's table (Phil Harvey's, from the D90 and
-  D5000), unconfirmed by a sample: no `0100` live view sample was found.
+- `0100` was measured on 17 live view samples (`AFDetectionMethod` 1,
+  `FocusPointSchema` 0) from public sources, both byte orders: `info`
+  gives `exiftool`'s `AFImageWidth` / `Height` and `AFAreaXPosition` /
+  `YPosition` on every one, and `focusbox` puts the off-center points on the
+  subject. Little-endian: the D5600 (raw.pixls.us `DSC_0027.NEF` /
+  `DSC_0028.NEF`, 6000x4000 at (3368, 2000); darktable issue 18157's
+  `DSC_1718.NEF` at (3056, 2408) and `broken.NEF` at (3000, 1584)), the D750
+  (signatureedits.com, 6016x4016 at (2784, 2392), and a portrait at
+  (3008, 2008)) and the D5300 (Exiv2 issue 621, 6000x4000 at (3000, 2000)).
+  Big-endian: the D7000 (raw.pixls.us `NIK_3874` to `NIK_3877`, 4928x3264
+  at (2816, 2336)), the D300S (raw.pixls.us `_DSC4612.NEF`, 4288x2848 at
+  (2144, 1424)), the Coolpix A (raw.pixls.us `_DSC0010.NEF`, 4928x3264 at
+  (2464, 1632)), the D3200 (signatureedits.com, portrait, 6016x4000 at
+  (3080, 1941)), the D5100 (two signatureedits.com portraits, 4928x3264 at
+  (3547, 1521) and (3406, 2136)) and the D610 (signatureedits.com,
+  6016x4016 at (3008, 2008)). The raw.pixls.us exiv2 dumps of the
+  big-endian bodies show `AFImageWidth` with its two bytes swapped (16403
+  for 4928, 49168 for 4288): exiv2 reads the field little-endian, while
+  `exiftool` and `nef.rs` read it in the note's byte order, so trust
+  `exiftool` for these fields too.
 - Check a `0101` file's position fields with `exiftool`, not with the exiv2
   dumps raw.pixls.us serves per file: exiv2 reads every `AFInfo2` with the
   `0100` layout (`AFImageWidth` at 0x10), so for a `0101` live view file such
