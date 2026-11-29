@@ -7,8 +7,9 @@
 //! one, which is the preview. IFD0's own JPEG is a 160x120 thumbnail and the
 //! MakerNote's `PreviewIFD` JPEG is at most 640 wide, so neither is used.
 //!
-//! The AF point comes from the MakerNote's `AFInfo2` on the Z bodies, moved
-//! into a crop mode's frame by the MakerNote's `CropHiSpeed` and `CropArea`.
+//! The AF point comes from the MakerNote's `AFInfo2` on the Z bodies and from
+//! a DSLR's live view (contrast-detect) AF, moved into a crop mode's frame by
+//! the MakerNote's `CropHiSpeed` and `CropArea`.
 
 use anyhow::{anyhow, Result};
 
@@ -27,9 +28,15 @@ const TAG_MAKER_NOTE: u16 = 0x927c;
 const NIKON_HEADER: &[u8] = b"Nikon\0";
 const NIKON_HEADER_LEN: usize = 10;
 const TAG_AF_INFO2: u16 = 0x00b7;
-/// `AFInfo2`'s `AFCoordinatesAvailable` byte: 1 when the AF area position is
-/// filled in.
+/// `AFInfo2`'s `AFCoordinatesAvailable` byte (versions `03xx` and `04xx`): 1
+/// when the AF area position is filled in.
 const AF_COORDINATES_AVAILABLE: usize = 7;
+/// `AFInfo2`'s `AFDetectionMethod` byte (versions `0100` and `0101`): 1 for
+/// contrast detect (live view), the only method that writes an AF area
+/// position. A phase-detect point is a grid point name, which is not mapped
+/// to a position, so a viewfinder shot has no AF point, as one whose
+/// `AFPointsUsed` is empty must.
+const AF_DETECTION_METHOD: usize = 4;
 /// `CropHiSpeed`, `int16u[7]`: mode, original width and height, cropped
 /// width and height, then the crop's origin.
 const TAG_CROP_HI_SPEED: u16 = 0x001b;
@@ -98,10 +105,11 @@ fn sub_ifds(tiff: &Tiff, ifd0: &[Entry]) -> Result<Vec<usize>> {
 }
 
 /// The AF area of the MakerNote's `AFInfo2`, as written by the Z bodies
-/// (versions `03xx` and `04xx`): its center and size in the `AFImage` frame,
+/// (versions `03xx` and `04xx`) and by the DSLRs' contrast-detect AF
+/// (versions `0100` and `0101`): its center and size in the `AFImage` frame,
 /// which is the unrotated image with the origin at the top left. `None` when
-/// the body wrote no position (auto-area before a focus lock, or an older
-/// version, whose position is only a grid point name).
+/// the body wrote no position (auto-area before a focus lock, or a DSLR's
+/// phase-detect AF, whose point is only a grid point name).
 ///
 /// A crop mode (DX on an FX body, 1:1, 16:9) keeps the `AFImage` frame at the
 /// uncropped size while the JPEGs hold the sensor's center, unscaled, so the
@@ -152,15 +160,17 @@ fn af_point(
     let Ok(version) = note.bytes(info, 4) else {
         return Ok(None);
     };
-    let base = match version {
-        b"0300" | b"0301" => 0x2a,
-        b"0400" | b"0401" | b"0402" => 0x3e,
+    let (base, flag) = match version {
+        b"0100" => (0x10, AF_DETECTION_METHOD),
+        b"0101" => (0x46, AF_DETECTION_METHOD),
+        b"0300" | b"0301" => (0x2a, AF_COORDINATES_AVAILABLE),
+        b"0400" | b"0401" | b"0402" => (0x3e, AF_COORDINATES_AVAILABLE),
         _ => return Ok(None),
     };
     if (e.count as usize) < base + 12 {
         return Ok(None);
     }
-    let Ok(available) = note.bytes(info + AF_COORDINATES_AVAILABLE, 1) else {
+    let Ok(available) = note.bytes(info + flag, 1) else {
         return Ok(None);
     };
     if available != [1] {
@@ -253,13 +263,23 @@ pub(crate) mod tests {
     const TYPE_UNDEFINED: u16 = 7;
 
     /// An `AFInfo2` of `version` with the AF image size, the area center and
-    /// the area size at `base`, and `AFCoordinatesAvailable` set to `available`.
+    /// the area size at `base`, and `AFCoordinatesAvailable` (`AFDetectionMethod`
+    /// for `01xx`) set to `available`.
     pub(crate) fn af_info2(w: &W, version: &[u8; 4], available: u8, values: [u16; 6]) -> Field {
-        let base = if version[1] == b'4' { 0x3e } else { 0x2a };
+        let base = match &version[..2] {
+            b"01" if version[3] == b'0' => 0x10,
+            b"01" => 0x46,
+            b"04" => 0x3e,
+            _ => 0x2a,
+        };
         let mut v = vec![0u8; base + 12 + 8];
         v[..4].copy_from_slice(version);
-        v[4] = 2;
-        v[AF_COORDINATES_AVAILABLE] = available;
+        if version[1] == b'1' {
+            v[AF_DETECTION_METHOD] = available;
+        } else {
+            v[AF_DETECTION_METHOD] = 2;
+            v[AF_COORDINATES_AVAILABLE] = available;
+        }
         for (i, x) in values.iter().enumerate() {
             v[base + 2 * i..base + 2 * i + 2].copy_from_slice(&w.u16(*x));
         }
@@ -465,6 +485,52 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn reads_the_contrast_detect_af_area_of_a_dslr_s_af_info2() {
+        for (file, note) in [(true, true), (true, false), (false, false)] {
+            let (file, note) = (W(file), W(note));
+            for version in [b"0100", b"0101"] {
+                let values = [5568, 3712, 3077, 2427, 588, 500];
+                let s = af(&file, &note, &[af_info2(&note, version, 1, values)]);
+                assert_eq!(
+                    s.focus,
+                    Some(FocusLocation {
+                        sensor_w: 5568,
+                        sensor_h: 3712,
+                        x: 3077,
+                        y: 2427,
+                    }),
+                    "{version:?} le {}/{}",
+                    file.0,
+                    note.0
+                );
+                assert_eq!(
+                    s.focus_frame,
+                    Some(FocusFrame {
+                        width: 588,
+                        height: 500,
+                    })
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_phase_detect_af_info2_gives_no_af_point() {
+        let w = W(true);
+        for version in [b"0100", b"0101"] {
+            let (tag, typ, count, mut v) =
+                af_info2(&w, version, 0, [5568, 3712, 3077, 2427, 588, 500]);
+            v[5] = 1;
+            v[6] = 7;
+            for used in [0, 0x01] {
+                v[8 + 4] = used;
+                let s = af(&w, &w, &[(tag, typ, count, v.clone())]);
+                assert!(s.focus.is_none() && s.focus_frame.is_none(), "{version:?}");
+            }
+        }
+    }
+
+    #[test]
     fn an_af_area_without_a_size_has_no_frame() {
         let w = W(true);
         let s = af(
@@ -484,17 +550,25 @@ pub(crate) mod tests {
             vec![af_info2(&w, b"0400", 0, values)],
             vec![af_info2(&w, b"0301", 1, [8256, 5504, 0, 0, 291, 323])],
             vec![af_info2(&w, b"0301", 1, [0, 0, 4905, 2461, 291, 323])],
-            vec![af_info2(&w, b"0101", 1, values)],
+            vec![af_info2(&w, b"0101", 0, values)],
+            vec![af_info2(&w, b"0100", 0, values)],
+            vec![af_info2(&w, b"0101", 1, [5568, 3712, 0, 0, 588, 500])],
+            vec![af_info2(&w, b"0200", 1, values)],
             vec![w.short(TAG_ORIENTATION, 1)],
         ] {
             let s = af(&w, &w, &fields);
             assert!(s.focus.is_none() && s.focus_frame.is_none());
         }
 
-        let mut short = af_info2(&w, b"0301", 1, values);
-        short.3.truncate(0x2a + 10);
-        short.2 = short.3.len() as u32;
-        assert!(af(&w, &w, &[short]).focus.is_none(), "a short AFInfo2");
+        for (version, base) in [(b"0301", 0x2a), (b"0100", 0x10), (b"0101", 0x46)] {
+            let mut short = af_info2(&w, version, 1, values);
+            short.3.truncate(base + 10);
+            short.2 = short.3.len() as u32;
+            assert!(
+                af(&w, &w, &[short]).focus.is_none(),
+                "a short {version:?} AFInfo2"
+            );
+        }
 
         let (tag, typ, _, mut v) = maker_note(&w, &[af_info2(&w, b"0301", 1, values)]);
         v[..6].copy_from_slice(b"Other\0");

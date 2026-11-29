@@ -271,7 +271,7 @@ Taken on 2026-11-28 before Step 1, each the recommended option of
       orientation against the full JPEG's on a portrait sample if one
       exists; none of the nine was checked for it.
 
-- [ ] Step 4: Read the AF point of Nikon `AFInfo2` versions `0100` / `0101` as far as the samples confirm it
+- [x] Step 4: Read the AF point of Nikon `AFInfo2` versions `0100` / `0101` as far as the samples confirm it
   - Done when:
     - `nef::af_point` reads version `0101` (and `0100` where the layout is
       the same): the contrast-detect (live view) AF area position, and no AF
@@ -404,3 +404,4 @@ Taken on 2026-11-28 before Step 1, each the recommended option of
 - (2026-11-29) Step 1 complete
 - (2026-11-29) Step 2 complete
 - (2026-11-29) Step 3 complete
+- (2026-11-29) Step 4 complete

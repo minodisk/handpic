@@ -429,15 +429,40 @@ the last as `preview`; with one, it is both.
 note's own byte order) into `Shot.focus` and, when the area size is nonzero,
 `Shot.focus_frame`. The fields are `int16u`: `AFImageWidth`, `AFImageHeight`,
 `AFAreaXPosition`, `AFAreaYPosition`, `AFAreaWidth`, `AFAreaHeight`, starting
-at byte 0x2a for versions `0300` / `0301` and at 0x3e for `0400` / `0401` /
-`0402` (ExifTool's `Nikon.pm` `AFInfo2V0300` / `AFInfo2V0400`).
+at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
+`0402`, at 0x46 for the DSLRs' `0101` and at 0x10 for their `0100`
+(ExifTool's `Nikon.pm` `AFInfo2V0300` / `AFInfo2V0400` / `AFInfo2V0101` /
+`AFInfo2V0100`).
 
-- The plan first assumed bytes 16-26; that is the `AFInfo2V0100` layout of
-  older DSLRs (contrast-detect AF only). Read the version's own table.
-- The position is valid only when byte 7, `AFCoordinatesAvailable`, is 1.
-  The Z 8 sample, in auto-area AF that never locked, writes 0 and zeros; the
-  D850 / D500 write `0101`, whose position is a grid point name. Both give
-  `None`, as does a zero position or a zero `AFImage` size.
+- The plan first assumed bytes 16-26 for the Z bodies; that is the
+  `AFInfo2V0100` layout. Read the version's own table.
+- On `03xx` / `04xx` the position is valid only when byte 7,
+  `AFCoordinatesAvailable`, is 1. The Z 8 sample, in auto-area AF that never
+  locked, writes 0 and zeros, which gives `None`, as does a zero position or
+  a zero `AFImage` size.
+- On `0100` / `0101` byte 7 is not that flag. The position is valid only
+  when byte 4, `AFDetectionMethod`, is 1 (contrast detect, the live view
+  AF); the same zero checks and the crop handling below apply. Phase detect
+  (0, the viewfinder AF) writes no position: byte 6 `FocusPointSchema` names
+  the grid (1 51-point, 2 11-point, 7 153-point; 3 39-point on `0100`), byte
+  8 `AFPointsUsed` is a bitmask over it (153-point: 20 bytes, bit `j` of byte
+  `i` is point `i * 8 + j + 1` of 9 rows A-I by 17 columns, E9 the center)
+  and 0x44 `PrimaryAFPoint` is the selected point, written even when focus
+  failed. ExifTool holds no pixel position for a grid point, and the D850
+  (FX) and D500 (DX) cover different parts of the frame with the same
+  153-point module, so a phase-detect shot gives `None` whether or not
+  `AFPointsUsed` names a point (the plan's option B, see
+  `docs/plans/20261128-camera-support-closeouts/plan.md`); mapping the grid
+  waits for an off-center autofocus sample.
+- `0101` was measured: every D850 (raw.pixls.us ids 1835-1842) and D500
+  (2504-2518) sample is manual focus, phase detect, `AFPointsUsed` `(none)`,
+  `PrimaryAFPoint` E9 or G11, and gives `None`; the D5 live view sample
+  (2218, AF-S, `FocusPointSchema` 0) gives `5568x3712` at (3077, 2427) with a
+  588x500 area, `exiftool`'s `AFImageWidth` / `Height` and `AFAreaXPosition`
+  / `YPosition`, with `CropHiSpeed` uncropped. The other `0101` samples (D5
+  1636, D7500 1531-1534, D3400, D3500) are phase detect on the center point.
+  `0100`'s offsets are ExifTool's table (Phil Harvey's, from the D90 and
+  D5000), unconfirmed by a sample: no `0100` live view sample was found.
 - The position is the AF area's center in the unrotated image, origin at the
   top left, Y down, in the `AFImage` frame, which is the full image size
   (8256x5504 on the Z 9, 5568x3712 on the Z 30). Uncropped, it maps directly
