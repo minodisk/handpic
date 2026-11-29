@@ -142,3 +142,5 @@ new default stays (see "Trade-offs and risks").
   16 buffers gain nothing while both disks still idle.
 
 ## Progress
+
+- (2026-11-29) Step 1 complete
