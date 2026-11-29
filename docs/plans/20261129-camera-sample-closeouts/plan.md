@@ -201,7 +201,7 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
     - No row is added to the cameras table in either outcome: the GX10
       (2006) and GX20 (2008) are before the policy's cutoff.
 
-- [ ] Step 3: Confirm the AF point on samples of the Sony α9 III and α7CR, the Canon EOS R6 and the Fujifilm X-T3 and GFX 100
+- [x] Step 3: Confirm the AF point on samples of the Sony α9 III and α7CR, the Canon EOS R6 and the Fujifilm X-T3 and GFX 100
   - Done when, per body:
     - With a qualifying sample: `info` matches `exiftool`, `focusbox` shows
       the point on the subject, the body's row in both cameras docs turns

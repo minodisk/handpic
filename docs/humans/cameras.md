@@ -32,7 +32,7 @@ and delist the bodies that fell below it, as a docs-only change.
 | Sony α7R IVA | ✓ | – | – | – |
 | Sony α7S III | ✓ | ✓ | ✓ | ✓ |
 | Sony α7C II | ✓ | ✓ | – | ✓ |
-| Sony α7CR | – | – | – | ✓ |
+| Sony α7CR | ✓ | ✓ | – | ✓ |
 | Sony α7C | ✓ | – | – | ✓ |
 | Sony α6700 | ✓ | ✓ | ✓ | ✓ |
 | Sony α6400 | ✓ | – | – | – |
@@ -69,7 +69,7 @@ and delist the bodies that fell below it, as a docs-only change.
 | Canon EOS R3 | ✓ | ✓ | – | ✓ |
 | Canon EOS R5 | ✓ | ✓ | – | ✓ |
 | Canon EOS R5 Mark II | ✓ | ✓ | – | ✓ |
-| Canon EOS R6 | – | – | – | ✓ |
+| Canon EOS R6 | ✓ | ✓ | – | ✓ |
 | Canon EOS R6 Mark II | ✓ | ✓ | – | ✓ |
 | Canon EOS R6 Mark III | ✓ | ✓ | – | ✓ |
 | Canon EOS R7 | ✓ | ✓ | – | ✓ |
@@ -98,7 +98,7 @@ and delist the bodies that fell below it, as a docs-only change.
 | Fujifilm X-T5 | ✓ | – | – | – |
 | Fujifilm X-T50 | ✓ | – | – | ✓ |
 | Fujifilm X-T4 | ✓ | – | – | – |
-| Fujifilm X-T3 | – | – | – | – |
+| Fujifilm X-T3 | ✓ | – | – | – |
 | Fujifilm X-T30 III | ✓ | – | – | ✓ |
 | Fujifilm X-T30 II | ✓ | – | – | – |
 | Fujifilm X-S20 | ✓ | – | – | – |
@@ -148,10 +148,11 @@ and delist the bodies that fell below it, as a docs-only change.
 
 On the Canon and Nikon bodies, Handpic reads the AF point from the MakerNote
 (`AFInfo2`); with several AF points in focus, the mark covers them all. The
-Nikon Z 8 and Canon EOS R6 samples carried no AF position (an automatic area
-that never locked, and manual focus), and neither did the Nikon Z5II samples
-(all three in AF-A with no position), so those three are
-unconfirmed. On the Nikon D850 and D500 (`AFInfo2` version `0101`), Handpic
+Nikon Z 8 samples carried no AF position (an automatic area that never
+locked), and neither did the Nikon Z5II samples (all three in AF-A with no
+position), so those two are unconfirmed. On Canon EOS R6 samples shot with
+Face + Tracking, the mark lands on the subject, in portrait orientation
+too. On the Nikon D850 and D500 (`AFInfo2` version `0101`), Handpic
 reads the AF point of live view (contrast-detect) AF; a shot through the
 viewfinder (phase-detect AF) gets no AF point, since its point is a name on
 the AF grid that Handpic does not place in the frame. Every D850 and D500
@@ -165,10 +166,12 @@ The full-size image is not decoded: the 1:1 view (`z`) on such a file shows
 a crop of that 1620x1080 preview, not the sensor's pixels.
 
 On the Fujifilm bodies, Handpic reads the AF point from the MakerNote
-(`FocusPixel`), a point without a frame size. The X-T3 and GFX 100 samples
-were all shot in manual focus, which Handpic treats as having no AF point, so
-those two are unconfirmed; the same holds for the X-E3, X100F, XF10 and
-GFX 50S samples. Sub-second capture time is marked as the samples recorded
+(`FocusPixel`), a point without a frame size. On X-T3 samples
+shot in autofocus, the point lands on the subject, in portrait orientation
+too. The GFX 100 is unconfirmed: its one autofocus sample puts the point on
+the background beside the subject, and the others were shot in manual focus,
+which Handpic treats as having no AF point; the X-E3, X100F, XF10 and
+GFX 50S samples were all shot in manual focus too. Sub-second capture time is marked as the samples recorded
 it; none of the older X bodies at 1920x1280 records it.
 
 A RAF holds one embedded JPEG, below the sensor's resolution. It is the
@@ -193,9 +196,10 @@ which are left for later. None of the samples of these bodies records a
 sub-second capture time, so their bursts group by whole seconds; a burst at a
 high frame rate cannot be split within one second.
 
-The Sony α9 III and α7CR samples were all shot in manual focus, which Handpic
-treats as having no AF point, so those two are unconfirmed. On the remaining
-Sony bodies, `–` under Face tracking means no sample of that body recorded
+The Sony α9 III samples were all shot in manual focus, which Handpic treats
+as having no AF point, so it is unconfirmed. On a Sony α7CR sample shot in
+AF-C in portrait orientation, the mark lands on the subject; no α7CR sample
+recorded face tracking. On the remaining Sony bodies, `–` under Face tracking means no sample of that body recorded
 face tracking; it does not mean the body lacks it. A recorded face tracking
 does not guarantee a face under the frame: two α6700 samples record it with
 the frame on an empty background and on bread on a market stall. Handpic also

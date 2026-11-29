@@ -90,3 +90,115 @@
 - Tripped up: a `python3 -` with no heredoc waited on stdin and was moved
   to the background by the harness; use the Edit tool for edits holding
   `\0`.
+
+## Step 3
+
+### Samples
+
+- Searched on 2026-11-29, in the common rules' order.
+  1. The host's sample library (`ARW/`, `CR3/`, `RAF/`), one `exiftool -n`
+     pass per body (`FocusMode`, `AFAreaMode`, `Orientation`,
+     `FocusLocation` / `FocusFrameSize` / `AFTracking`, the `AFInfo2`
+     arrays, `FocusPixel`). It settled the α7CR, the EOS R6 and the X-T3.
+  2. raw.pixls.us (`getrepository.php?set=all`): nine ILCE-9M3, nine
+     ILCE-7CR, four GFX 100, two X-T3 and four EOS R6 rows, CC0. All the
+     α9 III, α7CR, X-T3 and R6 ones are in the library; the two GFX 100
+     files not in it (ids 3773, 3774) read `FocusMode` Manual in their
+     exiv2 dumps. Nothing new.
+  3. photographyblog.com: a plain request answers 403 (Cloudflare); the
+     review page's HTML still lists 82 GFX 100 RAF links, but the ranged
+     download of their heads for screening was refused in this session (it
+     needed a browser User-Agent and Referer to pass the 403), so the 81
+     GFX 100 RAFs not in the library and the 44 α7CR ARWs were not
+     screened. Its α9 III page links no RAW (planning time).
+  4. Other sources, α9 III and GFX 100:
+     - GitHub issues (`gh search issues`) for `ILCE-9M3`, `a9 III`,
+       `a9III`, `a9M3` in darktable, rawspeed, RawTherapee, LibRaw, Exiv2
+       and dnglab, and repository-wide for `ILCE-9M3`: darktable 16523,
+       16801 (a noise-profile tarball, no RAW), 18526 (AXR composite) and
+       RawTherapee 7011 attach or link no α9 III RAW beyond raw.pixls.us.
+     - discuss.pixls.us `search.json` for `ILCE-9M3`, `a9 III`, `a9iii`,
+       `GFX 100 raf`, `GFX100 RAF`: no α9 III file; the GFX threads are
+       about the GFX100S / GFX100 II.
+     - dpreview sample galleries: 403 to a plain request; not read.
+     - imaging-resource.com: no α9 III review or gallery (its search finds
+       news only).
+     - mirrorlesscomparison.com galleries: no α9 III, α7CR or GFX 100
+       gallery (its X-T3 one is already in the library).
+     - fotopolis.pl: "Sony a9 III i FE 300 mm f/2.8 GM OSS - zdjęcia
+       przykładowe" and "Fujifilm GFX 100 - zdjęcia przykładowe" offer
+       their camera JPEGs (36 and 40) for download, no RAW package, so
+       nothing Handpic's ARW / RAF read can be checked on.
+- Samples and terms used (each from the library's `MANIFEST-*.tsv`; none
+  committed):
+  - Public issue attachments, local verification only (Trade-offs 1):
+    α7CR `ILCE-7CR_DSC06479.ARW` (drive link in darktable issue 17817);
+    EOS R6 `Canon_EOS_R6_original.CR3`, `-2`, `-3` (RawTherapee issue
+    6682).
+  - photographyblog.com review downloads, local verification only: X-T3
+    `fujifilm_x_t3_68`, `_70`, `_76`, `_77`, `_83`, `_91`; GFX 100
+    `fujifilm_gfx_100_13`.
+  - raw.pixls.us, CC0: the α9 III, α7CR, X-T3, GFX 100 and R6 rows above
+    (all manual focus or no AF position).
+- Missing: an α9 III autofocus sample (every one of the nine is `FocusMode`
+  0 with the point at the center and the frame invalid); a GFX 100
+  autofocus sample whose point is on the subject; any α7CR sample with
+  `AFTracking` 1.
+
+### Result per body
+
+- α7CR: `DSC06479.ARW` (AF-C, M size, Orientation 8): `info` gives
+  `exiftool`'s `FocusLocation` 4752x3168 at (3007, 1584), `focus mode` 3
+  and a 728x548 frame; `focusbox` puts the frame on the in-focus
+  persimmons and leaves, upright in portrait. `AFTracking` 0. Row: AF
+  point and AF frame size `✓`, face tracking stays `–`. The two
+  photographyblog files are DMF at the exact center: no evidence.
+- α9 III: no qualifying sample; the row and the paragraph keep it
+  unconfirmed.
+- EOS R6: the three RawTherapee files (AI Servo, Face + Tracking): the
+  focus and frame `info` / `focusbox` give equal the bounding box of
+  `exiftool`'s `AFPointsInFocus` areas (1 point, 128x128 at (2298, 1978)
+  on a windsurfer's helmet, landscape; 81 points, 1174x1202 at
+  (2472, 1350) on a waterfall, Orientation 8; 27 points, 382x1202 at
+  (3132, 1554) on the valley, Orientation 6). The raw.pixls.us and other
+  library R6 files are manual focus (`ValidAFPoints` 0) and give none, as
+  designed. Row: AF point and AF frame size `✓`.
+- X-T3: `info` gives `exiftool`'s `FocusPixel` on all seven autofocus
+  files in the 4416x2944 frame; `focusbox` lands on a face on `_68`, on
+  the sunglasses of the portrait `_70` (Orientation 8) and on a face on
+  `_76` (Wide/Tracking), and on the subject's arm on `_91` (Zone). Row: AF
+  point `✓` (no frame size is read on RAF). `X-T3_poc.raf` (a LibRaw
+  out-of-bounds PoC) gives the same `FocusPixel` but `focusbox` stops with
+  `panic while decoding the JPEG`, caught: a crafted file, not evidence.
+  The raw.pixls.us and mirrorlesscomparison files are manual focus.
+- GFX 100: `fujifilm_gfx_100_13` (single point, Orientation 8): `info`
+  equals `exiftool`'s `FocusPixel` (2841, 1501) and the rotation is right
+  (the same transform as the X-T3 portrait), but the point sits on the
+  blurred background between two faces, the sharp face about 560 px away:
+  not on the subject, so not a confirmation. Row and paragraph keep it
+  unconfirmed.
+- No file under `crates/` changed. `todo.md`: the Sony section is deleted
+  and the Tier 2 checkbox lost its EOS R6 and X-T3 / GFX 100 clauses.
+- Tripped up: a `### ` substring search for the next todo heading also
+  matched `#### Background`; search for `\n### `.
+- Local checks: `mise run fmt` ran; `mise run ci:local` was refused by the
+  session's permission check (the user's rule leaves checks to the PR's
+  GitHub Actions), so the link check of this docs-only change rests on the
+  PR's checks.
+
+## Deferred issues (todo candidates)
+
+- GFX 100 AF point unconfirmed: photographyblog's
+  `fujifilm_gfx_100_review` lists 82 RAFs, of which only `_13` is in the
+  host library, and its point lies off the subject. Screening the other 81
+  by their first 128 KB (the RAF's Exif) needs a request past the site's
+  403 for non-browser clients, which this session was refused. With the
+  user's approval of that access (or a manual download), screen them for
+  `FocusMode` 0 and an off-center `FocusPixel`, check with `handpic-cli
+  info` / `focusbox`, and turn the GFX 100 row's AF point `✓` in
+  `docs/humans/cameras.md` / `cameras.ja.md` and the RAF section of
+  `docs/agents/raw-metadata-parsing.md`. Basis: Step 3 of this plan.
+- α7CR face tracking: the 44 α7CR ARWs on photographyblog's
+  `sony_a7c_r_review/sample_images` not in the library were not screened
+  for `AFTracking` 1 for the same reason. Same files as above plus
+  `docs/humans/cameras.md` (the α7CR row's Face tracking). Basis: Step 3.

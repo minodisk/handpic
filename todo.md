@@ -267,11 +267,9 @@ samples, as done for the Sigma BF `0x0147` in
       position, once an off-center autofocus sample exists (every D850 and
       D500 sample on raw.pixls.us is manual focus with no point used, and
       every other `0101` one uses the center point), and a sample with an
-      AF position from the Nikon Z 8 and the Canon EOS R6 (their
-      raw.pixls.us samples carry none). Fujifilm `FocusPixel` on the RAF
-      bodies is done too (`crates/core/src/raf.rs`, in the embedded JPEG's
-      frame); an autofocus sample from the X-T3 and the GFX 100 is still
-      missing (theirs are manual focus). Next: the OM
+      AF position from the Nikon Z 8 (its raw.pixls.us samples carry
+      none). Fujifilm `FocusPixel` on the RAF bodies is done too
+      (`crates/core/src/raf.rs`, in the embedded JPEG's frame). Next: the OM
       System / Olympus ORF bodies (`crates/core/src/orf.rs`): CameraSettings
       0x030a `AFTargetInfo` on the OM bodies (a 640x480 frame with the focus
       and selected areas) and 0x0305 `AFPointSelected` (percentages) on the
@@ -296,21 +294,6 @@ No raw.pixls.us sample of the listed Fujifilm bodies is an M-RAW (multi-image) R
 - [ ] Open an M-RAW RAF (from a body that writes one) and confirm the preview, the 1:1 view and the EXIF rows.
 
 The `raf-older-bodies` sweep of 228 RAFs from 87 bodies (`docs/plans/_archived/20260930-raf-older-bodies/learnings.md`) found no M-RAW either: `0x48` is zero on all of them.
-
-### Docs: Sony AF point and face tracking are unconfirmed for lack of samples
-
-#### Background
-
-The `sony-arw-coverage` verification (`docs/plans/_archived/20260930-sony-arw-coverage/plan.md`) marks these `–` in `docs/humans/cameras.md` because the raw.pixls.us samples don't show them:
-
-- Every α9 III and α7CR sample is manual focus (`FocusMode` 0, point at the exact center, `FocusFrameSize` invalid). `trusted_focus` drops the point as designed, so both bodies show `–` for AF point and AF frame size.
-- Face tracking: the raw.pixls.us samples hold no `AFTracking` 1. The local samples later checked in `sony-face-tracking-docs` (`docs/plans/_archived/20261001-sony-face-tracking-docs/plan.md`) record it on the α7 IV, α7R V, α7S III, α6700 and ZV-E1, so those show `✓`. The α1, α9 III, α7C II and α7CR stay `–` because no sample of them recorded it.
-
-Files: `docs/humans/cameras.md`.
-
-#### TODO
-
-- [ ] Find an AF-C sample of a person from the α9 III and α7CR (portrait orientation if possible), and turn their `–` for AF point / AF frame size into `✓` if the point lands on the subject.
 
 ### Engine: PhotoLab Uuid lookup on macOS: real-device checks and external volumes
 

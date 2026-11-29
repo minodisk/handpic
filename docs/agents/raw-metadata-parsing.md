@@ -267,8 +267,12 @@ always matches the preview, and the consumers scale by `sensor_w` /
 `EXTRACTOR_VERSION` bump.
 
 - Manual focus: `FocusMode` 0 with the point at the exact center and
-  `FocusFrameSize` validity 0 is dropped by `trusted_focus`. The α9 III and
-  α7CR samples are all MF, so they prove nothing about the AF mapping.
+  `FocusFrameSize` validity 0 is dropped by `trusted_focus`. The α9 III
+  samples are all MF, so they prove nothing about its AF mapping. The α7CR
+  is confirmed on one AF-C sample (`DSC06479.ARW`, from darktable issue
+  17817, M size, Orientation 8): `FocusLocation` 4752x3168 at (3007, 1584)
+  and `FocusFrameSize` 728x548 put the frame on the in-focus fruit; it
+  records `AFTracking` 0.
 - Sample limits: the raw.pixls.us Sony samples hold no `AFTracking` 1 (face
   tracking), but the local sample set has `AFTracking` 1 with a valid
   `FocusFrameSize` on the α7 IV, α7R V, α7S III, α6700 and ZV-E1, the frame
@@ -600,8 +604,14 @@ whose IFD0 is the MakerNote IFD) tag 0x0026 `AFInfo2`, an `int16u` array
   its size, not the first point (the top-left corner of the cluster). With
   none in focus, a single selected point is used (the RP and R6 Mark III
   samples); several selected and none in focus (an area that never locked)
-  gives `None`, as does manual focus (`ValidAFPoints` 0 on the R6 sample).
-  Only indices below `ValidAFPoints` are read.
+  gives `None`, as does manual focus (`ValidAFPoints` 0 on the raw.pixls.us
+  R6 samples). Only indices below `ValidAFPoints` are read.
+- The R6 itself is confirmed on three AI Servo Face + Tracking samples
+  attached to RawTherapee issue 6682 (`original.CR3`, `original-2.CR3`,
+  `original-3.CR3`, landscape, Orientation 8 and 6): the focus and frame
+  equal ExifTool's (one 128x128 point at (2298, 1978) on a windsurfer's
+  helmet; 81 points, 1174x1202 at (2472, 1350), and 27 points, 382x1202 at
+  (3132, 1554), on the scene's subject).
 - Every sample writes 0x0026, not 0x003c `AFInfo3`.
 
 ### HDR PQ (HEIF) files carry HEVC, decoded by `hevc.rs` (Measured)
@@ -739,7 +749,9 @@ can be past the buffer: a malformed note is just no AF point, never an error.
   left. `raf.rs` stores that frame as `sensor_w` / `sensor_h`, so the
   consumers scale it like any other `FocusLocation`. Drawn on the samples:
   off-center points land on the subject on the X-E5, X-S20, X-T50, X-Pro3,
-  X100V and GFX100S II, and on the in-focus flowers of the shallow-depth X-H2
+  X100V, GFX100S II and X-T3 (photographyblog's `fujifilm_x_t3_68`, `_70` in
+  Orientation 8 and `_76` on a face, `_91` in Zone AF on a subject's arm),
+  and on the in-focus flowers of the shallow-depth X-H2
   portrait (Orientation 6); the X100VI portraits (Orientation 8) agree. A
   centered point is (2207..2208, 1472) on 4416x2944 and (1999..2001,
   1499..1501) on 4000x3000, the JPEG's center, not the sensor's. Crop modes
@@ -747,8 +759,11 @@ can be past the buffer: a malformed note is just no AF point, never an error.
   its frame. An older X-E3 writes a 1920x1280 JPEG and a `FocusPixel` in that
   frame (961, 775 centered).
 - `0x1021 FocusMode` (`int16u`): 0 auto, 1 manual. Manual-focus frames still
-  write a `FocusPixel` (the X-T3, X-T5 "16:9" and GFX 100 samples), so
-  `FocusMode` 1 yields no AF point. The value is not put in
+  write a `FocusPixel` (the raw.pixls.us X-T3, X-T5 "16:9" and GFX 100
+  samples), so `FocusMode` 1 yields no AF point. The GFX 100 stays
+  unconfirmed: its one autofocus sample (photographyblog's
+  `fujifilm_gfx_100_13`, Orientation 8, single point) puts the point on the
+  blurred background between two faces. The value is not put in
   `Shot.focus_mode`, whose meaning is Sony's.
 - No frame size is read: per ExifTool, `0x102d FocusSettings` holds the AF
   area's point / zone size as bit fields, not pixels, so `focus_frame` stays
