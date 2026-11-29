@@ -101,8 +101,8 @@ and delist the bodies that fell below it, as a docs-only change.
 | Nikon Z6III | ✓ | ✓ | – | ✓ |
 | Nikon Z50II | ✓ | ✓ | – | ✓ |
 | Nikon Z5II | – | – | – | ✓ |
-| Nikon D850 | – | – | – | ✓ |
-| Nikon D500 | – | – | – | ✓ |
+| Nikon D850 | ✓ | ✓ | – | ✓ |
+| Nikon D500 | ✓ | ✓ | – | ✓ |
 | Fujifilm X-H2S | ✓ | – | – | – |
 | Fujifilm X-H2 | ✓ | – | – | – |
 | Fujifilm X-T5 | ✓ | – | – | – |
@@ -163,11 +163,16 @@ them. The Nikon Z5II samples carried no AF position (all three in AF-A with
 no position), so that body is unconfirmed. On Canon EOS R6 samples shot with
 Face + Tracking, the mark lands on the subject, in portrait orientation
 too. On the Nikon D850 and D500 (`AFInfo2` version `0101`), Handpic
-reads the AF point of live view (contrast-detect) AF; a shot through the
-viewfinder (phase-detect AF) gets no AF point, since its point is a name on
-the AF grid that Handpic does not place in the frame. Every D850 and D500
-sample was shot in manual focus through the viewfinder, so none confirmed a
-position; a Nikon D5 live view sample, which writes the same version, did.
+reads the AF point of live view (contrast-detect) AF, confirmed on a Nikon
+D5 live view sample, which writes the same version. Through the viewfinder
+(phase-detect AF), the camera records only the names of the AF points used
+on its grid; on the D850, D500, D7500 and D5600, Handpic places them with a
+map of where each point sits on that body (from the Lightroom plugin
+[Focus Points](https://github.com/musselwhizzle/Focus-Points), Apache-2.0),
+and the mark and its frame cover the points used. On off-center autofocus
+samples of those four bodies the mark lands on the subject: a heron's eye
+on the D500, a face on the D850 and D7500. A viewfinder shot from another
+Nikon DSLR gets no AF point.
 
 CR3 files shot with HDR PQ on (HEIF) hold HEVC images instead of JPEGs.
 Handpic decodes their 1620x1080 HEVC preview and tone-maps it to sRGB, so

@@ -85,7 +85,7 @@ of a detected face or the sharpest region (see
 | MakerNote | Exif IFD tag 0x927c | Exif IFD tag 0x927c | Exif IFD tag 0x927c | Its own `CMT3` box | Exif IFD tag 0x927c of the embedded JPEG, with a `FUJIFILM` header and offsets relative to the note | Exif IFD tag 0x927c, with an `OLYMPUS` or `OM SYSTEM` header and offsets relative to the note |
 | Preview JPEG | IFD0's JPEG (1616x1080 on the α7 V) | The smallest JPEG at least 1600 px wide, from the JPEG strips in no fixed order | The last JPEG SubIFD (1620x1080) | The `PRVW` box (1620x1080) | The one embedded JPEG (4416x2944 on the recent X bodies, 4000x3000 on the GFX bodies, 1920x1280 on the older X bodies) | Inside the MakerNote, pointed at by its CameraSettings IFD (3200x2400) |
 | Full-size JPEG | The largest JPEG in the other IFDs, or the preview when nothing larger is embedded | The largest JPEG strip | The first JPEG SubIFD | The JPEG track in the movie structure | The same JPEG, below the sensor's resolution | None: the preview serves as the 1:1 view |
-| AF point read by Handpic | Sony MakerNote `FocusLocation` | SIGMA BF MakerNote only | Nikon MakerNote `AFInfo2` (Z bodies) | Canon MakerNote `AFInfo2` (EOS bodies) | Fujifilm MakerNote `FocusPixel` | Olympus MakerNote `AFTargetInfo` (OM bodies) or `AFPointSelected` |
+| AF point read by Handpic | Sony MakerNote `FocusLocation` | SIGMA BF MakerNote only | Nikon MakerNote `AFInfo2` (Z bodies; D850, D500, D7500, D5600) | Canon MakerNote `AFInfo2` (EOS bodies) | Fujifilm MakerNote `FocusPixel` | Olympus MakerNote `AFTargetInfo` (OM bodies) or `AFPointSelected` |
 
 ### ARW: no full-size JPEG on older bodies
 
@@ -170,7 +170,9 @@ it between generations and even between bodies:
   data (`AFInfo2`) starts with a version number, and each version lays its
   fields out differently: the Z bodies write `03xx` or `04xx` with the AF
   area's position in pixels from the top left, while DSLRs such as the D850
-  write `0101`, which names a grid point instead.
+  write `0101`, which names a grid point instead; Handpic places that point on
+  the D850, D500, D7500 and D5600 through a per-body map (see
+  [cameras.md](./cameras.md)).
 - **Canon**: the AF data has been written as `AFInfo`, `AFInfo2` and
   `AFInfo3` over the generations, with positions relative to the image center
   (Y pointing up on EOS bodies, down on PowerShots) and per-body AF-point

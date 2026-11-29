@@ -412,7 +412,7 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
     - A wrong origin scores the wrong part of the frame in pass 2, which is
       worse than no AF point: read only what a sample confirmed.
 
-- [ ] Step 8: Place a Nikon DSLR's phase-detect AF point in the frame, or drop the clause
+- [x] Step 8: Place a Nikon DSLR's phase-detect AF point in the frame, or drop the clause
   - Done when (option A of Trade-offs 3, decided):
     - `nef::af_point` maps the points `AFPointsUsed` names to a position
       for the bodies below, through a per-body point map, and gives the
@@ -588,3 +588,4 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
 - (2026-11-29) Step 5 complete
 - (2026-11-29) Step 6 complete
 - (2026-11-29) Step 7 complete
+- (2026-11-29) Step 8 complete

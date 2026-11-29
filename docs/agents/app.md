@@ -377,8 +377,10 @@ copyright lines, Longbridge's, Zed Industries' and Sean McArthur's (for
 `gpui-pre-reqwest`), and the Apache-2.0 text of
 their `LICENSE-APACHE`), `crates/app/LICENSE-lucide`, the themes' `LICENSE`
 as `LICENSE-themes`, and the models' `LICENSE` (YuNet) as `LICENSE-yunet`
-and `LICENSE-mediapipe`, `crates/core/LICENSE-pillow`, and Handpic's own
-license texts, the root `LICENSE-MIT` and `LICENSE-APACHE` (Handpic is
+and `LICENSE-mediapipe`, `crates/core/LICENSE-pillow`,
+`crates/core/LICENSE-focuspoints` (the Nikon AF point maps of
+`crates/core/src/nikonaf.rs`, Apache-2.0, with their source files), and
+Handpic's own license texts, the root `LICENSE-MIT` and `LICENSE-APACHE` (Handpic is
 `MIT OR Apache-2.0`).
 
 `crates/core/src/resample.rs` ports PIL's bilinear and bicubic resampling.

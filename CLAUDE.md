@@ -48,7 +48,11 @@ JPEG file (orientation and the standard shooting tags into the same `Shot`
 the RAW parsers fill), which `reader` and `scan` dispatch to for a `.jpg` /
 `.jpeg`, `src/exif.rs` the crate-private IFD0 + Exif IFD reader `jpeg.rs`,
 `nef.rs` and `cr3.rs` share, `src/nef.rs` the Nikon NEF parser (the full-size and
-preview JPEGs from the SubIFDs), which `reader` dispatches to for a `.nef`,
+preview JPEGs from the SubIFDs, and the AF point from the MakerNote's
+`AFInfo2`: the Z bodies' and the live view AF's position, or the viewfinder
+points `AFPointsUsed` names, placed by `src/nikonaf.rs`, the D850, D500,
+D7500 and D5600 point maps of the Focus Points plugin, Apache-2.0, in
+`crates/core/LICENSE-focuspoints`), which `reader` dispatches to for a `.nef`,
 `src/cr3.rs` the Canon CR3 parser (the ISOBMFF boxes: Exif from `CMT1` /
 `CMT2`, the preview from `PRVW`, the full-size JPEG from its track), which
 `reader` dispatches to for a `.cr3`, `src/hevc.rs` the decoder of the HEVC

@@ -149,8 +149,10 @@ const SCHEMA_VERSION: i64 = 28;
 /// of `AFInfo2` versions `0100` and `0101`. `18` reads the lens name of
 /// Samsung GX10 / GX20 DNGs out of their `SAMSUNG\0` Pentax MakerNote. `19`
 /// reads the AF point of OM System and Olympus ORF files (`AFTargetInfo` and
-/// `AFPointSelected` in the CameraSettings IFD).
-const EXTRACTOR_VERSION: i64 = 19;
+/// `AFPointSelected` in the CameraSettings IFD). `20` places the viewfinder
+/// (phase-detect) AF points of the Nikon D850, D500, D7500 and D5600 that
+/// `AFInfo2`'s `AFPointsUsed` names.
+const EXTRACTOR_VERSION: i64 = 20;
 
 /// The version of what the second pass, `handpic_core::scan::extract_analysis`,
 /// produces, stored on every `files` row as `faces_extractor` next to its
