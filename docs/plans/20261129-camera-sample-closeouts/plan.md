@@ -583,3 +583,4 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
 
 - (2026-11-29) Step 1 complete
 - (2026-11-29) Step 2 complete
+- (2026-11-29) Step 3 complete
