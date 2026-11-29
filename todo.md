@@ -279,6 +279,22 @@ samples, as done for the Sigma BF `0x0147` in
       center, so the origin and orientation of the frame are unconfirmed; an
       off-center landscape and a portrait sample are needed (see the Step 2
       survey in `docs/plans/_archived/20260930-olympus-orf/learnings.md`).
+- [ ] Samsung GX10 / GX20 DNGs: ExifTool reads a `SAMSUNG\0`
+      `DNGPrivateData` with the same `Pentax::Main` table (`Exif.pm`
+      0xc634, `(PENTAX |SAMSUNG)\0`), so their lens name could come from
+      `crates/core/src/pentax.rs`, which reads only `PENTAX \0` and
+      `RICOH\0` today. Fetch a Samsung sample, check the note against
+      `exiftool -LensType`, then add the header and a cameras-table row
+      (see `docs/plans/_archived/20261128-camera-support-closeouts/plan.md`,
+      Step 1).
+- [ ] Nikon `AFInfo2` `0100`'s live view position (offsets 0x10 to 0x1a) is
+      read from ExifTool's table without a sample: no `0100`
+      contrast-detect NEF was checked against `exiftool`. A live view
+      sample from a `0100` body (D750, D7200, D5600, D610 and the like)
+      would confirm the position (`crates/core/src/nef.rs`,
+      `docs/agents/raw-metadata-parsing.md`; see
+      `docs/plans/_archived/20261128-camera-support-closeouts/plan.md`,
+      Step 4).
 - [ ] Check the Sigma BF AF point's open assumptions against public BF
       samples: portrait orientation, manual-focus behavior, and the
       1000x667 scale (see the `SIGMA_BF_AF_GRID_W` doc comment in

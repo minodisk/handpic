@@ -463,6 +463,12 @@ at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
   1636, D7500 1531-1534, D3400, D3500) are phase detect on the center point.
   `0100`'s offsets are ExifTool's table (Phil Harvey's, from the D90 and
   D5000), unconfirmed by a sample: no `0100` live view sample was found.
+- Check a `0101` file's position fields with `exiftool`, not with the exiv2
+  dumps raw.pixls.us serves per file: exiv2 reads every `AFInfo2` with the
+  `0100` layout (`AFImageWidth` at 0x10), so for a `0101` live view file such
+  as the D5 sample it shows zeros where `exiftool` shows the position. The
+  same dumps do show `ContrastDetectAF` (byte 4), so they are enough to rule
+  a file out: every D850 / D500 dump reads `Off` and so gives no point.
 - The position is the AF area's center in the unrotated image, origin at the
   top left, Y down, in the `AFImage` frame, which is the full image size
   (8256x5504 on the Z 9, 5568x3712 on the Z 30). Uncropped, it maps directly
