@@ -3583,6 +3583,19 @@ not instrumented: a hang inside one is reported as
   sidecar write and its index update can outrun on a busy runner. Such a
   bound only bounds a loaded runner; it is no timing claim.
 
+- Rule: a UI test of a state that exists only between a listing and the first
+  preview cannot step to it, because both land inside one `run_until_parked`.
+  Sample the view from inside with `cx.observe_self` and assert that at least
+  one sample showed the state (`opened` ends in `cx.notify()`, so one does).
+  Check such a test is not vacuous by running it once with the guarded line
+  removed (for example `opened`'s `*at = None`) and confirming it fails. A test
+  that opens more than one folder uses `Ui::open_folder_named`. A clipboard or
+  path check that depends on the Windows-only `\\?\` prefix is OS-independent
+  only as a unit test (`context.rs`'s
+  `copied_paths_drop_the_verbatim_prefix_one_per_line`), not in a UI test that
+  compares against `shown_path` of the listed path. Source:
+  [learnings](../plans/_archived/20261128-app-todo-closeout/learnings.md).
+
 - Rule: build a UI test on `Ui`, wait on the app's threads with
   `wait_until`, never a fixed sleep, and drop the `Ui` to end it.
 - Rule: a UI test that times out is diagnosed from its log lines, not by
