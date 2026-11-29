@@ -1,6 +1,18 @@
 # todo
 
 ## Cross-cutting / other
+### CLI: scale focusbox's default frame for a point with no frame to the grid
+
+#### Background
+
+`handpic-cli focusbox` (`crates/cli/src/main.rs`, `focusbox`) draws a point that has no frame at a fixed 219x219 box in the point's own units. On the ORF AF grid (640x480, 200x200 on one E-P3 file) that is a third of the frame or more, so the check images from the camera-sample-closeouts Step 7 were large and only the box's center was usable. The archived plan is `docs/plans/_archived/20261129-camera-sample-closeouts/plan.md`.
+
+Files: `crates/cli/src/main.rs`.
+
+#### TODO
+
+- [ ] Scale the default frame of `focusbox` to the point's grid (for example a fraction of the grid's width) so a point with no frame draws a small box on any grid
+
 ### Core: the AF path's sharpness luma covers the whole frame though the score reads only its window
 
 #### Background
