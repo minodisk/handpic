@@ -230,14 +230,9 @@ samples, as done for the Sigma BF `0x0147` in
       D500 sample on raw.pixls.us is manual focus with no point used, and
       every other `0101` one uses the center point). Fujifilm
       `FocusPixel` on the RAF bodies is done too
-      (`crates/core/src/raf.rs`, in the embedded JPEG's frame). Next: the OM
-      System / Olympus ORF bodies (`crates/core/src/orf.rs`): CameraSettings
-      0x030a `AFTargetInfo` on the OM bodies (a 640x480 frame with the focus
-      and selected areas) and 0x0305 `AFPointSelected` (percentages) on the
-      Olympus bodies. Every raw.pixls.us sample puts the point near the
-      center, so the origin and orientation of the frame are unconfirmed; an
-      off-center landscape and a portrait sample are needed (see the Step 2
-      survey in `docs/plans/_archived/20260930-olympus-orf/learnings.md`).
+      (`crates/core/src/raf.rs`, in the embedded JPEG's frame), and so are
+      the OM System / Olympus ORF bodies' `AFTargetInfo` and
+      `AFPointSelected` (`crates/core/src/orf.rs`).
 
 ### Core: M-RAW RAF files are unverified
 

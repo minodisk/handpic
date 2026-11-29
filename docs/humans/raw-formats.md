@@ -85,7 +85,7 @@ of a detected face or the sharpest region (see
 | MakerNote | Exif IFD tag 0x927c | Exif IFD tag 0x927c | Exif IFD tag 0x927c | Its own `CMT3` box | Exif IFD tag 0x927c of the embedded JPEG, with a `FUJIFILM` header and offsets relative to the note | Exif IFD tag 0x927c, with an `OLYMPUS` or `OM SYSTEM` header and offsets relative to the note |
 | Preview JPEG | IFD0's JPEG (1616x1080 on the α7 V) | The smallest JPEG at least 1600 px wide, from the JPEG strips in no fixed order | The last JPEG SubIFD (1620x1080) | The `PRVW` box (1620x1080) | The one embedded JPEG (4416x2944 on the recent X bodies, 4000x3000 on the GFX bodies, 1920x1280 on the older X bodies) | Inside the MakerNote, pointed at by its CameraSettings IFD (3200x2400) |
 | Full-size JPEG | The largest JPEG in the other IFDs, or the preview when nothing larger is embedded | The largest JPEG strip | The first JPEG SubIFD | The JPEG track in the movie structure | The same JPEG, below the sensor's resolution | None: the preview serves as the 1:1 view |
-| AF point read by Handpic | Sony MakerNote `FocusLocation` | SIGMA BF MakerNote only | Nikon MakerNote `AFInfo2` (Z bodies) | Canon MakerNote `AFInfo2` (EOS bodies) | Fujifilm MakerNote `FocusPixel` | Not read |
+| AF point read by Handpic | Sony MakerNote `FocusLocation` | SIGMA BF MakerNote only | Nikon MakerNote `AFInfo2` (Z bodies) | Canon MakerNote `AFInfo2` (EOS bodies) | Fujifilm MakerNote `FocusPixel` | Olympus MakerNote `AFTargetInfo` (OM bodies) or `AFPointSelected` |
 
 ### ARW: no full-size JPEG on older bodies
 
@@ -182,8 +182,12 @@ it between generations and even between bodies:
 - **OM System / Olympus**: an `OLYMPUS` or `OM SYSTEM` header, then an IFD
   whose offsets count from the start of the note, with its own byte order and
   sub-IFDs (Equipment, CameraSettings, FocusInfo, ...). The AF point is in
-  CameraSettings, as `AFTargetInfo` on the OM bodies and `AFPointSelected`;
-  Handpic does not read it yet.
+  CameraSettings, as `AFTargetInfo` on the OM bodies (a 640x480 frame with
+  the focus area, which Handpic reads as the point and its frame) and
+  `AFPointSelected` on the Olympus bodies (a point as fractions of the
+  frame), both in the sensor's unrotated frame. A manual focus shot records
+  neither, and an OM body leaves the focus area empty when focus was not
+  confirmed; such a shot has no AF point.
 
 The container and Exif are the same for every body of a format, but the
 embedded JPEG sizes and, above all, the MakerNote are not. A new body can move

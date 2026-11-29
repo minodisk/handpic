@@ -58,7 +58,9 @@ so every consumer still gets a JPEG, `src/raf.rs` the Fujifilm RAF parser (the
 fixed header's offset of the one embedded JPEG, whose Exif is the file's,
 and the AF point from its Fujifilm MakerNote's `FocusPixel`), which `reader` dispatches to for a `.raf`, `src/orf.rs` the OM System /
 Olympus ORF parser (IFD0 and the Exif IFD of its `IIRO` TIFF, the preview from
-the MakerNote's CameraSettings, with note-relative offsets), which `reader`
+the MakerNote's CameraSettings, with note-relative offsets, and the AF point
+from the same IFD: the center of `AFTargetInfo`'s focus area on the OM
+bodies, else `AFPointSelected`), which `reader`
 dispatches to for a `.orf`, `src/pentax.rs` the lens name of a Pentax, Samsung or
 Ricoh DNG out of the Pentax MakerNote it writes as IFD0's `DNGPrivateData`
 (`LensRec` looked up in ExifTool's `%pentaxLensTypes`, embedded whole), which

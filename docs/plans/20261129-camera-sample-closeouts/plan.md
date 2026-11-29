@@ -353,7 +353,7 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
       `../_archived/20260924-sigma-bf-af-point/plan.md`, "Trade-offs and
       risks".
 
-- [ ] Step 7: Read the AF point of OM System and Olympus ORF files
+- [x] Step 7: Read the AF point of OM System and Olympus ORF files
   - Done when:
     - `orf::parse` fills `Shot.focus`, and `Shot.focus_frame` when the note
       gives an area, from CameraSettings 0x030a `AFTargetInfo` on the OM
@@ -587,3 +587,4 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
 - (2026-11-29) Step 4 complete
 - (2026-11-29) Step 5 complete
 - (2026-11-29) Step 6 complete
+- (2026-11-29) Step 7 complete
