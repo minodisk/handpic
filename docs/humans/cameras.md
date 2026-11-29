@@ -171,8 +171,8 @@ shot in autofocus, the point lands on the subject, in portrait orientation
 too. The GFX 100 is unconfirmed: its one autofocus sample puts the point on
 the background beside the subject, and the others were shot in manual focus,
 which Handpic treats as having no AF point; the X-E3, X100F, XF10 and
-GFX 50S samples were all shot in manual focus too. Sub-second capture time is marked as the samples recorded
-it; none of the older X bodies at 1920x1280 records it.
+GFX 50S samples were all shot in manual focus too. Sub-second capture time is
+marked as the samples recorded it; none of the older X bodies at 1920x1280 records it.
 
 A RAF holds one embedded JPEG, below the sensor's resolution. It is the
 preview and the 1:1 view on every Fujifilm body: the 1:1 view shows that JPEG
@@ -199,8 +199,8 @@ high frame rate cannot be split within one second.
 The Sony α9 III samples were all shot in manual focus, which Handpic treats
 as having no AF point, so it is unconfirmed. On a Sony α7CR sample shot in
 AF-C in portrait orientation, the mark lands on the subject; no α7CR sample
-recorded face tracking. On the remaining Sony bodies, `–` under Face tracking means no sample of that body recorded
-face tracking; it does not mean the body lacks it. A recorded face tracking
+recorded face tracking. On the remaining Sony bodies, `–` under Face tracking
+means no sample of that body recorded face tracking; it does not mean the body lacks it. A recorded face tracking
 does not guarantee a face under the frame: two α6700 samples record it with
 the frame on an empty background and on bread on a market stall. Handpic also
 ignores the frame when the AF point sits at the exact sensor center, where

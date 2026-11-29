@@ -277,8 +277,9 @@ always matches the preview, and the consumers scale by `sensor_w` /
   tracking), but the local sample set has `AFTracking` 1 with a valid
   `FocusFrameSize` on the α7 IV, α7R V, α7S III, α6700 and ZV-E1, the frame
   on a face or eye except in two α6700 samples (an empty background, bread on
-  a market stall). No sample holds a portrait frame, so that is unverified on
-  every body. An `AFTracking` of 2 is lock-on AF, not face tracking.
+  a market stall). No face-tracking (`AFTracking` 1) sample holds a portrait
+  frame; a portrait frame without face tracking is confirmed on the α7CR
+  only. An `AFTracking` of 2 is lock-on AF, not face tracking.
 - Source: [sony-arw-coverage learnings, Step 1](../plans/_archived/20260930-sony-arw-coverage/learnings.md#step-1-sony-arw-sample-verification).
 
 ### Sigma: inline values first, and `Make` differs by body (Hit)
@@ -608,8 +609,9 @@ whose IFD0 is the MakerNote IFD) tag 0x0026 `AFInfo2`, an `int16u` array
   R6 samples). Only indices below `ValidAFPoints` are read.
 - The R6 itself is confirmed on three AI Servo Face + Tracking samples
   attached to RawTherapee issue 6682 (`original.CR3`, `original-2.CR3`,
-  `original-3.CR3`, landscape, Orientation 8 and 6): the focus and frame
-  equal ExifTool's (one 128x128 point at (2298, 1978) on a windsurfer's
+  `original-3.CR3`; `original.CR3` landscape, `-2` Orientation 8, `-3`
+  Orientation 6): the focus and frame equal the bounding box of ExifTool's
+  `AFPointsInFocus` areas (one 128x128 point at (2298, 1978) on a windsurfer's
   helmet; 81 points, 1174x1202 at (2472, 1350), and 27 points, 382x1202 at
   (3132, 1554), on the scene's subject).
 - Every sample writes 0x0026, not 0x003c `AFInfo3`.
