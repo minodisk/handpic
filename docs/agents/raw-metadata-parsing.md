@@ -301,8 +301,21 @@ that fits in the entry and so is read from the value field
   `Sigma BF`, the fp L `SIGMA` / `SIGMA fp L`. So the gate is a
   case-insensitive `SIGMA` prefix on `Make` plus an exact `Model` of
   `Sigma BF` (`SIGMA_BF_MODEL`).
+- The point is on a 1000x667 grid (`SIGMA_BF_AF_GRID_W` / `_H`) in
+  unrotated sensor coordinates, turned with the image like Sony's
+  (Measured). On fotopolis.pl's `BF-RAW.zip` (firmware 1.00), `x/1000`,
+  `y/667` lands on the focused eye of `BF_00005`, `BF_00008` and
+  `BF_00041` and on the lamp of `BF_00100`, where `y/1000` lands beside
+  them; on the portrait frames (`Orientation` 8: `BF_00005`, `00008`,
+  `00023`, `00089`, `00100`) `x` reaches 776, past a 667-wide display
+  frame, and the turned point lands on the subject. Manual focus is never
+  checked: all 39 DNGs of that zip, the only public BF samples found on
+  2026-11-29, write `FocusSetting` `AF`, so the point is read whatever
+  `FocusSetting` holds.
 - Source: [sigma-bf-af-point learnings, Step 1](../plans/_archived/20260924-sigma-bf-af-point/learnings.md#step-1)
-  (the exiftool comparison and the grid check).
+  (the exiftool comparison and the grid check), and the
+  `camera-sample-closeouts` plan's Step 6 learnings (the portrait and scale
+  checks).
 
 ### Pentax / Ricoh: the MakerNote is IFD0's `DNGPrivateData`, and `LensRec` names the lens (Measured)
 

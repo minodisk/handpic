@@ -238,11 +238,6 @@ samples, as done for the Sigma BF `0x0147` in
       center, so the origin and orientation of the frame are unconfirmed; an
       off-center landscape and a portrait sample are needed (see the Step 2
       survey in `docs/plans/_archived/20260930-olympus-orf/learnings.md`).
-- [ ] Check the Sigma BF AF point's open assumptions against public BF
-      samples: portrait orientation, manual-focus behavior, and the
-      1000x667 scale (see the `SIGMA_BF_AF_GRID_W` doc comment in
-      `crates/core/src/arw.rs` and the archived plan's
-      [Trade-offs and risks](docs/plans/_archived/20260924-sigma-bf-af-point/plan.md#trade-offs-and-risks)).
 
 ### Core: M-RAW RAF files are unverified
 
