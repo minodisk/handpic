@@ -806,9 +806,9 @@ can be past the buffer: a malformed note is just no AF point, never an error.
 ## ORF
 
 `crates/core/src/orf.rs` reads an OM System / Olympus ORF: IFD0 and the Exif
-IFD through `exif::read_ifd0` / `read_exif_ifd`, then the preview from the
-Olympus MakerNote's CameraSettings sub-IFD. Nothing else in the note is read
-yet.
+IFD through `exif::read_ifd0` / `read_exif_ifd`, then the preview and the AF
+point from the Olympus MakerNote's CameraSettings sub-IFD. Nothing else in
+the note is read.
 
 ### The `IIRO` header (Measured)
 
@@ -867,13 +867,61 @@ least 1000 px wide (the old bodies' other JPEG is the 160x120 thumbnail), so
 `01 00` / `02 01`) have no 0x2020 at all, only the 160x120 thumbnail, so they
 have no preview and fail with `no embedded preview`.
 
-AF values seen (not read yet): `AFTargetInfo` on the OM-1, OM-1 Mark II and
-OM-5 Mark II holds a frame size plus focus / selected boxes; the OM-5 and OM-3
-hold zeros after the frame size. `AFPointSelected` is nonzero on the PEN-F,
-E-M1X, E-M5 Mark III, E-M10 Mark IV, E-P7 and OM-5 Mark II (for example E-P7
-`320/640, 305/480`). Every value is near the center, so no raw.pixls.us
-sample confirms the origin; an off-center sample is needed before reading an
-AF point.
+### The AF point: `AFTargetInfo` and `AFPointSelected` (Measured)
+
+`orf::parse` reads the AF point from the same CameraSettings IFD, in the
+unrotated sensor frame with a top-left origin, like Sony's `FocusLocation`:
+
+- **0x030a `AFTargetInfo`** (the OM Digital Solutions bodies; ExifTool's
+  `Olympus::AFTargetInfo`): ten `int16u` written as 20 `undefined` bytes
+  at a note-relative offset: `AFFrameSize` (640 480 on every sample), then
+  `AFFocusArea` and `AFSelectedArea`, each x, y, width, height from the top
+  left. The focus area's center is `Shot.focus` in a 640x480
+  `sensor_w` / `sensor_h`, its size `Shot.focus_frame`. A zero focus area
+  gives no point and no fallback: the manual focus samples (`FocusProcess`
+  0) and the OM-1 frames `_OM17127`, `_OM17131`, `_OM17133` (`FocusProcess`
+  0, AF not confirmed) leave it zero while `AFSelectedArea` (the user's AF
+  target, or the zone) and, on the latter three, `AFPointSelected` are still
+  filled in; `_OM17127`'s `AFPointSelected` lands on the deer's back, not
+  its head. The tag's presence decides: an OM body with a zero focus area
+  does not fall back to `AFPointSelected`.
+- **0x0305 `AFPointSelected`** (the Olympus bodies, read only when
+  `AFTargetInfo` is absent): five `rational64s`, the first undefined
+  (0/0), then x, y, x, y as fractions of the frame. The denominators are the
+  grid the camera measured in (640 and 480 on the E-M5 to the E-P7, 510 on
+  the E-420, E-450, E-5, E-600, E-P2, E-P3, E-PL1, E-PL2, E-PL3 and E-PM1,
+  200 on the E-P3's `_25`), so the point is stored as
+  `sensor_w` / `sensor_h` = the denominators and `x` / `y` = the
+  numerators, with no frame size. A manual focus shot writes 0/0 throughout
+  (undefined), which gives no point, as does a negative or out-of-frame
+  numerator, a denominator over `u16` or a point at (0, 0).
+
+On every OM sample with a nonzero focus area (the OM-1 `_OM171xx` series,
+OM-5, OM-5 Mark II, the OM `PEN` and the TG-7), `AFPointSelected` equals the
+focus area's center within one unit of the 640x480 grid (the TG-7 files are
+one unit off), so the two tags agree.
+Olympus `FocusMode` (0x0301) does not gate manual focus as read by
+`exiftool -n` (the OM-1 C-AF series reads `10 84`); the gate is the zero or
+undefined value itself, and `FocusProcess` (0x0302) is not read.
+
+Checked with `handpic-cli info` against `exiftool -n` on every ORF of the
+host sample library (2026-11-29), and with `focusbox`:
+
+- `AFTargetInfo`, landscape: OM-1 `_OM17126` and `_OM17132` (the deer's eye
+  and head, off-center both ways), OM-5 `PA100050` (the chef's face),
+  OM-5 Mark II `P6150104` (`x` 119 of 640, the in-focus card). Portrait:
+  the OM `PEN` `P9020086` (`Orientation` 6) lands on the parked car, where
+  the display-frame reading would put it on the wall behind; `P9020148`
+  (`Orientation` 8, a zone AF street scene) settles neither reading. The
+  portrait reading of `AFTargetInfo` rests on that one sample and on its
+  agreement with `AFPointSelected`, whose portrait reading is confirmed
+  below; no off-center portrait from an OM-1 or OM-5 was found.
+- `AFPointSelected`, landscape: E-PL9 `_38` (`x` 0.88, the right-hand
+  person), E-P7 `P8162689` (`y` 0.64, the flowers below the center),
+  E-M5 Mark III `_02` (the face). Portrait: E-M1 Mark II `_34`
+  (`Orientation` 8, `x` 0.77, the face at the top), E-M10 Mark III `_55`
+  (`Orientation` 8, the face at the top left) and E-PL7 `_10`
+  (`Orientation` 6, the face).
 
 ### The note is longer than the prefix (Measured)
 

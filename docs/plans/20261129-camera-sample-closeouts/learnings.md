@@ -413,6 +413,111 @@
   change is a doc comment only, so the link check and the core crate's
   clippy and tests rest on the PR's GitHub checks.
 
+## Step 7
+
+### Samples
+
+- Searched on 2026-11-29, in the common rules' order:
+  - Source 1, the host library (`ORF/`, 166 ORFs): every file read with
+    `exiftool -n` (`AFFrameSize`, `AFFocusArea`, `AFSelectedArea`,
+    `AFPointSelected`, `FocusMode`, `FocusProcess`, `Orientation`). It held
+    off-center landscape samples of both tags and off-center portrait
+    samples of `AFPointSelected`, but no off-center OM portrait with an
+    OM-1 or OM-5 subject that decides the frame.
+  - raw.pixls.us index (`getrepository.php?set=all`): its OM System rows
+    (OM-1, OM-1 Mark II, OM-3, OM-5, TG-7) are the library's copies, all
+    manual focus or centered, all landscape.
+  - photographyblog.com `om_system_om_1_review/sample_images`: `curl`
+    answers 403; WebFetch read the page and listed its 99 ORF links, but
+    `img.photographyblog.com` answers 403 to a ranged `curl` as well, so
+    none was screened (not worked around).
+  - discuss.pixls.us `search.json` (`OM-1 ORF`, `OM-5 ORF`, `OM-1 play raw`,
+    `OM-5 play raw`, `OM System play raw`, `OM-1 portrait`, `OM-1 Mark II
+    play raw`, `OM-3 play raw`, `OM-1 bird`, `OM System ORF`, `OM-1 Mark II
+    ORF`, `OM-3 ORF`): 47 topics; three first posts attach an ORF (topics
+    40982 `PC170001.ORF`, OM-5; 47547 `2501_Tag-09-Schnee_00028.ORF`, OM-1;
+    54140 `20250608_Walk-Vancouver-Dock.ORF`, OM-5; Play Raw, CC BY-SA
+    4.0). Their first 256 KB (in a new scratchpad folder) read as
+    `Orientation` 1 in all three, so none is a portrait; not downloaded
+    further.
+- Terms: the library files keep their manifest terms (raw.pixls.us CC0;
+  photographyblog.com and issue attachments local verification only, per
+  Trade-offs 1). None committed. Only the three Play Raw heads were
+  downloaded.
+- Missing: an off-center portrait from an OM-1 / OM-5 / OM-5 Mark II with a
+  subject that decides between the sensor and the display frame.
+
+### Result per tag
+
+- What the samples show about the values:
+  - `AFTargetInfo` is 20 `undefined` bytes (ten `int16u`) at a
+    note-relative offset: `AFFrameSize` 640 480 on every OM sample, then
+    `AFFocusArea` and `AFSelectedArea`.
+  - `AFPointSelected` is five `rational64s` whose denominators are the
+    grid: 640 / 480 on the E-M5 to the E-P7 and the OM bodies, 510 on the
+    E-420, E-450, E-5, E-600, E-P2, E-P3, E-PL1, E-PL2, E-PL3, E-PM1, 200
+    on E-P3 `_25`. Reading the numerators with the denominators as
+    `sensor_w` / `sensor_h` keeps the grid exact.
+  - On every OM sample with a nonzero focus area, `AFPointSelected` equals
+    the focus area's center on the 640x480 grid, within one unit (the TG-7
+    files are one unit off; all 31 files).
+  - Manual focus (`FocusProcess` 0, `FocusMode` `10 16`): `AFFocusArea`
+    zero, `AFPointSelected` 0/0 (undefined), `AFSelectedArea` still set.
+    OM-1 `_OM17127`, `_OM17131`, `_OM17133` (`FocusProcess` 0 with C-AF):
+    focus area zero, `AFPointSelected` set; on `_OM17127` that point (put
+    into a patched scratch copy's focus area to draw it) lands on the
+    deer's back, not its head. Decision: a zero focus area gives no AF
+    point and no fallback to `AFPointSelected` or `AFSelectedArea`.
+  - `FocusMode` is not a manual focus gate (`10 84` on the OM-1 C-AF
+    series, `10 81` on AF shots of the PEN-F); `FocusProcess` would be,
+    but the zero / undefined values already gate, so it is not read.
+- `handpic-cli info` gives the expected point on every library ORF (166):
+  `AFTargetInfo`'s focus area center, or `AFPointSelected`'s fractions, no
+  point where either is zero or undefined.
+- `AFTargetInfo`, `focusbox`:
+  - Landscape, confirmed: OM-1 `_OM17126` (the deer's eye; `x` 210 of 640,
+    a mirrored `x` would be on its body), `_OM17132` (the deer's head,
+    `x` 432), OM-5 `PA100050` (the chef's face, `x` 179), OM-5 Mark II
+    `P6150104` (`x` 119, the in-focus card).
+  - Portrait: the OM `PEN` `P9020086` (`Orientation` 6, focus area center
+    (320, 207)): the sensor-frame reading lands on the parked red car
+    (crisp door handle in a 1:1 crop); the display-frame reading, built
+    by patching a scratch copy's focus area, lands on the graffiti wall
+    behind it. `P9020148` (`Orientation` 8, a zone-AF street scene) puts
+    the sensor reading on the platform by the train and the display
+    reading on a walking woman; neither is clearly the subject, so it
+    settles nothing. The portrait reading of `AFTargetInfo` therefore rests
+    on `P9020086` (a 7% offset) and on the two tags agreeing within a unit,
+    with `AFPointSelected`'s portrait reading confirmed. Judged confirmed,
+    and said so with that basis in the guide; if the reviewer wants a
+    stronger portrait sample, see the deferred item.
+- `AFPointSelected`, `focusbox`:
+  - Landscape, confirmed: E-PL9 `_38` (`x` 0.88, the right-hand person; a
+    mirrored `x` would be the left-hand one), E-P7 `P8162689` (`y` 0.64, the
+    flowers below the center; a mirrored `y` would be sky), E-M5 Mark III
+    `_02` (the face).
+  - Portrait, confirmed: E-M1 Mark II `_34` (`Orientation` 8, sensor `x`
+    0.77 turned to the top: the face; mirrored, the chest), E-M10 Mark III
+    `_55` (`Orientation` 8, the face at the top left) and E-PL7 `_10`
+    (`Orientation` 6, between the eyes).
+  - Not deciding: E-M5 Mark III `PB240241` (a color chart), PEN-F `_65`
+    (a wall), E-M1X `P3240916` (a seascape), E-M10 Mark IV `PA040002` (a
+    landscape), E-P3 `_25` (a street scene).
+- Cameras docs: AF point `✓` for the OM-1, OM-5, OM-5 Mark II (AF frame
+  size `✓` too), E-M1 Mark II, E-M5 Mark III and PEN E-P7; the OM-1 Mark
+  II, OM-3 and E-M1 Mark III samples used no AF, and the E-M1X, E-M10
+  Mark IV and PEN-F samples decide nothing, so those rows stay `–`.
+- `EXTRACTOR_VERSION` 18 -> 19. `focusbox` draws a point with no frame at
+  219x219 in its own units, a third of the 640-wide grid (and wider than
+  E-P3 `_25`'s 200), so the box is large; only its center was used.
+- Local checks: `mise run fmt` ran; `mise run ci:local` was refused by the
+  session's permission check, as in Steps 3 to 6. Run by hand instead:
+  `cargo clippy -p handpic-core --all-targets -- -D warnings` (it first
+  flagged `type_complexity` on `camera_settings`'s return type, fixed
+  with a `Span` alias) and `cargo test -p handpic-core --lib` (434
+  passed). The engine's one-line `EXTRACTOR_VERSION` change and the link
+  check rest on the PR's GitHub checks.
+
 ## Deferred issues (todo candidates)
 
 - GFX 100 AF point unconfirmed: photographyblog's
@@ -437,3 +542,18 @@
   it works, add a `Ricoh GR IV Monochrome` row to
   `docs/humans/cameras.md` and `docs/humans/cameras.ja.md`. Local
   verification only (Trade-offs 1). Basis: Step 5's sample search.
+- OM `AFTargetInfo` portrait on an OM-1 / OM-5: Step 7 read the tag with
+  its portrait frame resting on one OM `PEN` sample (`P9020086`, a 7%
+  offset) and on its agreement with `AFPointSelected`. photographyblog's
+  `om_system_om_1_review/sample_images` lists 99 ORFs (and other OM bodies'
+  pages more), but `img.photographyblog.com` answers 403 to non-browser
+  clients, so none was screened. With the user's approval of that access
+  (or a manual download), screen them for `Orientation` 6 / 8 with an
+  off-center `AFFocusArea`, check with `handpic-cli focusbox`, and record
+  the result in the ORF section of `docs/agents/raw-metadata-parsing.md`
+  (or fix `crates/core/src/orf.rs` if it contradicts). Basis: Step 7.
+- `handpic-cli focusbox` draws a point without a frame at a fixed 219x219 in
+  the point's own units, which on ORF's 640x480 (or 200x200) grid is a third
+  of the frame or more. Scaling the default to the grid would make the
+  check images clearer. Files: `crates/cli/src/main.rs` (`focusbox`).
+  Basis: Step 7.

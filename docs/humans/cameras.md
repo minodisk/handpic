@@ -143,17 +143,17 @@ and delist the bodies that fell below it, as a docs-only change.
 | Fujifilm X100F | – | – | – | – |
 | Fujifilm X70 | ✓ | – | – | – |
 | Fujifilm XF10 | – | – | – | – |
-| OM System OM-1 | – | – | – | – |
+| OM System OM-1 | ✓ | ✓ | – | – |
 | OM System OM-1 Mark II | – | – | – | – |
 | OM System OM-3 | – | – | – | – |
-| OM System OM-5 | – | – | – | – |
-| OM System OM-5 Mark II | – | – | – | – |
+| OM System OM-5 | ✓ | ✓ | – | – |
+| OM System OM-5 Mark II | ✓ | ✓ | – | – |
 | Olympus E-M1X | – | – | – | – |
 | Olympus E-M1 Mark III | – | – | – | – |
-| Olympus E-M1 Mark II | – | – | – | – |
-| Olympus E-M5 Mark III | – | – | – | – |
+| Olympus E-M1 Mark II | ✓ | – | – | – |
+| Olympus E-M5 Mark III | ✓ | – | – | – |
 | Olympus E-M10 Mark IV | – | – | – | – |
-| Olympus PEN E-P7 | – | – | – | – |
+| Olympus PEN E-P7 | ✓ | – | – | – |
 | Olympus PEN-F | – | – | – | – |
 
 On the Canon and Nikon bodies, Handpic reads the AF point from the MakerNote
@@ -201,9 +201,18 @@ An ORF holds one embedded JPEG, 3200x2400 on every body listed here, below
 the sensor's resolution. The 1:1 view on ORF shows that JPEG at its own size,
 not the sensor's pixels.
 
-On the OM System and Olympus bodies, Handpic does not read the AF point yet:
-the MakerNote records it as `AFTargetInfo` (OM bodies) and `AFPointSelected`,
-which are left for later. None of the samples of these bodies records a
+On the OM System and Olympus bodies, Handpic reads the AF point from the
+MakerNote's CameraSettings: `AFTargetInfo` on the OM bodies, a focus area in
+a 640x480 frame that gives the point and its frame size, and
+`AFPointSelected` on the Olympus bodies, a point without a frame size. On
+OM-1, OM-5 and OM-5 Mark II samples and on E-M1 Mark II, E-M5 Mark III and
+PEN E-P7 samples, the point lands on the subject, in portrait orientation
+too on the E-M1 Mark II. A shot in manual focus records no point, and an OM
+body leaves the focus area empty when focus was not confirmed, so neither
+gets an AF point. None of the OM-1 Mark II, OM-3 and E-M1 Mark III samples
+used AF, and the E-M1X, E-M10 Mark IV and PEN-F samples put the
+point on a scene with no clear subject, so those bodies are unconfirmed.
+None of the samples of these bodies records a
 sub-second capture time, so their bursts group by whole seconds; a burst at a
 high frame rate cannot be split within one second.
 

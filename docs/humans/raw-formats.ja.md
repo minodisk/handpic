@@ -71,7 +71,7 @@ flowchart LR
 | メーカーノート | Exif IFD のタグ 0x927c | Exif IFD のタグ 0x927c | Exif IFD のタグ 0x927c | 専用の `CMT3` ボックス | 埋め込み JPEG の Exif IFD のタグ 0x927c。`FUJIFILM` ヘッダーを持ち、オフセットはノートからの相対値 | Exif IFD のタグ 0x927c。`OLYMPUS` または `OM SYSTEM` ヘッダーを持ち、オフセットはノートからの相対値 |
 | プレビュー JPEG | IFD0 の JPEG（α7 V では 1616x1080） | 順序の決まっていない JPEG ストリップのうち、幅が 1600 px 以上で最も小さいもの | 最後の JPEG SubIFD（1620x1080） | `PRVW` ボックス（1620x1080） | 唯一の埋め込み JPEG（最近の X シリーズでは 4416x2944、GFX シリーズでは 4000x3000、古い X シリーズでは 1920x1280 または 2048x1536、FinePix シリーズでは最大 2176x1448） | メーカーノートの中にあり、その CameraSettings IFD が指す（3200x2400） |
 | フルサイズ JPEG | ほかの IFD のうち最も大きい JPEG。それより大きいものが埋め込まれていなければプレビュー | 最も大きい JPEG ストリップ | 最初の JPEG SubIFD | ムービー構造の JPEG トラック | 同じ JPEG。センサーの解像度より小さい | なし: プレビューが等倍表示を兼ねる |
-| Handpic が読む AF 点 | Sony のメーカーノートの `FocusLocation` | SIGMA BF のメーカーノートのみ | Nikon のメーカーノートの `AFInfo2`（Z シリーズ） | Canon のメーカーノートの `AFInfo2`（EOS シリーズ） | Fujifilm のメーカーノートの `FocusPixel` | 読まない |
+| Handpic が読む AF 点 | Sony のメーカーノートの `FocusLocation` | SIGMA BF のメーカーノートのみ | Nikon のメーカーノートの `AFInfo2`（Z シリーズ） | Canon のメーカーノートの `AFInfo2`（EOS シリーズ） | Fujifilm のメーカーノートの `FocusPixel` | Olympus のメーカーノートの `AFTargetInfo`（OM のカメラ）または `AFPointSelected` |
 
 ### ARW: 古いカメラにはフルサイズ JPEG がない
 
@@ -103,6 +103,6 @@ ORF は、ヘッダーにマジックナンバー 42 の代わりに `IIRO`（�
 - **Nikon**: `Nikon` ヘッダーの後に、まるごと 1 つの独自の TIFF が続きます。AF データ（`AFInfo2`）はバージョン番号で始まり、バージョンごとにフィールドの配置が異なります。Z シリーズは `03xx` または `04xx` を書き込み、AF エリアの位置を左上からのピクセルで持ちますが、D850 などの一眼レフは `0101` を書き込み、代わりにグリッドの点を名前で示します。
 - **Canon**: AF データは世代によって `AFInfo`、`AFInfo2`、`AFInfo3` として書き込まれてきました。位置は画像の中心からの相対値で（EOS では Y が上向き、PowerShot では下向き）、AF 点の数はカメラごとに異なります。
 - **Fujifilm**: `FUJIFILM` ヘッダーの後に IFD が続き、そのオフセットは TIFF ヘッダーからではなくノートの先頭から数えます。AF 点は埋め込み JPEG のピクセル上の点である `FocusPixel` として記録され、マニュアルフォーカスの写真でも記録されるので、Handpic はフォーカスモードも読んでそうした写真では AF 点を捨てます。
-- **OM System / Olympus**: `OLYMPUS` または `OM SYSTEM` ヘッダーの後に IFD が続き、そのオフセットはノートの先頭から数えます。独自のバイトオーダーとサブ IFD（Equipment、CameraSettings、FocusInfo など）を持ちます。AF 点は CameraSettings の中に、OM のカメラでは `AFTargetInfo` として、また `AFPointSelected` としてあります。Handpic はまだ読みません。
+- **OM System / Olympus**: `OLYMPUS` または `OM SYSTEM` ヘッダーの後に IFD が続き、そのオフセットはノートの先頭から数えます。独自のバイトオーダーとサブ IFD（Equipment、CameraSettings、FocusInfo など）を持ちます。AF 点は CameraSettings の中に、OM のカメラでは `AFTargetInfo`（640x480 の枠とフォーカスエリア。Handpic はこれを AF 点とその枠として読みます）として、Olympus のカメラでは `AFPointSelected`（枠に対する割合で表した点）としてあり、どちらもセンサーの回転前の枠で表されます。マニュアルフォーカスの写真はどちらも記録せず、OM のカメラはピントが合わなかったときにフォーカスエリアを空にするので、そうした写真には AF 点がありません。
 
 コンテナと Exif はある形式のどのカメラでも同じですが、埋め込み JPEG のサイズと、何よりメーカーノートはそうではありません。新しいカメラはタグを移したり、新しいバージョンの `AFInfo2` を書き込んだり、デフォルトを HEIF に切り替えたりすることがあります。そのため[カメラが記録する情報](./cameras.ja.md)は、形式やメーカー全体の対応をうたうのではなく、実際のファイルで確認したカメラを 1 台ずつ載せています。そして、載っていないカメラはサンプルファイルを添えて報告してもらうことで追加していきます。
