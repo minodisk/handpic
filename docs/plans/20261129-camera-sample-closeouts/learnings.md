@@ -186,6 +186,84 @@
   GitHub Actions), so the link check of this docs-only change rests on the
   PR's checks.
 
+## Step 4
+
+### Samples
+
+- Searched on 2026-11-29, in the common rules' order.
+  1. The host's sample library (`NEF/`): one `exiftool -n -T` pass over
+     every NEF (`AFInfo2Version`, `AFCoordinatesAvailable`, the `AFImage` /
+     `AFArea` fields, `CropHiSpeed`) found the seven Z 8 files the plan
+     names and, among crop-mode files with a position, only the two Z 8
+     ones off-center (the Z6III, Z50II and Z 7II crop files are centered).
+     `NIKON_Z_8_DSC_7688.NEF` (darktable issue 15625) holds no embedded
+     JPEG (`no embedded preview`), so `focusbox` cannot draw it; `info`
+     still matches.
+  2. raw.pixls.us: its Z 8 rows are in the library (`Z_8.NEF`,
+     `AFCoordinatesAvailable` 0). Nothing new.
+  3. photographyblog.com (plain `curl`, no special headers, answered this
+     session): `nikon_z8_review/sample_images` links 88 NEFs, of which only
+     `_01` to `_33` exist (`_34` to `_88` answer 404); their first 256 KB
+     (the MakerNote ends at about 230 KB) and the camera JPEG heads of
+     `_34` to `_88` are all FX (`CropHiSpeed` 11) single-point AF-S. Then
+     the JPEG heads (first 128 KB, where the MakerNote sits) of the Z 9 (48),
+     Z6III (45), Z f (56), Z50II (40), Z5II (29), Z 7II (32), Z 6II (35),
+     Z fc (28) and Z 30 (41) pages: one crop with an off-center point,
+     `nikon_z7_ii_32.jpg` (Z 7II, `0301`, 1:1, `CropHiSpeed`
+     `17 8288 5520 5520 5520 1384 0`, Single point at (5428, 416) in
+     8256x5504). Its NEF is not offered (the page links `.nef` only up to
+     `_17`; `_32.nef` answers 404), so the full camera JPEG (20 MB,
+     5504x5504, the crop) was downloaded into its own scratch folder and the
+     two candidate boxes drawn on it with a PowerShell `System.Drawing`
+     script (no PIL on the host). Older Z pages (Z 7, Z 6, Z 50, Z 5) were
+     not screened: the question was settled.
+- Samples and terms used (none committed):
+  - Public issue attachments or links, local verification only
+    (Trade-offs 1): Z 8 `DSC_0052`, `_0061`, `_0083`, `_0106` (drive link in
+    darktable issue 20841), `DSC_7688` (issue 15625), `DSC_1558.nef`
+    (issue 18092), `DSC_4483.NEF` (issue 17587).
+  - photographyblog.com review downloads, local verification only: Z 7II
+    `nikon_z7_ii_32.jpg`; the screened heads above.
+- Missing: an off-center crop NEF the CLI can draw directly (the Z 7II
+  evidence is the camera JPEG, which carries the same MakerNote).
+
+### Result
+
+- Z 8, FX: `info` (local release build of `crates/cli`) gives `exiftool`'s
+  `AFImageWidth` / `Height` 8256x5504 and `AFAreaXPosition` / `YPosition`
+  on all seven; the 291x323 area is the frame. `focusbox` puts the box on
+  the bird in flight (`DSC_0052`), on the in-focus bridge and bus behind a
+  blurred parasol (`DSC_0106`) and on the mid-distance scene of the two
+  night street views (`_0061`, `_0083`). Row: AF point and AF frame size
+  `✓` in both cameras docs; the "unconfirmed" sentence now covers the Z5II
+  alone.
+- Crop mapping: the centered offset holds off-center, no code change, no
+  `EXTRACTOR_VERSION` bump.
+  - Z 7II 1:1 (`nikon_z7_ii_32.jpg`): the offset's (4052, 416) frames the
+    crows on the treetop; proportional scaling's (3619, 416) is empty sky
+    beside one crow. The deciding sample.
+  - Z 8 DX (`DSC_1558.nef`, auto area, bird detection, AF-C): `info` /
+    `focusbox` give (2138, 963) in 5392x3592 with a 452x454 frame, on a
+    sharp camellia beside the bird; proportional scaling's (2332, 1252)
+    would straddle a leaf and the bird's back. Consistent with the offset,
+    not decisive alone.
+  - Z 8 1:1 (`DSC_4483.NEF`, a flat dot painting): (2493, 3043) in
+    5504x5504; both mappings land on the painting (86 px apart).
+  - The metadata agrees: on the Z 8, `CropHiSpeed`'s origin plus the crop's
+    `CropArea` left / top minus the FX file's (12, 8) is (1432, 956) DX and
+    (1376, 0) 1:1, the centered offset; the camera's
+    `FocusPositionHorizontal` / `Vertical` grid indices follow the FX grid
+    in the crop files too.
+- The guide's `AFInfo2` section names the samples; `todo.md`'s crop-mode
+  section is deleted and the Tier 2 checkbox lost its Z 8 clause.
+- Tripped up: photographyblog's `.nef` links can answer 404 though the
+  page lists them (Z 8 `_34` to `_88`), and a page can offer fewer NEFs than
+  JPEGs (Z 7II: none past `_17`); screen the frame's JPEG instead, the
+  camera's own file with the same MakerNote.
+- Local checks: `mise run fmt` ran; `mise run ci:local` was refused by the
+  session's permission check, as in Step 3, so the link check of this
+  docs-only change rests on the PR's GitHub checks.
+
 ## Deferred issues (todo candidates)
 
 - GFX 100 AF point unconfirmed: photographyblog's

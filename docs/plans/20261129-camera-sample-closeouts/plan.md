@@ -248,7 +248,7 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
       the Sony paragraph (α9 III, α7CR), in `cameras.md` and the matching
       one-line paragraphs of `cameras.ja.md`.
 
-- [ ] Step 4: Confirm the Nikon Z 8 AF position and the crop-mode mapping on off-center points
+- [x] Step 4: Confirm the Nikon Z 8 AF position and the crop-mode mapping on off-center points
   - Done when:
     - On the Z 8 samples, `info` matches `exiftool` and `focusbox` shows
       the point on the subject; the Z 8 row turns `✓` for AF point and AF
@@ -584,3 +584,4 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
 - (2026-11-29) Step 1 complete
 - (2026-11-29) Step 2 complete
 - (2026-11-29) Step 3 complete
+- (2026-11-29) Step 4 complete
