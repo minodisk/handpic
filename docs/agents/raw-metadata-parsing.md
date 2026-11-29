@@ -452,8 +452,8 @@ at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
 - The plan first assumed bytes 16-26 for the Z bodies; that is the
   `AFInfo2V0100` layout. Read the version's own table.
 - On `03xx` / `04xx` the position is valid only when byte 7,
-  `AFCoordinatesAvailable`, is 1. The Z 8 sample, in auto-area AF that never
-  locked, writes 0 and zeros, which gives `None`, as does a zero position or
+  `AFCoordinatesAvailable`, is 1. The raw.pixls.us Z 8 sample (`Z_8.NEF`), in
+  auto-area AF that never locked, writes 0 and zeros, which gives `None`, as does a zero position or
   a zero `AFImage` size.
 - On `0100` / `0101` byte 7 is not that flag. The position is valid only
   when byte 4, `AFDetectionMethod`, is 1 (contrast detect, the live view
@@ -528,8 +528,9 @@ at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
   Z50II 1:1, (0, 292) Z50II 16:9): the crop is the sensor's center,
   unscaled (on the Z 8 too: (1432, 956) DX, (1376, 0) 1:1). The table's
   samples all put the AF point at the center, where the centered offset and
-  proportional scaling agree; two off-center crop samples confirm the
-  offset (see the list after the table). Measured on raw.pixls.us samples:
+  proportional scaling agree; one off-center crop sample decides for the
+  offset and a Z 8 DX frame is consistent with it (see the list after the
+  table). Measured on raw.pixls.us samples:
 
   | Body, mode | `AFImage` frame | `CropArea` w x h | AF position | Mapped |
   |---|---|---|---|---|
@@ -541,12 +542,13 @@ at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
   | Z50II 1:1 | 5568x3712 | 3712x3712 | (2792, 1868) | (1864, 1868) |
   | Z50II 16:9 | 5568x3712 | 5568x3128 | (2789, 1865) | (2789, 1573) |
   | Z5II (1:1, DX, FX) | none | 4032x4032 / 3984x2656 / 6048x4032 | none | none |
-- The centered offset is confirmed off-center: the position stays in the
-  uncropped frame. On a Z 7II 1:1 frame (photographyblog's
+- The centered offset is decided off-center by one sample: the position
+  stays in the uncropped frame. On a Z 7II 1:1 frame (photographyblog's
   `nikon_z7_ii_32.jpg`, the camera JPEG of the crop, 5504x5504, Single
   point at (5428, 416) in 8256x5504; its NEF is not offered), the offset's
   (4052, 416) frames the crows on the treetop, while proportional scaling's
-  (3619, 416) is empty sky. On a Z 8 DX frame (darktable issue 18092's
+  (3619, 416) is empty sky. A Z 8 DX frame supports the offset but does not
+  decide it alone: on it (darktable issue 18092's
   `DSC_1558.nef`, auto area at (3570, 1919)), `focusbox`'s (2138, 963) in
   5392x3592 lies on a sharp camellia beside the bird; proportional
   scaling's (2332, 1252) would straddle a leaf and the bird's back. The Z 8
