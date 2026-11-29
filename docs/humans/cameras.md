@@ -151,8 +151,12 @@ On the Canon and Nikon bodies, Handpic reads the AF point from the MakerNote
 Nikon Z 8 and Canon EOS R6 samples carried no AF position (an automatic area
 that never locked, and manual focus), and neither did the Nikon Z5II samples
 (all three in AF-A with no position), so those three are
-unconfirmed; the Nikon D850 and D500 write an older `AFInfo2` that Handpic
-does not read.
+unconfirmed. On the Nikon D850 and D500 (`AFInfo2` version `0101`), Handpic
+reads the AF point of live view (contrast-detect) AF; a shot through the
+viewfinder (phase-detect AF) gets no AF point, since its point is a name on
+the AF grid that Handpic does not place in the frame. Every D850 and D500
+sample was shot in manual focus through the viewfinder, so none confirmed a
+position; a Nikon D5 live view sample, which writes the same version, did.
 
 CR3 files shot with HDR PQ on (HEIF) hold HEVC images instead of JPEGs.
 Handpic decodes their 1620x1080 HEVC preview and tone-maps it to sRGB, so

@@ -226,7 +226,7 @@ often flat test scenes that are weak for AF-point checks; CC0 means a
 small file could be committed as a fixture, but tests prefer synthetic
 bytes as in `crates/core/src/arw.rs`) and review-site sample galleries
 (real scenes, good for AF checks, but not redistributable, so local
-verification only). Riffle reads ARW, DNG, NEF, CR3, RAF and ORF today (README.md
+verification only). Handpic reads ARW, DNG, NEF, CR3, RAF and ORF today (README.md
 "RAW formats"). The work splits into tiers, cheapest first:
 
 1. More DNG-writing cameras (Pentax, Ricoh GR, other Leica bodies,
@@ -258,11 +258,15 @@ samples, as done for the Sigma BF `0x0147` in
       phone bodies raw.pixls.us holds are done and listed there.
 - [ ] Tier 2: read the AF point from the exiftool-decoded MakerNote
       tags above, confirming on samples, for bodies whose container
-      Riffle can already read. Canon `AFInfo2` (EOS bodies) and Nikon
-      `AFInfo2` versions `03xx` / `04xx` (Z bodies) are done
-      (`crates/core/src/cr3.rs`, `crates/core/src/nef.rs`). Left: the
-      Nikon DSLRs' `AFInfo2` `0100` / `0101` (D850, D500), whose AF point
-      is a grid point name rather than a position, and a sample with an
+      Handpic can already read. Canon `AFInfo2` (EOS bodies), Nikon
+      `AFInfo2` versions `03xx` / `04xx` (Z bodies) and the live view
+      (contrast-detect) position of the Nikon DSLRs' `0100` / `0101` are
+      done (`crates/core/src/cr3.rs`, `crates/core/src/nef.rs`). Left:
+      mapping a Nikon DSLR's phase-detect AF point (a grid point name of
+      the 153-, 51- or 11-point schema, read from `AFPointsUsed`) to a
+      position, once an off-center autofocus sample exists (every D850 and
+      D500 sample on raw.pixls.us is manual focus with no point used, and
+      every other `0101` one uses the center point), and a sample with an
       AF position from the Nikon Z 8 and the Canon EOS R6 (their
       raw.pixls.us samples carry none). Fujifilm `FocusPixel` on the RAF
       bodies is done too (`crates/core/src/raf.rs`, in the embedded JPEG's

@@ -90,6 +90,36 @@
 - `handpic-cli bench` times the preview decode only, not the read, and also
   runs face detection on every file; its other rows were not recorded.
 
+## Step 4
+
+- The D5 live view sample (id 2218, 30 MB) writes `AFInfo2` `0101`, 84
+  bytes, little-endian: byte 4 `AFDetectionMethod` 1, byte 6
+  `FocusPointSchema` 0, `AFPointsUsed` and `PrimaryAFPoint` `(none)`, and at
+  0x46 `c0 15 80 0e 05 0c 7b 09 4c 02 f4 01` = 5568, 3712, 3077, 2427, 588,
+  500. `handpic-cli info` gives `focus: 5568 3712 3077 2427`, `exiftool`'s
+  `AFImageWidth` / `AFImageHeight` / `AFAreaXPosition` / `AFAreaYPosition`.
+  `CropHiSpeed` is `FX Uncropped` and `CropArea` 5568x3712, so the crop step
+  leaves it.
+- `0101` keeps two `ContrastDetectAFInFocus` bytes (0x1c and 0x52); on the D5
+  sample the first is 0 and the second 1. Neither is read: the Z bodies'
+  read takes the position without an in-focus check either.
+- Only one D850 (1835) and one D500 (2518) NEF were downloaded; both give
+  `focus: -`. The rest (D850 1836-1842, D500 2504-2516) were covered by the
+  exiv2 dumps raw.pixls.us serves per file, already in the scratchpad: every
+  one reads `ContrastDetectAF Off`, which is byte 4 = 0, the byte the code
+  gates on, so they cannot get a point either.
+- exiv2 reads every `AFInfo2` with the `0100` layout (`AFImageWidth` at
+  0x10), so its dumps show zeros for the D5 live view sample's position;
+  check the `0101` fields with `exiftool`, not those dumps.
+- `0100` is read at 0x10 from ExifTool's table (Phil Harvey's notes, D90 /
+  D5000) with the same `AFDetectionMethod` gate. No `0100` sample was
+  checked: none of the scratchpad's Nikon dumps is a `0100` body, and finding
+  a live view one would mean downloading blindly.
+- The tests' `af_info2` helper now picks the base and the flag byte by
+  version; the existing "no position" list held a `0101` with the flag 1,
+  which now reads, so it became a phase-detect (flag 0) case.
+- One incremental release build of `crates/cli` (7 s).
+
 ## Deferred issues (todo candidates)
 
 - Samsung GX10 / GX20 DNGs: ExifTool reads a `SAMSUNG\0` `DNGPrivateData`
@@ -97,3 +127,9 @@
   Step 1 reads only `PENTAX \0` and `RICOH\0`, as planned; no Samsung sample
   was checked. Basis: Step 1 implementation, `Exif.pm` of ExifTool 13.59.
   Files: `crates/core/src/pentax.rs`.
+- Nikon `AFInfo2` `0100`'s live view position (offsets 0x10 to 0x1a) is read
+  from ExifTool's table without a sample: no `0100` contrast-detect NEF was
+  checked against `exiftool`. A live view sample from a `0100` body (D750,
+  D7200, D5600, D610 and the like) would confirm it. Basis: Step 4
+  implementation. Files: `crates/core/src/nef.rs`,
+  `docs/agents/raw-metadata-parsing.md`.
