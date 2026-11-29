@@ -526,9 +526,10 @@ at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
   uncropped frame's `CropArea` left / top, equals `(AFImage - CropArea) / 2`
   ((1032, 688) Z6III DX, (1008, 0) Z6III 1:1, (0, 316) Z6III 16:9, (928, 0)
   Z50II 1:1, (0, 292) Z50II 16:9): the crop is the sensor's center,
-  unscaled. Every sample's AF point is at the center, so whether an
-  off-center position stays in the uncropped frame is unconfirmed. Measured
-  on raw.pixls.us samples:
+  unscaled (on the Z 8 too: (1432, 956) DX, (1376, 0) 1:1). The table's
+  samples all put the AF point at the center, where the centered offset and
+  proportional scaling agree; two off-center crop samples confirm the
+  offset (see the list after the table). Measured on raw.pixls.us samples:
 
   | Body, mode | `AFImage` frame | `CropArea` w x h | AF position | Mapped |
   |---|---|---|---|---|
@@ -540,12 +541,28 @@ at byte 0x2a for versions `0300` / `0301`, at 0x3e for `0400` / `0401` /
   | Z50II 1:1 | 5568x3712 | 3712x3712 | (2792, 1868) | (1864, 1868) |
   | Z50II 16:9 | 5568x3712 | 5568x3128 | (2789, 1865) | (2789, 1573) |
   | Z5II (1:1, DX, FX) | none | 4032x4032 / 3984x2656 / 6048x4032 | none | none |
+- The centered offset is confirmed off-center: the position stays in the
+  uncropped frame. On a Z 7II 1:1 frame (photographyblog's
+  `nikon_z7_ii_32.jpg`, the camera JPEG of the crop, 5504x5504, Single
+  point at (5428, 416) in 8256x5504; its NEF is not offered), the offset's
+  (4052, 416) frames the crows on the treetop, while proportional scaling's
+  (3619, 416) is empty sky. On a Z 8 DX frame (darktable issue 18092's
+  `DSC_1558.nef`, auto area at (3570, 1919)), `focusbox`'s (2138, 963) in
+  5392x3592 lies on a sharp camellia beside the bird; proportional
+  scaling's (2332, 1252) would straddle a leaf and the bird's back. The Z 8
+  1:1 frame (darktable issue 17587's `DSC_4483.NEF`, (3869, 3043), a flat
+  painting) agrees with both. The note's own `FocusPositionHorizontal` /
+  `Vertical` grid indices (13, 6 on the DX frame) also follow the uncropped
+  frame's grid.
 - Checked on raw.pixls.us samples by drawing the point on the preview:
   off-center landscapes (the Z fc flower, the Z 6 eye at y 1160 of 4024, the
   Z 7II, the Z 9) and a portrait frame (Z 30, Orientation 8: the point lands
-  on the subject after rotation). Versions seen: `0300` Z 6, Z 50; `0301`
-  Z 5, Z 6II, Z 7II, Z fc, Z 30; `0400` Z 8, Z 9; `0401` Z f, Z6III;
-  `0402` Z50II, Z5II. All little-endian.
+  on the subject after rotation). The Z 8 was checked the same way on FX
+  frames from darktable issue 20841 (`DSC_0052`, a bird in flight at
+  (3869, 1879); `DSC_0106`, the bridge behind a blurred parasol at
+  (4646, 3625); 8256x5504, `info` equal to `exiftool`). Versions seen:
+  `0300` Z 6, Z 50; `0301` Z 5, Z 6II, Z 7II, Z fc, Z 30; `0400` Z 8, Z 9;
+  `0401` Z f, Z6III; `0402` Z50II, Z5II. All little-endian.
 
 ## CR3
 

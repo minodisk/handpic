@@ -79,7 +79,7 @@ and delist the bodies that fell below it, as a docs-only change.
 | Canon EOS R50 V | ✓ | ✓ | – | ✓ |
 | Canon EOS R100 | ✓ | ✓ | – | ✓ |
 | Nikon Z 9 | ✓ | ✓ | – | ✓ |
-| Nikon Z 8 | – | – | – | ✓ |
+| Nikon Z 8 | ✓ | ✓ | – | ✓ |
 | Nikon Z 7II | ✓ | ✓ | – | ✓ |
 | Nikon Z 6II | ✓ | ✓ | – | ✓ |
 | Nikon Z 6 | ✓ | ✓ | – | ✓ |
@@ -147,10 +147,10 @@ and delist the bodies that fell below it, as a docs-only change.
 | Olympus PEN-F | – | – | – | – |
 
 On the Canon and Nikon bodies, Handpic reads the AF point from the MakerNote
-(`AFInfo2`); with several AF points in focus, the mark covers them all. The
-Nikon Z 8 samples carried no AF position (an automatic area that never
-locked), and neither did the Nikon Z5II samples (all three in AF-A with no
-position), so those two are unconfirmed. On Canon EOS R6 samples shot with
+(`AFInfo2`); with several AF points in focus, the mark covers them all. On
+Nikon Z 8 samples, the mark lands on the subject, a bird in flight among
+them. The Nikon Z5II samples carried no AF position (all three in AF-A with
+no position), so that body is unconfirmed. On Canon EOS R6 samples shot with
 Face + Tracking, the mark lands on the subject, in portrait orientation
 too. On the Nikon D850 and D500 (`AFInfo2` version `0101`), Handpic
 reads the AF point of live view (contrast-detect) AF; a shot through the

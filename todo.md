@@ -186,26 +186,6 @@ dispatched, so the review-round path is still unexercised. Plan:
       `git ls-remote` / `git fetch` or `gh pr view` call in between. If not
       clean, adjust `.claude/agents/pr-runner.md`.
 
-### Core: Nikon crop-mode AF point offset is verified only on centered points
-
-Crop-mode NEFs (Z6III DX / 1:1 / 16:9, Z50II 1:1 / 16:9 on raw.pixls.us)
-showed that `AFInfo2`'s `AFImageWidth` / `AFImageHeight` stay at the
-uncropped size while the JPEGs hold the crop. `nef::af_point` now reads the
-crop from the MakerNote's `CropHiSpeed` / `CropArea` and moves the point by
-the centered offset into the crop's frame, the AF area unscaled, a point
-outside the crop giving none (`docs/plans/_archived/20261128-nikon-crop-af-point/plan.md`,
-`docs/agents/raw-metadata-parsing.md`). The metadata confirms the crop is
-the sensor's center, unscaled, but every sample's AF point was at the
-center, where offset and proportional scaling agree. Files:
-`crates/core/src/nef.rs`.
-
-#### TODO
-
-- [ ] Find a crop-mode NEF (DX, 1:1 or 16:9) whose AF point is off-center
-      and confirm that the mapped point lands on the subject, i.e. that
-      `AFAreaXPosition` / `AFAreaYPosition` stay in the uncropped frame;
-      switch `nef.rs` to another mapping if not.
-
 ### Core: widen camera support from public sample RAW files
 
 The user no longer owns the Sigma fp L or BF and cannot shoot new
@@ -255,9 +235,8 @@ samples, as done for the Sigma BF `0x0147` in
       the 153-, 51- or 11-point schema, read from `AFPointsUsed`) to a
       position, once an off-center autofocus sample exists (every D850 and
       D500 sample on raw.pixls.us is manual focus with no point used, and
-      every other `0101` one uses the center point), and a sample with an
-      AF position from the Nikon Z 8 (its raw.pixls.us samples carry
-      none). Fujifilm `FocusPixel` on the RAF bodies is done too
+      every other `0101` one uses the center point). Fujifilm
+      `FocusPixel` on the RAF bodies is done too
       (`crates/core/src/raf.rs`, in the embedded JPEG's frame). Next: the OM
       System / Olympus ORF bodies (`crates/core/src/orf.rs`): CameraSettings
       0x030a `AFTargetInfo` on the OM bodies (a 640x480 frame with the focus
