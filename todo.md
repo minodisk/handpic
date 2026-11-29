@@ -473,11 +473,12 @@ Files: `crates/app/src/main.rs` (`menu_row`), `crates/app/src/menu.rs`, `crates/
 
 #### Background
 
-`gpui-folder-dialogs` Step 7 ported the folder `Rename…` to the GPUI app: the inline editor over the tree row (`textinput.rs`), the held rename with its pending name during a scan, the slow second click and the cancel and refusal rules (`rename.rs`, `folderops::start_rename` / `gate_request` / `run_rename`). CI and the unit tests of `rename.rs`, `idle.rs` and `context.rs` cover the model and the gate. On Windows 11 on 2026-11-22 the refusals, Escape and an empty name, the field's keys and clipboard, Alt+Tab, the held rename's pending row, tooltip and note, its two cancels and the slow click were seen (results in `docs/plans/_archived/20261122-windows-device-checks-3/learnings.md`); the held rename failed once in two tries with `Access denied (os error 5)` (fixed since; 5 of 5 held renames succeeded on 2026-11-27 and its item was removed), two clicks about 480 ms apart opened the field (borderline with the 500 ms double-click time), and the IME and a rename during an import run were not run. Seen on Windows 11 on 2026-11-27 (results in `docs/plans/_archived/20261127-windows-device-checks-c5/results.md`): the right-click `Rename…` put a field in the row with the name selected whole; Enter renamed the folder in place with the strip's files, judgments and position kept, no pass 1 work after it and the tree keeping the keyboard; a case-only rename worked; a single click on a root's name opened it with no field; a rename during an import run was refused with `Rename… is unavailable while an import runs`. The IME was not run. The step's checkbox was ticked on the automated criteria only. Plan: `docs/plans/_archived/20261113-gpui-folder-dialogs/plan.md` (the full steps are in the `learnings.md` of the same folder). Files: `crates/app/src/rename.rs`, `crates/app/src/folderops.rs`, `crates/app/src/textinput.rs`, `crates/app/src/idle.rs`.
+`gpui-folder-dialogs` Step 7 ported the folder `Rename…` to the GPUI app: the inline editor over the tree row (`textinput.rs`), the held rename with its pending name during a scan, the slow second click and the cancel and refusal rules (`rename.rs`, `folderops::start_rename` / `gate_request` / `run_rename`). CI and the unit tests of `rename.rs`, `idle.rs` and `context.rs` cover the model and the gate. On Windows 11 on 2026-11-22 the refusals, Escape and an empty name, the field's keys and clipboard, Alt+Tab, the held rename's pending row, tooltip and note, its two cancels and the slow click were seen (results in `docs/plans/_archived/20261122-windows-device-checks-3/learnings.md`); the held rename failed once in two tries with `Access denied (os error 5)` (fixed since; 5 of 5 held renames succeeded on 2026-11-27 and its item was removed), two clicks about 480 ms apart opened the field (borderline with the 500 ms double-click time), and the IME and a rename during an import run were not run. Seen on Windows 11 on 2026-11-27 (results in `docs/plans/_archived/20261127-windows-device-checks-c5/results.md`): the right-click `Rename…` put a field in the row with the name selected whole; Enter renamed the folder in place with the strip's files, judgments and position kept, no pass 1 work after it and the tree keeping the keyboard; a case-only rename worked; a single click on a root's name opened it with no field; a rename during an import run was refused with `Rename… is unavailable while an import runs`. The IME was not run. The step's checkbox was ticked on the automated criteria only. Seen on Windows 11 on 2026-11-28 (results in `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`): a 1254 ms rename of `collide` to `collidex` lost the renamed row when the parent's watcher re-listing landed first; fixed since, the `tree.rs` unit test `rename_folder_keeps_the_row_of_a_parent_re_listed_before_the_rename` covers it and the device re-run is open. Plan: `docs/plans/_archived/20261113-gpui-folder-dialogs/plan.md` (the full steps are in the `learnings.md` of the same folder). Files: `crates/app/src/rename.rs`, `crates/app/src/folderops.rs`, `crates/app/src/textinput.rs`, `crates/app/src/idle.rs`.
 
 #### TODO
 
 - [ ] On Windows, with the Japanese IME on, `Rename…`, type `しゃしん` and convert to `写真`. Expect an underlined composition, the candidate window at the field, the first Enter committing the conversion only and the second renaming the folder to `写真`.
+- [ ] On Windows (`mise run app:dev` or a release build with the fix), with a test folder under `D:\Photos\tests\` expanded and watched in the tree, run the inline `Rename…` on a child slowly enough for the parent's watcher re-listing to land first (the 2026-11-28 case was a 1254 ms rename of `collide` to `collidex`). Expect the renamed row to stay drawn with its expansion and count, no `Refresh` needed. Not runnable here: the race depends on a rename slow enough for the watcher to land first, which cannot be staged on demand.
 
 ### App: real-device checks of the app icon on Windows, macOS and Linux
 
@@ -919,3 +920,33 @@ Files: `crates/core/src/scan.rs` (`other_faces`, `whole_image_cue_rgb`).
 #### TODO
 
 - [ ] Decide whether the CLI's `allfaces` should answer `0 0 0` again on a frame with no judged face (for example by not treating a candidate as needing pixels there), or whether `- - -` is the intended answer, and document it.
+
+### Docs: `docs/humans/performance.md` still says "Quitting with `q`" though the GPUI app has no `q` key
+
+#### Background
+
+On 2026-11-28 the Windows device checks found no `q` quit key in the GPUI app (the window's close was used). `docs/humans/performance.md` and its `.ja.md` twin still say "Quitting with `q`". Found by `windows-device-checks-fixes` (results, adoption Step 5). Plan: `docs/plans/_archived/20261129-windows-device-checks-fixes/plan.md`. Files: `docs/humans/performance.md`, `docs/humans/performance.ja.md`.
+
+#### TODO
+
+- [ ] Reword the quit sentence in both files to say how the app is actually quit and where the quit summary appears, keeping the English and Japanese files in sync.
+
+### App: the usage error's `eprintln!` can panic on a closed stderr
+
+#### Background
+
+`windows-device-checks-fixes` fix 4 made the nine stdout `println!` sites of `crates/app` write through one helper that ignores a write error, after the release exe panicked at its first `page` line when stdout was a pipe whose reader was gone (os error 232). It left the usage error's `eprintln!` in `main` as it was, since the plan scoped only the stdout lines, so a closed stderr can panic the same way. Plan: `docs/plans/_archived/20261129-windows-device-checks-fixes/plan.md`. Files: `crates/app/src/main.rs` (`main`), `crates/app/src/logger.rs`.
+
+#### TODO
+
+- [ ] Route the usage error through the same error-ignoring write (`let _ = writeln!(io::stderr(), ..)`), with a unit test against a failing writer; grep `crates/app/src` for any other `eprintln!` outside tests.
+
+### App: a single click on the already-open folder's name in the tree starts the inline rename
+
+#### Background
+
+Seen on Windows 11 on 2026-11-28 during the context-menu keys run of `windows-device-checks-fixes` (Escape cancels the field). It is unclear whether this is the slow-click rule working as meant (`SLOW_CLICK_DELAY`: a second click on a selected row) or a bug. Plan: `docs/plans/_archived/20261129-windows-device-checks-fixes/plan.md`. Files: `crates/app/src/folderops.rs` (`SLOW_CLICK_DELAY`, `start_rename`), `crates/app/src/main.rs`.
+
+#### TODO
+
+- [ ] Decide whether a single click on the open folder's own row should open the rename field. If the rule is as intended, document it in `docs/agents/app.md`. If it is a bug, require a second click after `SLOW_CLICK_DELAY` on a row that was already selected before the first click, with a test.

@@ -229,6 +229,12 @@ once, the file stayed empty, and the app ran to its normal quit. Bug (fix 4):
 `println!` panics on a closed stdout, which `logger.rs` already avoided for
 stderr.
 
+Re-run after fix 4 (2026-11-29, release build of `33647c8f`, the same
+command in pwsh 7.7.0 on a fresh `--index`): the prompt returned at once,
+`out.txt` stayed empty (0 bytes), and the app ran to its normal quit
+(`quit: settings writes drained=true`) with no `panic:` line in
+`Handpic.log`: PASS.
+
 ## App: `present` p95 with the strip: inconclusive
 
 Release build, `--auto 60` on the 20-file ARW compare folder, warm index,

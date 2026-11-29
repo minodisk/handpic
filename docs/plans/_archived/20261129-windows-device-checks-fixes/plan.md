@@ -206,3 +206,4 @@ frames it cites.
   click on the already-open folder's name starts the inline rename.
 
 ## Progress
+- (2026-11-29) Step 1 complete

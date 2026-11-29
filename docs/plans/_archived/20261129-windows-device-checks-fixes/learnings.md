@@ -53,7 +53,9 @@
   checkbox was ticked on the automated criteria (the `logger.rs` unit test of
   `write_line` against a failing writer). Related: `crates/app/src/logger.rs`
   (`print_line`), `docs/agents/app.md` ("A Windows release build is a
-  GUI-subsystem binary").
+  GUI-subsystem binary"). Run in the wrap-up on 2026-11-29 on a release
+  build of `33647c8f` (incremental, 2 m 28 s): PASS, normal quit and no
+  `panic:` line (`results.md`, the PowerShell 7 section).
 - `docs/humans/performance.md` (and `.ja.md`) still says "Quitting with `q`";
   the GPUI app has no `q` quit key (seen on 2026-11-28, results Step 5).
   Basis: the plan's out-of-scope list. Files: `docs/humans/performance.md`,

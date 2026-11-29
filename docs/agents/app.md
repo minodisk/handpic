@@ -606,7 +606,9 @@ every case; only the stdout timing output and the usage error have
 nowhere else to go. PowerShell 7.7.0 (2026-11-28) behaves as 5.1 for
 `> file`, but it closes the pipe it handed over, so before
 `logger::print_line` the app panicked at its first `page` line there, where
-5.1 ran to its normal quit.
+5.1 ran to its normal quit. Measured after the change on 2026-11-29 (release
+build of `33647c8f`, pwsh 7.7.0, `--auto 5 > out.txt`): the file stays
+empty and the app runs to its normal quit with no `panic:` line.
 
 - Rule: for timing on Windows, run `mise run app:release -- <folder>
   --auto N | cat` in Git Bash, `| Out-Host` in PowerShell or `> file` in
@@ -2634,7 +2636,14 @@ not open.
   `NumberInputEvent::Step`, which the view takes
   (`settingsmodal::group_stepped`) and commits at once within the range.
   Test: `a_step_up_on_the_group_threshold_field_applies_it`, which presses the
-  increment button of the field drawn under the `group-field` selector. Commit on Enter / blur / step, and refuse an out-of-range
+  increment button of the field drawn under the `group-field` selector (a
+  wrapper `div` around the `NumberInput`). The test drives the drawn button,
+  because emitting `NumberInputEvent::Step` by hand passes without the fix.
+  gpui-component 0.9.1's `Settings` keeps the selected page in its own state
+  and its sidebar items carry no `debug_selector`, so the test presses down
+  the sidebar's left side until `group-field` is drawn, then clicks the
+  increment button at the right end of the 120 px field; if the sidebar's
+  geometry changes, look at that loop first. Commit on Enter / blur / step, and refuse an out-of-range
   value in the settings view's own line (`SettingsView::status`).
 - Rule: Enter and Space on a focused control come for free: the Base
   `Button` and `Radio` under the components are `div`s with `on_click`, which
