@@ -4,7 +4,7 @@ Read this before touching the TIFF / MakerNote parsing in
 `crates/core/src/arw.rs`, which reads both ARW and DNG files, in either TIFF
 byte order (IFD0, the SubIFDs, the ExifIFD, and the Sony, Leica and Sigma
 MakerNotes), or in `crates/core/src/pentax.rs`, which reads the lens of a
-Pentax or Ricoh DNG (see
+Pentax, Samsung or Ricoh DNG (see
 [Pentax / Ricoh](#pentax--ricoh-the-makernote-is-ifd0s-dngprivatedata-and-lensrec-names-the-lens-measured)), or in
 `crates/core/src/nef.rs`, which reads Nikon NEF files (see [NEF](#nef)), or in
 `crates/core/src/cr3.rs`, which reads Canon CR3 files (see [CR3](#cr3)), or in
@@ -311,6 +311,9 @@ header, not the container's):
 - `PENTAX \0` + order, the IFD at note offset 10 (ExifTool's
   `MakerNotePentax5`): K-1, K-1 Mark II, K-3 Mark III (and Monochrome),
   K-70, KP.
+- `SAMSUNG\0` + order, laid out as `PENTAX \0` (the same `MakerNotePentax5`
+  entry, `(PENTAX |SAMSUNG)\0` in `Exif.pm` 0xc634, the IFD at note offset
+  10): Samsung GX10, GX20 (`MM`, the note at 0x316 on the samples).
 - `RICOH\0` + order, the IFD at note offset 8 (`MakerNoteRicohPentax`):
   GR III, GR IIIx.
 
@@ -337,10 +340,17 @@ shows them.
   is out of sight, so `Make` decides: only a `PENTAX` / `RICOH` make errors
   into the whole-file retry (all nine samples write `RICOH IMAGING COMPANY,
   LTD.`); any other maker's far private data gives no lens and keeps its
-  bounded parse, instead of costing every read a whole-file read.
+  bounded parse, instead of costing every read a whole-file read. A
+  `SAMSUNG` make is left out of that gate on purpose, so a Galaxy phone DNG
+  never pays for a whole-file read; the GX10 / GX20 notes start well inside
+  `HEAD_LIMIT`.
 - Checked against `exiftool -LensType` on the nine raw.pixls.us samples
   (K-1, K-1 Mark II x2, K-3 Mark III, K-3 Mark III Monochrome, K-70, KP,
-  GR III, GR IIIx): every one matches.
+  GR III, GR IIIx): every one matches. So do the Samsung GX10 `_G107701.DNG`
+  and GX20 `_G205027.DNG` (raw.pixls.us, CC0; `LensType` `4 246` and
+  `7 223`) and the GX20 `SG204732.DNG` of Exiv2 issue 1524 (`7 230`). Their
+  full-size JPEG (3872x2592 and 4672x3104, SubIFD1) is the preview; the
+  note's own JPEG is 23 to 29 KB.
 - The note's own JPEG (0x0002 `PreviewImageSize`, 0x0003
   `PreviewImageLength`, 0x0004 `PreviewImageStart`, note-relative) is
   720x480 on all nine samples, under the 1600 px preview width (`PREVIEW_MIN_WIDTH`), so it could
@@ -353,7 +363,7 @@ shows them.
   pass 1 on these bodies goes clearly past the RAF figure; then fill a
   thumbnail tier from the note, adding the note's start to
   `PreviewImageStart` for a file offset.
-- Source: camera-support-closeouts, Steps 1 and 3 (`docs/plans/20261128-camera-support-closeouts/`, under `_archived/` once it completes).
+- Source: camera-support-closeouts, Steps 1 and 3 (`docs/plans/20261128-camera-support-closeouts/`, under `_archived/` once it completes); the Samsung header, camera-sample-closeouts Step 2 (`docs/plans/20261129-camera-sample-closeouts/`).
 
 ### Sony MakerNote fields: verify each tag's type and model `Condition` in Sony.pm directly (Hit)
 

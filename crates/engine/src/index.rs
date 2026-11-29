@@ -146,8 +146,9 @@ const SCHEMA_VERSION: i64 = 28;
 /// shooting settings out of IFD0 when a DNG has no ExifIFD (the Android
 /// phone DNGs) and the Leica M10's aperture out of its MakerNote. `17`
 /// reads the AF point of a Nikon DSLR's live view (contrast-detect) AF out
-/// of `AFInfo2` versions `0100` and `0101`.
-const EXTRACTOR_VERSION: i64 = 17;
+/// of `AFInfo2` versions `0100` and `0101`. `18` reads the lens name of
+/// Samsung GX10 / GX20 DNGs out of their `SAMSUNG\0` Pentax MakerNote.
+const EXTRACTOR_VERSION: i64 = 18;
 
 /// The version of what the second pass, `handpic_core::scan::extract_analysis`,
 /// produces, stored on every `files` row as `faces_extractor` next to its

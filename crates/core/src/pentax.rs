@@ -1,8 +1,8 @@
-//! The lens name of a Pentax or Ricoh DNG, out of the Pentax MakerNote these
-//! bodies write as IFD0's `DNGPrivateData` (0xc634) rather than as an Exif
-//! IFD MakerNote. The note is `PENTAX \0` plus the byte order, the IFD at
-//! note offset 10 (ExifTool's `MakerNotePentax5`: the K-1, K-3 Mark III,
-//! K-70, KP), or `RICOH\0` plus the byte order, the IFD at note offset 8 (`MakerNoteRicohPentax`: the GR III, GR IIIx). Offsets in
+//! The lens name of a Pentax, Samsung or Ricoh DNG, out of the Pentax
+//! MakerNote these bodies write as IFD0's `DNGPrivateData` (0xc634) rather
+//! than as an Exif IFD MakerNote. The note is `PENTAX \0` or `SAMSUNG\0` plus
+//! the byte order, the IFD at note offset 10 (ExifTool's `MakerNotePentax5`:
+//! the K-1, K-3 Mark III, K-70, KP; the Samsung GX10, GX20), or `RICOH\0` plus the byte order, the IFD at note offset 8 (`MakerNoteRicohPentax`: the GR III, GR IIIx). Offsets in
 //! it are relative to the note start. Only `LensRec` (0x003f) is read.
 
 use anyhow::{bail, Result};
@@ -12,6 +12,7 @@ use crate::sequence::Tiff;
 /// IFD0 `DNGPrivateData`.
 pub(crate) const TAG_DNG_PRIVATE_DATA: u16 = 0xc634;
 const PENTAX_HEADER: &[u8] = b"PENTAX \0";
+const SAMSUNG_HEADER: &[u8] = b"SAMSUNG\0";
 const PENTAX_IFD_AT: usize = 10;
 const RICOH_HEADER: &[u8] = b"RICOH\0";
 const RICOH_IFD_AT: usize = 8;
@@ -49,7 +50,8 @@ pub(crate) fn lens_name(
         }
         return Ok(None);
     };
-    let (order, ifd_at) = if header.starts_with(PENTAX_HEADER) {
+    let (order, ifd_at) = if header.starts_with(PENTAX_HEADER) || header.starts_with(SAMSUNG_HEADER)
+    {
         (&header[8..10], PENTAX_IFD_AT)
     } else if header.starts_with(RICOH_HEADER) {
         (&header[6..8], RICOH_IFD_AT)
@@ -540,6 +542,21 @@ mod tests {
         for order in [b"II", b"MM"] {
             let buf = dng(&note(RICOH_HEADER, order, &[31, 4, 0, 0]), None);
             assert_eq!(lens(&buf).as_deref(), Some("26.1mm F2.8"));
+        }
+    }
+
+    #[test]
+    fn reads_the_lens_of_a_samsung_note_in_either_byte_order() {
+        for order in [b"II", b"MM"] {
+            let buf = dng_of(
+                "SAMSUNG TECHWIN Co.",
+                &note(SAMSUNG_HEADER, order, &[4, 246, 0, 0]),
+                None,
+            );
+            assert_eq!(
+                lens(&buf).as_deref(),
+                Some("Samsung/Schneider D-XENON 18-55mm F3.5-5.6")
+            );
         }
     }
 
