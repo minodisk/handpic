@@ -1,5 +1,44 @@
 # Changelog
 
+## [2.3.0](https://github.com/minodisk/handpic/compare/v2.2.0...v2.3.0) (2026-11-29)
+
+
+### Features
+
+* **app:** show one task indicator per running task kind in the status row ([#1368](https://github.com/minodisk/handpic/issues/1368)) ([64c7436](https://github.com/minodisk/handpic/commit/64c74367428f4907ea678e506a42153cfc5ec658))
+* **core:** place the AF point of Nikon DSLRs from the Focus Points maps ([#1390](https://github.com/minodisk/handpic/issues/1390)) ([cda95d9](https://github.com/minodisk/handpic/commit/cda95d97343dbc704baba334ad377c64461d2d12))
+* **core:** read the AF point of OM System and Olympus ORF files ([#1389](https://github.com/minodisk/handpic/issues/1389)) ([8919b0d](https://github.com/minodisk/handpic/commit/8919b0d1455afa3ee8de54ffd14748d24a68cec0))
+* **core:** read the Leica M10's aperture and the shooting tags of DNGs without an Exif IFD ([#1374](https://github.com/minodisk/handpic/issues/1374)) ([881d7dc](https://github.com/minodisk/handpic/commit/881d7dc52cbdb2271e970a39b49485a0ef1abbb8))
+* **core:** read the lens name of Pentax and Ricoh DNGs from the Pentax MakerNote ([#1373](https://github.com/minodisk/handpic/issues/1373)) ([0a28962](https://github.com/minodisk/handpic/commit/0a2896281a705ca275a6047f1485c9e078e0100e))
+* **core:** read the lens name of Samsung GX10 / GX20 DNGs ([#1380](https://github.com/minodisk/handpic/issues/1380)) ([1922802](https://github.com/minodisk/handpic/commit/192280284d3fb29dc3dc1eaa32c682cf9737e097))
+* **core:** read the live view AF point of Nikon AFInfo2 0100 / 0101 ([#1376](https://github.com/minodisk/handpic/issues/1376)) ([6414c34](https://github.com/minodisk/handpic/commit/6414c34e7c5a786b9658d08c019fb3588f9dad2e))
+
+
+### Bug Fixes
+
+* **app:** copy strip paths without the Windows verbatim prefix ([#1369](https://github.com/minodisk/handpic/issues/1369)) ([9cc2086](https://github.com/minodisk/handpic/commit/9cc2086c840919fc48f88dc7837e6f835ad349b5))
+* **app:** darken a rejected cell and the menu's Good green on light themes ([#1332](https://github.com/minodisk/handpic/issues/1332)) ([bb22531](https://github.com/minodisk/handpic/commit/bb2253193516e9846c1930414177b18bdbbaf4de))
+* **app:** depend on libegl1 in the Linux deb, no Replaces against riffle ([#1328](https://github.com/minodisk/handpic/issues/1328)) ([47a8ef6](https://github.com/minodisk/handpic/commit/47a8ef6455332446852c94948bcbb1a99994fa2b))
+* **app:** draw the strip marks over one dark copy, as the stars are ([#1333](https://github.com/minodisk/handpic/issues/1333)) ([0b9d330](https://github.com/minodisk/handpic/commit/0b9d3300aa98c49d51cd51736f22fa866697f3ea))
+* **app:** keep a renamed folder's row, apply the group threshold steps, drop a split folder's stale count and survive a closed stdout ([#1383](https://github.com/minodisk/handpic/issues/1383)) ([033efb0](https://github.com/minodisk/handpic/commit/033efb0b6d964be82f4e2b30f9f63d21d158d2ca))
+* **app:** keep the focus on the right-click menu so its keys reach it ([#1350](https://github.com/minodisk/handpic/issues/1350)) ([83db74f](https://github.com/minodisk/handpic/commit/83db74f7ba09ddaa5dc4040b448c0d91468a064b))
+* **app:** keep the title bar usable while a confirmation dialog is open ([#1355](https://github.com/minodisk/handpic/issues/1355)) ([5101ef5](https://github.com/minodisk/handpic/commit/5101ef5a27310c5d834e51c42e88c7bdafa7f3f4))
+* **app:** map the Neutral switch tokens so an off switch reads clearly ([#1347](https://github.com/minodisk/handpic/issues/1347)) ([0703f2b](https://github.com/minodisk/handpic/commit/0703f2bfb1026a93408f82bc358c7df89c1cad79))
+* **app:** open the first date folder for a held click on a folder a split removed ([#1329](https://github.com/minodisk/handpic/issues/1329)) ([31c71d2](https://github.com/minodisk/handpic/commit/31c71d2220f4d9c39bf501ca8cc01fcad31a0df3))
+* **app:** order the filter's Camera and Lens items like ICU root collation ([#1357](https://github.com/minodisk/handpic/issues/1357)) ([01e3f5d](https://github.com/minodisk/handpic/commit/01e3f5d2ec2b682de92a3c613830ae560ddb8ed4))
+* **app:** wrap the preview's empty-state text within the preview ([#1339](https://github.com/minodisk/handpic/issues/1339)) ([97a656b](https://github.com/minodisk/handpic/commit/97a656be726740571625670424becae61d97f186))
+* **core:** judge pass 3's faces from 0.6, like the gate ([#1353](https://github.com/minodisk/handpic/issues/1353)) ([3a1753c](https://github.com/minodisk/handpic/commit/3a1753cec1686cc18bb406246248650ae5ac028b))
+* **core:** map a Nikon crop-mode AF point into the cropped JPEG ([#1351](https://github.com/minodisk/handpic/issues/1351)) ([0af00ee](https://github.com/minodisk/handpic/commit/0af00ee9dde992f8ba47e3e69a3dd652bd85b8b1))
+* **engine:** remove the Recycle Bin's $I file after an undo of Move to Trash ([#1348](https://github.com/minodisk/handpic/issues/1348)) ([c67a306](https://github.com/minodisk/handpic/commit/c67a30665ad0d4e6f629d57928567e8108bf7a21))
+* **engine:** report an ongoing burst of folder changes every maximum wait ([#1358](https://github.com/minodisk/handpic/issues/1358)) ([d42e16f](https://github.com/minodisk/handpic/commit/d42e16fa9c3832ec0ec00e772fc0c4301ebb0a12))
+* **skills:** keep Git Bash from rewriting /exit in the develop session end ([#1354](https://github.com/minodisk/handpic/issues/1354)) ([9e88000](https://github.com/minodisk/handpic/commit/9e880005f63eb892a233c660a40f16a9e324a7b3))
+
+
+### Performance Improvements
+
+* **core:** raise the import copy's default buffer count to 16 ([#1384](https://github.com/minodisk/handpic/issues/1384)) ([6647abb](https://github.com/minodisk/handpic/commit/6647abbf4c094ed9d8ef4286587e77c31a5e6391))
+* **core:** score a trusted-AF file on the luma of the cue's decode ([#1352](https://github.com/minodisk/handpic/issues/1352)) ([f14f009](https://github.com/minodisk/handpic/commit/f14f0094b4bd204b46a88da42784d5ecb6a9a00f))
+
 ## [2.2.0](https://github.com/minodisk/handpic/compare/v2.1.0...v2.2.0) (2026-11-27)
 
 
