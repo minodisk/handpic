@@ -473,7 +473,7 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
     - A DX crop on an FX body goes through the existing `CropHiSpeed` /
       `CropArea` handling; check one if a sample exists.
 
-- [ ] Step 9: Search for an M-RAW RAF and for non-Sony AF bursts; verify what is found, delete the rest
+- [x] Step 9: Search for an M-RAW RAF and for non-Sony AF bursts; verify what is found, delete the rest
   - Done when, M-RAW:
     - With a sample (`exiftool` prints `FileType` `RAF (M-RAW)`):
       `handpic-cli check` and `info` show the preview, the full-size JPEG

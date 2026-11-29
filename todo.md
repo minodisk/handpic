@@ -13,18 +13,6 @@ Files: `crates/core/src/scan.rs` (`score_rgb`), `crates/core/src/sharpness.rs` (
 
 - [ ] Compute the luma over the score's window only, check the scores are bit-identical to the full-frame luma on a handful of files (ARW and one larger preview), and update the docs that quote the saving, including one sentence in the `FACES_VERSION` 13/17 paragraph of `docs/agents/shared-crates.md` saying the luma is windowed.
 
-### Core: the luma-reuse score's ranking on non-Sony AF bursts is unchecked
-
-#### Background
-
-`FACES_VERSION` 17 (af-luma-reuse) applies the luma reuse to every file with a trusted AF point: RAF, CR3, NEF, ORF and DNG as well as ARW. Only Sony bursts were measured, because plan Trade-offs 2 decided (a) to decide on Sony alone (`docs/plans/_archived/20261128-af-luma-reuse/luma-reuse.md`, "Limits"). The luma-vs-Y score difference on a RAF preview was the largest measured earlier (GX680, 1.1%).
-
-Files: `docs/plans/_archived/20261128-af-luma-reuse/luma-reuse.md`, `crates/core/src/scan.rs`.
-
-#### TODO
-
-- [ ] When real bursts of another make are on the host, run `lumascore.patch`'s subcommand (in `docs/plans/_archived/20261128-af-luma-reuse/`) and `burst_spearman.py one` on them, and record the within-burst Spearman and the top-frame share. If the ranking holds, update the "other makes' AF bursts were not checked" sentence in `docs/agents/shared-crates.md`; if it breaks, restrict the reuse by make and bump `FACES_VERSION`.
-
 ### App: real-device Ctrl+C and window check of the app:watch task
 
 #### Background
@@ -185,18 +173,6 @@ dispatched, so the review-round path is still unexercised. Plan:
       and there is no `wait-pr-actionable.sh`, `sleep`, `until` / `while`,
       `git ls-remote` / `git fetch` or `gh pr view` call in between. If not
       clean, adjust `.claude/agents/pr-runner.md`.
-
-### Core: M-RAW RAF files are unverified
-
-#### Background
-
-No raw.pixls.us sample of the listed Fujifilm bodies is an M-RAW (multi-image) RAF: the M-RAW header words at `0x48` / `0x4c` are zero on all 46 samples of the `fujifilm-raf` Step 1 survey (`docs/plans/_archived/20260930-fujifilm-raf/learnings.md`). `raf::parse` reads the one embedded JPEG and ignores the M-RAW header, which ExifTool suggests is enough, but no such file has been opened. Files: `crates/core/src/raf.rs`.
-
-#### TODO
-
-- [ ] Open an M-RAW RAF (from a body that writes one) and confirm the preview, the 1:1 view and the EXIF rows.
-
-The `raf-older-bodies` sweep of 228 RAFs from 87 bodies (`docs/plans/_archived/20260930-raf-older-bodies/learnings.md`) found no M-RAW either: `0x48` is zero on all of them.
 
 ### Engine: PhotoLab Uuid lookup on macOS: real-device checks and external volumes
 
