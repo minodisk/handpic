@@ -566,7 +566,18 @@ thread and on the main thread) left both `panic:` lines in the log and exited
 101 with no secondary failure. `logger.rs` still writes stderr with `let _ =
 writeln!(io::stderr(), ..)`, not `eprintln!`, because a stderr inherited as a
 pipe whose reader has gone makes `eprintln!` panic, and the panic hook calls
-the logger.
+the logger. The timing lines on stdout follow the same rule: they go through
+`logger::print_line`, a `let _ = writeln!(io::stdout(), ..)` with the bytes
+`println!` writes, and no `println!` is left in `crates/app/src` outside the
+tests. Before that change the release exe panicked at its first `page` line
+when PowerShell 7 had closed the pipe it gave for `> file` (`failed printing
+to stdout: ... (os error 232)`, 2026-11-28, results in
+`docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`).
+
+- Rule: anything the app writes to stdout or stderr ignores the write error
+  (`logger::print_line`, `writeln!` under `let _`); `println!` and
+  `eprintln!` panic on a closed pipe. The usage error's `eprintln!` is the
+  one left.
 
 What a launch of the release exe from a terminal shows (`page` lines and the
 quit summary of `--auto 5`, measured on Windows 11):
@@ -580,6 +591,7 @@ quit summary of `--auto 5`, measured on Windows 11):
 | `handpic.exe` from PowerShell 5.1, unredirected                  | no; the prompt returns at once                            |
 | `handpic.exe ... > file` from PowerShell 5.1                     | no; the prompt returns at once and the file is empty      |
 | `handpic.exe ... \| Out-Host` from PowerShell 5.1                | yes; PowerShell waits for the exit                        |
+| `handpic.exe ... > file` from PowerShell 7.7.0                   | no; the prompt returns at once and the file is empty      |
 | `handpic.exe` from cmd, unredirected                             | no                                                        |
 | `handpic.exe ... > file` from cmd                                | yes                                                       |
 | A pipe all the way (an agent's shell tool, CI)                   | yes                                                       |
@@ -590,8 +602,13 @@ writes are lost; a pipe or a file carries them. Under mintty the direct
 launch gets pipes, but through `mise` the output is lost too, presumably
 because mise, a console program, is given a pseudo console whose handles
 reach `handpic.exe` through cargo. `Handpic.log` holds every log line in
-every case; only the `println!` timing output and the usage error have
-nowhere else to go.
+every case; only the stdout timing output and the usage error have
+nowhere else to go. PowerShell 7.7.0 (2026-11-28) behaves as 5.1 for
+`> file`, but it closes the pipe it handed over, so before
+`logger::print_line` the app panicked at its first `page` line there, where
+5.1 ran to its normal quit. Measured after the change on 2026-11-29 (release
+build of `33647c8f`, pwsh 7.7.0, `--auto 5 > out.txt`): the file stays
+empty and the app runs to its normal quit with no `panic:` line.
 
 - Rule: for timing on Windows, run `mise run app:release -- <folder>
   --auto N | cat` in Git Bash, `| Out-Host` in PowerShell or `> file` in
@@ -2354,6 +2371,12 @@ dimmed, shows capture order and keeps the stored key.
   meta pane and never overlapped the strip). It is read from GPUI's `div.rs`
   at the pinned rev; the hand check is pending in
   `../plans/_archived/20261113-gpui-filter-sort/learnings.md`.
+- Seen (2026-11-28, Windows 11, results in
+  `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`): an item
+  click applies and keeps the menu open; a press on a strip cell, the
+  preview or the menu's own button closes it; the overflowing filter menu
+  scrolls by wheel, track press and thumb drag and reopens at the top; the
+  keys reach the view while it is open.
 - Seen (2026-11-22, Windows 11): `escape`, a press on the preview, on a strip
   cell and on the menu's own button each close the filter menu, the
   button's staying closed; the strip cell press also selects that cell; the
@@ -2605,9 +2628,22 @@ not open.
   keystroke. Give the `InputState` no `step`, `min` or `max`: with them a blur
   clamps the text before `InputEvent::Blur` (`25` would commit `20` where the
   rule is to refuse it), and a step button replaces the text silently, with no
-  `Change`. Without a step, `apply_number_step` emits `NumberInputEvent::Step`,
-  which the view takes (`settingsmodal::group_stepped`) and commits at once
-  within the range. Commit on Enter / blur / step, and refuse an out-of-range
+  `Change`. gpui-base 0.9.1's `InputState::new` sets a step of 1 itself, so the
+  field clears it with `set_step(None, ..)` where it is created; before that
+  the `-` / `+` buttons changed only the text and applied nothing (seen on
+  Windows 11 on 2026-11-28, results in
+  `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`). Without a step, `apply_number_step` emits
+  `NumberInputEvent::Step`, which the view takes
+  (`settingsmodal::group_stepped`) and commits at once within the range.
+  Test: `a_step_up_on_the_group_threshold_field_applies_it`, which presses the
+  increment button of the field drawn under the `group-field` selector (a
+  wrapper `div` around the `NumberInput`). The test drives the drawn button,
+  because emitting `NumberInputEvent::Step` by hand passes without the fix.
+  gpui-component 0.9.1's `Settings` keeps the selected page in its own state
+  and its sidebar items carry no `debug_selector`, so the test presses down
+  the sidebar's left side until `group-field` is drawn, then clicks the
+  increment button at the right end of the 120 px field; if the sidebar's
+  geometry changes, look at that loop first. Commit on Enter / blur / step, and refuse an out-of-range
   value in the settings view's own line (`SettingsView::status`).
 - Rule: Enter and Space on a focused control come for free: the Base
   `Button` and `Radio` under the components are `div`s with `on_click`, which
@@ -3746,8 +3782,11 @@ both ask for a tooltip.
   `docs/plans/_archived/20261127-windows-device-checks-c5/results.md`): the
   hover, the swap from one cell to the next, a scroll under a still pointer
   removing the tooltip, a cell cut by the window's left edge showing its own
-  and the clicks over the regions. Still unmeasured: the wrapping of a long
-  error at 360 px and the delay.
+  and the clicks over the regions. Measured (2026-11-28, Windows 11, results
+  in `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`): a long
+  error wraps to two lines in a box inside the window, and the tooltip
+  first shows 544, 570 and 552 ms after the hover (three runs, captured
+  every 20 to 30 ms).
 
 ### The strip, the tree and the meta pane draw the theme's scrollbar (Inferred)
 
@@ -3825,6 +3864,11 @@ they overflow.
   cells, so a stored `stripHeight` keeps its meaning; with the cells
   fitting, the gutter is an empty 9 px band whose press reaches the strip's
   `on_mouse_down`, which selects by `x` only.
+- Seen (2026-11-28, Windows 11, results in
+  `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`): against a
+  build from before the always-kept track, the tree pane differs only in
+  its count pills, each 4 px further left; rows, text and icons are the same
+  pixels.
 - Seen (2026-11-22, Windows 11): the tree's, the strip's, the meta pane's
   and a dialog body's bars show at rest, and the strip and the tree draw no
   bar when their content fits; the tree's, the strip's and the dialog body's
@@ -4725,6 +4769,10 @@ exists) and subscribes to `InputEvent`:
 - Not verified headless: the typing, the IME, the commits, the look and the
   right-click menu; the hand check is pending in
   `../plans/_archived/20261114-gpui-component-adoption/learnings.md`.
+- Seen (2026-11-28, Windows 11, results in
+  `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`): in a label
+  name field `ctrl+a` then `ctrl+c` copied the name, and Tab / Shift+Tab
+  moved between the fields. The IME was not tried.
 
 ### A launch without a folder shows only the tree (Inferred)
 
@@ -5156,7 +5204,14 @@ strip needed one because `uniform_list` is vertical only.
   a JPEG-only folder, each file once, sidecars not counted) and a zero for the
   original in one `set_folder_counts`, only after the file and index moves
   succeeded. The zero deletes the original's row even when undated files keep
-  the folder, so its count comes back from its next listing. `Index::clear`
+  the folder, so its count comes back from its next listing. The tree's own
+  listed count of that folder would still win over the cached one, so
+  `date_folder_ran` forgets it on a kept split (`Tree::clear_listed_count`,
+  the mirror of `set_listed_count`) and the row shows no count until the
+  folder is listed again; before that the row kept the count listed before
+  the split (7 shown, 1 held, Windows 11, 2026-11-28, results in
+  `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`). Test:
+  `a_kept_split_folder_shows_no_count_until_listed_again`. `Index::clear`
   counts the deleted `folder_counts` rows in `EvictSummary.rows`; `evict` and
   `evict_folder` leave the table alone. After the settings' `Clear Cache` the
   window re-reads the emptied table (`read_folder_counts`, bumping
@@ -5603,7 +5658,13 @@ it inside, as the Tauri `menuPosition`.
   0, the list scrolled to the top first) and compares the clipboard with that
   row's path and name. The strip's cells `div` carries `strip-cells`, and the
   second cell is hit at its origin plus one pitch.
-- Not verified headless: the hand checks are pending in
+- Seen (2026-11-28, Windows 11, results in
+  `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`): Ctrl+click
+  adds to and removes from the strip's selection (`1 / 300 · 4 selected`),
+  and a left press on another cell, on the preview or Escape closes an open
+  strip menu; Escape, `p`, Left and Right close a menu and the key acts on
+  the photos, and a right-click on another cell replaces the menu there.
+- Not verified headless: the other hand checks are pending in
   `../plans/20261113-gpui-tree-trash/learnings.md` and, for the `PopupMenu`
   version of these menus (the pointer-side flip, the hand-back of the tree's
   keyboard), in
@@ -6042,8 +6103,15 @@ the backdrop's condition and the gate's `Held` variant.
   `delete_sidecars` during pass 1 of a fresh index noted `waiting for the
   scan to finish`, and the dialog opened once pass 2 ended (results in
   `../plans/_archived/20261123-windows-device-checks-mcp-visual/results.md`).
-- Not verified headless: the strip filling while an import into the open
-  folder runs (it did not on 2026-11-27, above). The hand checks are pending in
+- Seen (2026-11-28, Windows 11): during a 600-file import the opened date
+  folder's strip had 1 cell at `importing 2 / 600`, 4 at 8, 40 at 96 and 136
+  at about 318, so it fills while the run counts; an operation pressed
+  during pass 1 that waits for the scan (`Delete Sidecars`) noted `waiting
+  for the scan to finish` and opened its dialog when the scan ended, while
+  `Sequence JPEG Timestamps…` opened at once, as it neither waits for nor
+  touches the scan (results in
+  `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`).
+- Not verified headless: the rest of the dialogs' hand checks are pending in
   `../plans/20261113-gpui-folder-dialogs/learnings.md` and, for the
   component `Dialog`,
   `../plans/_archived/20261114-gpui-component-adoption/learnings.md`.
@@ -6099,7 +6167,13 @@ the watcher back when the rename fails or the split leaves the folder.
   writer first.
 - Rule: every folder rename ends in `folderops`' `folder_renamed`, a port of
   `main.ts`'s `folderRenamed`: `Tree::rename_folder` re-keys the node and
-  everything under it with their state, the tree's open row and cursor
+  everything under it with their state (a child or node already at the new
+  path is dropped only where the old one is there to replace it, so a
+  parent the watcher re-listed before `folder_renamed` keeps its new row;
+  before that rule a 1254 ms inline rename lost its row until a `Refresh`,
+  Windows 11, 2026-11-28, results in
+  `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`; test:
+  `rename_folder_keeps_the_row_of_a_parent_re_listed_before_the_rename`), the tree's open row and cursor
   follow (`tree::rebase` over the tree's spelling), the trash runs of both
   histories follow (`Undo::map_trash_dirs` over the canonical paths, which is
   how a run's `dirs` and `Handpic::dir` are spelled; the engine's

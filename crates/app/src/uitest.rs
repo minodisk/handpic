@@ -822,6 +822,58 @@ fn the_settings_key_opens_the_settings_from_the_tree_but_not_from_a_rename() {
     assert!(!is_open(&ui));
 }
 
+#[test]
+fn a_step_up_on_the_group_threshold_field_applies_it() {
+    let mut ui = Ui::open();
+    let open = if cfg!(target_os = "macos") {
+        "cmd-,"
+    } else {
+        "ctrl-,"
+    };
+    let settings = ui.read(|view| view.settings_view.clone());
+    let changes = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let _subscription = ui.cx.update(|_, cx| {
+        let changes = changes.clone();
+        cx.subscribe(
+            &settings,
+            move |_, change: &crate::settingsview::Change, _| {
+                changes.borrow_mut().push(change.clone());
+            },
+        )
+    });
+    ui.cx.simulate_keystrokes(open);
+    assert!(settings.read_with(&ui.cx, |settings, _| settings.is_open()));
+    assert_eq!(ui.read(|view| view.settings.group_min_faces), 5);
+    let page = ui
+        .cx
+        .debug_bounds("settings-box")
+        .expect("the settings box is not drawn");
+    // The sidebar's pages are not drawn with a selector: press down its
+    // left side until the Culling page, the field's, is shown.
+    let mut y = page.top() + px(8.);
+    while ui.cx.debug_bounds("group-field").is_none() {
+        assert!(y < page.bottom(), "the Culling page never showed");
+        ui.cx.simulate_click(
+            gpui_kit::point(page.left() + px(80.), y),
+            gpui_kit::Modifiers::default(),
+        );
+        ui.cx.run_until_parked();
+        y += px(6.);
+    }
+    let field = ui.cx.debug_bounds("group-field").unwrap();
+    // The increment button is the right end of the 120 px field.
+    ui.cx.simulate_click(
+        gpui_kit::point(field.left() + px(110.), field.center().y),
+        gpui_kit::Modifiers::default(),
+    );
+    ui.cx.run_until_parked();
+    assert_eq!(
+        *changes.borrow(),
+        [crate::settingsview::Change::GroupMinFaces(6)]
+    );
+    assert_eq!(ui.read(|view| view.settings.group_min_faces), 6);
+}
+
 /// Flips the MCP page's server switch as a click does.
 fn flip_mcp(ui: &mut Ui) {
     let settings = ui.read(|view| view.settings_view.clone());

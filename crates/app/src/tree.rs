@@ -261,6 +261,17 @@ impl Tree {
         set
     }
 
+    /// Forgets the listed count of the nodes that are `path`, so they show
+    /// the cached count, or none, until listed again; the mirror of
+    /// `set_listed_count`.
+    pub fn clear_listed_count(&mut self, path: &str, ignore_case: bool) {
+        for node in self.nodes.values_mut() {
+            if relation(&node.path, path, ignore_case) == Some(Relation::Same) {
+                node.raw_count = None;
+            }
+        }
+    }
+
     fn count_of(&self, node: &Node) -> Option<usize> {
         node.raw_count.or_else(|| {
             self.cached
@@ -362,7 +373,11 @@ impl Tree {
     /// every node under it are re-keyed with their state (expansion,
     /// listing, count) kept, and its entry in its parent's children is
     /// replaced and re-sorted case-insensitively, as a listing sorts. A stale
-    /// node already under `new_path` is dropped. `tree.ts`'s `renameFolder`.
+    /// child or node already under `new_path` is dropped only where the old
+    /// folder is there to take its place: a parent re-listed before the
+    /// rename arrived keeps its child at `new_path`, and a node at `new_path`
+    /// stays when no node at `old_path` moves onto it. `tree.ts`'s
+    /// `renameFolder`.
     pub fn rename_folder(
         &mut self,
         old_path: &str,
@@ -389,22 +404,26 @@ impl Tree {
             }
         };
         let list = |children: &[Child]| {
+            let holds_old = children
+                .iter()
+                .any(|c| fold(&c.path, ignore_case) == renamed);
             let mut out: Vec<Child> = children
                 .iter()
-                .filter(|c| !stale(&c.path))
+                .filter(|c| !(holds_old && stale(&c.path)))
                 .map(child)
                 .collect();
-            if children
-                .iter()
-                .any(|c| fold(&c.path, ignore_case) == renamed)
-            {
+            if holds_old {
                 out.sort_by_cached_key(|c| c.name.to_lowercase());
             }
             out
         };
+        let has_old = self
+            .nodes
+            .values()
+            .any(|node| fold(&node.path, ignore_case) == renamed);
         self.nodes = std::mem::take(&mut self.nodes)
             .into_values()
-            .filter(|node| !stale(&node.path))
+            .filter(|node| !(has_old && stale(&node.path)))
             .map(|node| {
                 let (name, path) = moved(&node.name, &node.path);
                 let children = node.children.as_deref().map(list);
@@ -1750,6 +1769,25 @@ mod tests {
     }
 
     #[test]
+    fn rename_folder_keeps_the_row_of_a_parent_re_listed_before_the_rename() {
+        let mut tree = renamed_tree();
+        tree.set_children(
+            "/home/me",
+            0,
+            vec![
+                child("a1", "/home/me/a1"),
+                child("b", "/home/me/b"),
+                child("c", "/home/me/c"),
+            ],
+        );
+        tree.rename_folder("/home/me/a", "/home/me/a1", "a1", false);
+        assert_eq!(drawn(&tree), ["0:me", "1:a1", "2:x", "1:b", "1:c"]);
+        assert!(!tree.has("/home/me/a"));
+        assert_eq!(tree.nodes["/home/me/a1"].raw_count, Some(2));
+        assert!(tree.nodes["/home/me/a1"].expanded);
+    }
+
+    #[test]
     fn rename_folder_ignoring_case_re_keys_a_node_whose_key_differs_in_case() {
         let mut tree = renamed_tree();
         tree.rename_folder("/home/me/A", "/home/me/a1", "a1", true);
@@ -1839,6 +1877,19 @@ mod tests {
             ["/Users/me/Photos"]
         );
         assert_eq!(count(&tree, "/Users/me/Photos"), Some(2));
+    }
+
+    #[test]
+    fn a_cleared_listed_count_shows_none_until_listed_again() {
+        let mut tree = with_roots(&[home(), child("Photos", "/Users/me/Photos")]);
+        tree.set_children("/home/me", 7, vec![]);
+        tree.set_listed_count("/Users/me/Photos", 2, false);
+        tree.clear_listed_count("/home/me", false);
+        tree.clear_listed_count("/users/me/photos", true);
+        assert_eq!(count(&tree, "/home/me"), None);
+        assert_eq!(count(&tree, "/Users/me/Photos"), None);
+        tree.set_listed_count("/home/me", 1, false);
+        assert_eq!(count(&tree, "/home/me"), Some(1));
     }
 
     #[test]
