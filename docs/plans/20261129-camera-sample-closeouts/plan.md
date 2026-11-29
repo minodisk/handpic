@@ -291,7 +291,7 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
     - `NIKON_Z_7_2_my8o6a.nef` is a DX crop with a centered point: no
       evidence.
 
-- [ ] Step 5: Verify the Tier 1 DNG bodies and list the ones that work
+- [x] Step 5: Verify the Tier 1 DNG bodies and list the ones that work
   - Done when:
     - For each body below with a sample, `handpic-cli check` passes and
       `info` matches `exiftool` on the meta pane's fields; each working
@@ -585,3 +585,4 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
 - (2026-11-29) Step 2 complete
 - (2026-11-29) Step 3 complete
 - (2026-11-29) Step 4 complete
+- (2026-11-29) Step 5 complete

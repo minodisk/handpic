@@ -42,9 +42,14 @@ and delist the bodies that fell below it, as a docs-only change.
 | SIGMA BF | ✓ | – | – | – |
 | SIGMA fp L | – | – | – | – |
 | Leica M11-P | – | – | – | – |
+| Leica M11 | – | – | – | – |
 | Leica M10-R | – | – | – | – |
 | Leica M10 | – | – | – | – |
+| Leica SL3 | – | – | – | ✓ |
+| Leica SL3-S | – | – | – | ✓ |
 | Leica SL2 | – | – | – | – |
+| Leica Q3 43 | – | – | – | ✓ |
+| Leica Q3 | – | – | – | ✓ |
 | Leica Q2 | – | – | – | – |
 | Leica CL | – | – | – | – |
 | Pentax K-1 Mark II | – | – | – | – |
@@ -55,6 +60,11 @@ and delist the bodies that fell below it, as a docs-only change.
 | Pentax KP | – | – | – | – |
 | Ricoh GR III | – | – | – | – |
 | Ricoh GR IIIx | – | – | – | – |
+| Apple iPhone 17 Pro Max | – | – | – | ✓ |
+| Apple iPhone 16 Pro | – | – | – | ✓ |
+| Apple iPhone 13 Pro Max | – | – | – | ✓ |
+| Apple iPhone 13 Pro | – | – | – | ✓ |
+| Apple iPhone 13 | – | – | – | ✓ |
 | Apple iPhone 12 Pro | – | – | – | ✓ |
 | Google Pixel 8 Pro | – | – | – | ✓ |
 | Google Pixel 7 Pro | – | – | – | ✓ |

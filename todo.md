@@ -218,13 +218,6 @@ samples, as done for the Sigma BF `0x0147` in
 
 #### TODO
 
-- [ ] Tier 1: verify preview/EXIF extraction on DNG samples of the
-      bodies raw.pixls.us did not hold in the 2026-11-27 survey: the
-      Leica M11 family beyond the M11-P, the Q3 and the SL3, the Pentax
-      KF (its samples there are PEF only), the Ricoh GR IV, and ProRAW
-      from the iPhone 13 or later; add each working body to the
-      `docs/humans/cameras.md` table. The Pentax, Ricoh GR, Leica and
-      phone bodies raw.pixls.us holds are done and listed there.
 - [ ] Tier 2: read the AF point from the exiftool-decoded MakerNote
       tags above, confirming on samples, for bodies whose container
       Handpic can already read. Canon `AFInfo2` (EOS bodies), Nikon
