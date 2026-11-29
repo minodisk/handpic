@@ -26,9 +26,10 @@ Three small, independent `crates/app` items sit in `todo.md` (headings as of
    strip menu's `Copy Path` puts `\\?\D:\...` on the clipboard while the
    tree's puts `D:\...`.
 2. `### App: three Windows crates/app tests failed once and passed on a re-run (folderops, judgment)`,
-   its second checkbox only: read the three tests' waits for a timing
+   its second checkbox: read the three tests' waits for a timing
    assumption a loaded Windows CI runner can break, and fix it or widen the
-   bound. The first checkbox (save the job log on the next failure) stays.
+   bound. The user later directed removing the whole item, the first
+   checkbox (save the job log on the next failure) included.
 3. `### App: real-device check of the meta pane's Analysis group and the AF rows in Maker note`:
    its one open check (after another folder is opened, the meta pane shows no
    index rows of the previous file until the new folder's first preview) was
@@ -241,3 +242,4 @@ Directed by the user after the plan was written:
 
 - (2026-11-28) Step 1 complete
 - (2026-11-29) Step 2 complete
+- (2026-11-29) Step 3 complete
