@@ -349,6 +349,70 @@
   session's permission check, as in Steps 3 and 4, so the link check of
   this docs-only change rests on the PR's GitHub checks.
 
+## Step 6
+
+### Samples
+
+- Searched on 2026-11-29, every source of the common rules, since source 1
+  held only `FocusSetting` `AF` files and manual focus needed another:
+  - Source 1, the host library (`DNG/`): `Sigma_BF_BF_00008`, `_00041`,
+    `_00089`, `_00127`, all `AF` / `AF-S`.
+  - fotopolis.pl's `BF-RAW.zip` (1.44 GB, the library's source): listed by
+    HTTP range requests on its central directory (39 DNGs, 2 JPGs) and
+    screened without downloading the RAWs, by inflating the first 256 KB
+    of each entry (IFD0, Exif and the Sigma note) and reading it with
+    `exiftool`. All 39: firmware `Ver1.00.33FC`, `AFMode` `AF-S`,
+    `FocusSetting` `AF`, `DriveMode` `SINGLE`, 35 mm or 50 mm Contemporary.
+    Many share a point (`659 314` on 12 files, `758 393` on 10, `339 462`
+    on 6, `686 277` on 5), as a fixed single point would.
+  - Downloaded (4, CRC checked) into the scratchpad: `BF_00005`, `BF_00023`,
+    `BF_00100` (portrait, distinct points) and `BF_00185` (landscape,
+    `x` 188).
+  - raw.pixls.us index: Sigma fp, fp L, sd Quattro and X3F bodies; no BF.
+  - photographyblog.com `sigma_bf_review/sample_images`: 403 to curl, and
+    WebFetch returned an empty page; not read.
+  - dpreview (review and sample galleries): 403; not read.
+    imaging-resource `cameras/sigma/bf/`: 404. mirrorlesscomparison.com
+    search: no BF page. signatureedits.com free RAW photos: no Sigma.
+    fotopolis.pl search: the news item and the one test with `BF-RAW.zip`.
+  - discuss.pixls.us `search.json` (`"sigma bf"`, `sigma bf dng`): the
+    "New Camera: Sigma BF" thread (JPEG uploads only), no DNG.
+  - GitHub issue search (`sigma BF`) in darktable, rawspeed, RawTherapee,
+    LibRaw, Exiv2, dnglab: only rawspeed PR 780 (`cameras.xml`), no sample.
+- Terms: fotopolis.pl, offered as a public RAW zip download with the
+  article, no explicit license; local verification only (Trade-offs 1).
+  None committed.
+- Missing: any BF file with a `FocusSetting` other than `AF` (manual
+  focus), and any file from a firmware other than 1.00.
+
+### Result per assumption
+
+- 1000x667 scale: confirmed. `handpic-cli info` gives `exiftool -u
+  -Sigma_0x0147` on all 8 files. `focusbox` read as `x/1000`, `y/667`
+  lands on the focused eye of `BF_00005`, `BF_00008`, `BF_00041`, on the
+  lamp of `BF_00100`, on the in-focus label and rosemary of `BF_00023`, on
+  the face of `BF_00089` and on the person of `BF_00185`; `y/1000` would put
+  it on the hair, the ear or the curtain beside them. `BF_00127`'s shared
+  `659 314` lands on the chin and bow tie, just under the face (a fixed
+  point, recomposed).
+- Portrait: confirmed as unrotated sensor coordinates turned with the
+  image. `BF_00005` (`776 226`), `BF_00008` (`686 277`) and `BF_00100`
+  (`713 217`) have an `x` past 667, so the point cannot be in a 667-wide
+  display frame; turned for `Orientation` 8 it lands on the subject on all
+  five portrait files. No code change, no `EXTRACTOR_VERSION` bump.
+- Manual focus: no sample. The doc comment and the guide say it was never
+  checked and that the point is read whatever `FocusSetting` holds.
+- `arw.rs`'s `SIGMA_BF_AF_GRID_W` doc comment and the guide's Sigma section
+  name the samples; the `todo.md` checkbox is removed.
+- Screening a big zip without downloading it: read the end-of-central-
+  directory with one range request, then each entry's local header plus
+  the first 256 KB and inflate it with `zlib.decompressobj(-15)`; the
+  Sigma note sits a few KB into a BF DNG.
+- Local checks: `mise run fmt` ran clean; `mise run ci:local` was refused
+  by the session's permission check, as in Steps 3 to 5. The `arw.rs`
+  change is a doc comment only, so the link check and the core crate's
+  clippy and tests rest on the PR's GitHub checks.
+
 ## Deferred issues (todo candidates)
 
 - GFX 100 AF point unconfirmed: photographyblog's

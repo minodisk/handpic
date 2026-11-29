@@ -81,9 +81,15 @@ const SIGMA_HEADER_LEN: usize = 10;
 const SIGMA_BF_MODEL: &str = "Sigma BF";
 /// The frame the Sigma BF AF point is in, taken as unrotated sensor
 /// coordinates like Sony's `FocusLocation`: a 3:2 frame normalized to 1000
-/// wide. The BF writes no AF area size. An assumption derived from 11
-/// landscape samples (the point lands on the subject read as `x/1000`,
-/// `y/667`; `y/1000` misses); portrait frames are unverified.
+/// wide. The BF writes no AF area size. Both confirmed on fotopolis.pl's
+/// `BF-RAW.zip` (firmware 1.00): read as `x/1000`, `y/667` the point lands on
+/// the focused eye of `BF_00005`, `BF_00008` and `BF_00041` and on the lamp of
+/// `BF_00100` (`y/1000` lands beside them), and on the portrait frames
+/// (`Orientation` 8: `BF_00005`, `00008`, `00023`, `00089`, `00100`) it is
+/// sensor coordinates turned with the image, since `x` there reaches 776, past
+/// a 667-wide display frame. Every public sample writes `FocusSetting` `AF`,
+/// so manual focus was never checked: the point is read whatever
+/// `FocusSetting` holds.
 const SIGMA_BF_AF_GRID_W: u16 = 1000;
 const SIGMA_BF_AF_GRID_H: u16 = 667;
 

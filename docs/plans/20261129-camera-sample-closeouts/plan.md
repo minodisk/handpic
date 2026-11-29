@@ -323,7 +323,7 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
       bodies above write DNG...") already covers them; correct it only if a
       sample contradicts it (for example a recorded AF point).
 
-- [ ] Step 6: Check the Sigma BF AF point's three open assumptions
+- [x] Step 6: Check the Sigma BF AF point's three open assumptions
   - Done when, per assumption (portrait orientation, the 1000x667 scale,
     manual focus):
     - Confirmed on a sample: the `SIGMA_BF_AF_GRID_W` doc comment in
@@ -586,3 +586,4 @@ Taken on 2026-11-29 before Step 1, each the recommended option of
 - (2026-11-29) Step 3 complete
 - (2026-11-29) Step 4 complete
 - (2026-11-29) Step 5 complete
+- (2026-11-29) Step 6 complete
