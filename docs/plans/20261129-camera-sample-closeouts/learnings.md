@@ -264,6 +264,91 @@
   session's permission check, as in Step 3, so the link check of this
   docs-only change rests on the PR's GitHub checks.
 
+## Step 5
+
+### Samples
+
+- Searched on 2026-11-29, in the common rules' order.
+  1. The host's sample library (`DNG/`): one camera-written DNG or more for
+     every Leica and Apple body the plan names. Each file's source and
+     terms are in its `MANIFEST-*.tsv`. The Pentax and Ricoh files there
+     are all older bodies (no KF, no GR IV).
+  2. raw.pixls.us (`getrepository.php?set=all`, re-read this session): the
+     Pentax KF row is one PEF (id 6664, `IMGP0063.PEF`), no DNG; Ricoh
+     stops at the GR IIIx; Leica at the M10-R / SL2 / Q2; Apple at the
+     iPhone 12 Pro. Nothing new.
+  3. photographyblog.com: `pentax_kf_review` and `ricoh_gr_iv_review`
+     (also `ricoh_gr_iv_hdf_review`, `ricoh_gr_iv_monochrome_review`) and
+     the `previews/` / `news/` slugs tried answer an empty page or 404: no
+     review, no sample gallery. (A plain request now needs `-L`; the
+     `sample_images` URL redirects to `#sample_images`.)
+  4. Other sources:
+     - discuss.pixls.us `search.json` for `GR IV`, `GRIV`, `GR IV dng`,
+       `Ricoh GR4`, `Pentax KF`, `KF dng`, `KF pentax raw`: no file.
+     - GitHub issues (`gh search issues`) for `"GR IV"`, `"Ricoh GR IV"`,
+       `"GR4" ricoh`, `"Pentax KF"` repository-wide and for `GR IV`,
+       `GRIV`, `Pentax KF` in darktable, rawspeed, LibRaw, Exiv2, dnglab and
+       RawTherapee: no GR IV or KF DNG. exiftool issue 322 (`PentaxModelID`
+       of the KF) shows a KF JPEG; Focus-Points issue 421 has no file. Only
+       GR IV Monochrome DNGs turned up (RapidRAW issues 2214 / 2294 and
+       884, Google Drive links; darktable issue 20744), a different body.
+     - imaging-resource.com: the Pentax KF has a preview page, no gallery;
+       no GR IV review.
+     - dpreview sample galleries: 403 to a plain request; not read.
+     - fotopolis.pl: news items only for both, no test with a RAW package.
+     - mirrorlesscomparison.com: no GR IV or KF gallery.
+     - Ricoh Imaging's own pages (`gr-4/gallery/`, `kf/ex/`): JPEG only.
+- Samples and terms used (each from the library's `MANIFEST-*.tsv`; none
+  committed):
+  - photographyblog.com review downloads, local verification only: Leica
+    M11 `leica_m11_34`; Q3 43 `leica_q3_43_39`, `_41`, `_42`; SL3
+    `leica_sl3_01`, `_02`, `_03`, `_04`, `_05`, `_08`, `_09`, `_12`, `_92`.
+  - fotopolis.pl RAW zip, local verification only: SL3-S `L1010709`,
+    `L1010721`, `L1010722`.
+  - Public issue attachments or links, local verification only
+    (Trade-offs 1): Leica Q3 `20260126_0151` (darktable issue 20230);
+    iPhone 13 `IMG_6359` (darktable issue 19464); iPhone 13 Pro
+    `2022-07-06_21.19.05` (LibRaw issue 482); iPhone 15 Pro
+    `ProRaw_dark_thumbnail` (immich discussion 12605); iPhone 16 Pro
+    `IMG_1345` and iPhone 16 Pro Max `UTWY1533` (darktable issue 18791);
+    iPhone 17 Pro Max `IMG_0104` (LibRaw issue 723).
+  - discuss.pixls.us PlayRaw, CC BY-SA 4.0: iPhone 13 Pro Max `IMG_1901`.
+- Missing: any Pentax KF DNG and any Ricoh GR IV DNG.
+- Skipped as software-written: `iPhone_15_Pro_IMG_5535.linearRGB.lossy.DNG`.
+
+### Result per body
+
+- `handpic-cli check` (local release build of `crates/cli`) on a scratch
+  copy of the 24 files: `dng: 23 ok, 1 failed`, the failure the iPhone 16
+  Pro Max's `no embedded preview`.
+- `handpic-cli info` against `exiftool` (orientation, capture time,
+  sub-second, lens, exposure, f-number, ISO, focal length): equal on every
+  file. Exposure and f-number are given as unreduced rationals (`10/150`
+  for 1/15). The M11 writes no Exif `FNumber` (only the Leica note's `1`)
+  and no sub-second; `info` gives the `ApertureValue` estimate, as on the
+  M11-P. No file records an AF point.
+- Preview and full-size JPEG Handpic takes: Leica M11 2112x1408 and
+  9504x6320; Q3, Q3 43, SL3 1620x1080 and 9520x6336; SL3-S 1620x1080 and
+  6000x4000; iPhone 13, 13 Pro, 13 Pro Max, 17 Pro Max the one 4032x3024
+  JPEG; iPhone 16 Pro the one 8064x6048 JPEG. All above the 1280 px floor.
+- Rows added to both cameras docs, same text: Leica M11 (sub-second `–`),
+  Q3 43, Q3, SL3, SL3-S, Apple iPhone 17 Pro Max, 16 Pro, 13 Pro Max,
+  13 Pro, 13 (sub-second `✓`). The DNG paragraph still holds (no AF point,
+  frame or face tracking recorded), so it is unchanged.
+- No row:
+  - iPhone 16 Pro Max: `no embedded preview` (no JPEG preview besides IFD0's
+    raw image), as the plan expected.
+  - iPhone 15 Pro: its one camera-written candidate opens (4032x3024
+    preview) but holds no Exif IFD at all (no capture time, lens or
+    exposure, in `exiftool` too), so the EXIF read cannot be confirmed;
+    the file was likely stripped on its way into the immich discussion.
+  - Pentax KF, Ricoh GR IV: no DNG sample found (above).
+- No file under `crates/` changed. `todo.md`: the Tier 1 checkbox is
+  removed.
+- Local checks: `mise run fmt` ran; `mise run ci:local` was refused by the
+  session's permission check, as in Steps 3 and 4, so the link check of
+  this docs-only change rests on the PR's GitHub checks.
+
 ## Deferred issues (todo candidates)
 
 - GFX 100 AF point unconfirmed: photographyblog's
@@ -280,3 +365,11 @@
   `sony_a7c_r_review/sample_images` not in the library were not screened
   for `AFTracking` 1 for the same reason. Same files as above plus
   `docs/humans/cameras.md` (the α7CR row's Face tracking). Basis: Step 3.
+- Ricoh GR IV Monochrome row: Step 5's search for a GR IV DNG found none,
+  but GR IV Monochrome DNGs are linked from public issues (RapidRAW issue
+  2214's Google Drive set, `R0003604.DNG`; RapidRAW issue 884's Drive
+  folder; darktable issue 20744). That body is outside Step 5's list.
+  Verify one with `handpic-cli check` / `info` against `exiftool` and, if
+  it works, add a `Ricoh GR IV Monochrome` row to
+  `docs/humans/cameras.md` and `docs/humans/cameras.ja.md`. Local
+  verification only (Trade-offs 1). Basis: Step 5's sample search.
