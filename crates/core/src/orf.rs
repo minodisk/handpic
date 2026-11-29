@@ -206,7 +206,7 @@ fn af_target_info(note: &Tiff, e: &Entry) -> Option<(FocusLocation, FocusFrame)>
     let (sensor_w, sensor_h) = (v(0)?, v(1)?);
     let (x, y, w, h) = (v(2)?, v(3)?, v(4)?, v(5)?);
     let (cx, cy) = (x.checked_add(w / 2)?, y.checked_add(h / 2)?);
-    if w == 0 || h == 0 || cx > sensor_w || cy > sensor_h {
+    if sensor_w == 0 || sensor_h == 0 || w == 0 || h == 0 || cx > sensor_w || cy > sensor_h {
         return None;
     }
     Some((
@@ -604,6 +604,9 @@ pub(crate) mod tests {
             let (shot, _) = af_of(&w, 1, &[af_target_info_field(&w, [640, 480], area)]);
             assert!(shot.focus.is_none(), "{area:?}");
         }
+        // A zero frame would divide by zero in the mark.
+        let (shot, _) = af_of(&w, 1, &[af_target_info_field(&w, [0, 0], [0, 0, 1, 1])]);
+        assert!(shot.focus.is_none());
     }
 
     #[test]
