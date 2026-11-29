@@ -1221,7 +1221,7 @@ full of foreign sidecars pays the parse as well and was not measured.
 ## Copying from a memory card
 
 `Import…` copies through `handpic_core::copy`: one thread reads the card in
-order in 8 MiB chunks and feeds up to 4 buffers to one thread writing the
+order in 8 MiB chunks and feeds up to 16 buffers to one thread writing the
 destination, which flushes each file before renaming it into place. No speedup
 over Explorer is claimed. The one measurement so far found the destination
 drive to be the limit, so it cannot tell the copy methods apart, and Explorer

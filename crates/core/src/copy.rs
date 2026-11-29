@@ -37,7 +37,10 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             chunk: 8 << 20,
-            buffers: 4,
+            // Enough for the reader to keep reading through the writer's
+            // per-file flush. At most `buffers + 2` chunks are alive, 144 MiB,
+            // and only during a run.
+            buffers: 16,
         }
     }
 }
