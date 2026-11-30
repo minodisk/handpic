@@ -16,11 +16,11 @@
 //!
 //! A candidate scores at least its floor (`candidate_floor`): on a frame
 //! with a trusted AF point `sharpness::FACE_CONFIDENCE`, without one
-//! `GATE_LOW_RES_CONFIDENCE`, the gate's floor. It has a box long side of at least `eyes::EYES_MIN_FACE`
-//! (`candidate::meshes_face`) and is not the judged face found again
-//! (`same_face`: an IoU above `faces::NMS_THRESHOLD`, or an overlap over the
-//! smaller box above `SAME_FACE_OVERLAP`), which is counted from the cue's
-//! own mesh instead.
+//! `GATE_LOW_RES_CONFIDENCE`, the gate's floor. It has a box long side of at
+//! least `eyes::EYES_MIN_FACE` (`candidate::meshes_face`) and is not the
+//! judged face found again (`same_face`: an IoU above `faces::NMS_THRESHOLD`,
+//! or an overlap over the smaller box above `SAME_FACE_OVERLAP`), which is
+//! counted from the cue's own mesh instead.
 //! The largest come first, at most `MAX_FACES` faces per frame with the
 //! judged one. A candidate counts only
 //! when its mesh fits the face (`MAX_EYE_OFFSET`) and the model's presence
@@ -59,8 +59,8 @@ pub const GATE_MIN_SIZE: f32 = 0.5;
 /// the gate with.
 pub const GATE_MAX_SIZE: f32 = 2.0;
 /// The score floor of a face counted toward the gate, under
-/// `sharpness::FACE_CONFIDENCE`, on both searches, and of a candidate. On
-/// the low-resolution `faces::GATE_INPUT` search of a frame with an AF
+/// `sharpness::FACE_CONFIDENCE`, on both searches, and of a candidate on a
+/// frame without an AF point (`candidate_floor`). On the low-resolution `faces::GATE_INPUT` search of a frame with an AF
 /// point the small faces score 0.6 to 0.8 at 320x224, and at this floor the
 /// search counts about as many faces as the 640x448 one does at
 /// `FACE_CONFIDENCE` (see the all-faces-check plan's `measurement.md`). On
