@@ -126,7 +126,7 @@ DxO PhotoLab.
   preview and the 1:1 view, so the in-focus plane stands out at a glance.
 - **Focus mark**: `f` shows the AF point. The mark is bright green for a likely
   keeper (eyes sharp, open, facing the camera), gray when the eyes are clearly
-  soft at full size, else white (no face, or not computed yet); the strip's
+  soft at full size, else white (anything in between, no face, a file with no full-size JPEG such as RAF or ORF, or not computed yet); the strip's
   face and closed-eyes icons and the filter follow it. The face and eye
   detection runs locally with no network access ([rules](./docs/humans/usage.md#features)).
 - **Bursts**: frames shot within 1 s of each other share a band and a badge

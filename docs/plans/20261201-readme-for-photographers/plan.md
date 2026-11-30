@@ -100,7 +100,7 @@ there in the same PR. Docs only, no code changes.
       describe the Appearance page's modes and themes).
     - Focus mark item keeps only: `f` shows the AF point; bright green =
       likely sharp, eyes open, facing the camera; gray = eyes clearly soft at
-      full size; white = everything else, no face, or not computed yet; the
+      full size; white = everything else (in between, no face, no full-size JPEG such as RAF or ORF, or not computed yet); the
       strip's face icons and closed-eyes icon; the filter narrows by them;
       the detection runs locally with no network access; a link to the usage
       guide for the rules.
