@@ -190,7 +190,7 @@ Taken at planning time (2026-11-30), each the recommended option:
     - `tools/package/notices.sh` ships `NOTICE-gpui` as it is, so the notice
       edit reaches every package without a script change.
 
-- [ ] Step 3: File drag-out on Windows in the vendored crate, and the user
+- [x] Step 3: File drag-out on Windows in the vendored crate, and the user
       docs
   - Done when:
     - The vendored `gpui-pre-windows` implements `can_start_external_drag`
@@ -314,3 +314,4 @@ Taken at planning time (2026-11-30), each the recommended option:
 - (2026-12-01) Step 1 complete (macOS / Wayland hand check not run, see learnings.md). The UI test reads the hand-off from the view's `drag_offers`, not the test window's `external_drag_files()`, because the app cannot reach the latter (learnings.md).
 - (2026-12-01) Step 2 complete
 - (2026-12-01) Step 3 implemented; its box is back to `[ ]` because the Windows hand check (Done-when: `docs/agents/app.md` records Hit / Measured) has not been run. This host is Windows 11, so the user can run it; it is the only check of the `SetCapture` / modal-loop release, the drag-back-opens-no-folder and the repaint-during-drag risks. Tick the box once it is recorded, or record here an explicit decision to merge without it.
+- (2026-12-01) Step 3 complete: the user ran the Windows 11 hand check on a debug build and reported the drag-out working; no `start_external_drag` warning or panic in the stderr log. The sub-checks were not reported one by one (docs/agents/app.md).

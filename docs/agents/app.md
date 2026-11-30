@@ -132,13 +132,12 @@ move the photos out of the folder.
   `cargo test --locked -p gpui-pre-windows --lib -- window::tests` run in
   `crates/app`; the crate builds without a warning. The app's own `cargo
   test` does not run them (not a workspace member).
-- Pending manual check (Windows 11, see the plan's Step 3 hand check):
-  a real pointer drag onto Explorer and a browser upload page, Esc
-  cancelling it, no stuck button or capture afterwards (`events.rs` takes
-  `SetCapture` on a press and the modal loop swallows the release), a drag
-  out and back in opening no folder, and whether the window repaints and
-  the scan's progress goes on while the drag is held outside. Not yet run;
-  record here what it finds (Hit / Measured) when it is.
+- Hit (Windows 11, 2026-12-01, a debug build of the Step 3 branch): the
+  user dragged the strip's selection of a JPEG-only (view-only) folder
+  out of the window and reported it working; the app's stderr held no
+  `start_external_drag` warning and no panic. The user did not report each sub-check (Esc, a stuck capture, a
+  drag back in, repainting during the drag) separately, so those stay
+  unobserved one by one.
 
 ### gpui-component is initialized; the app's controls draw from it (Inferred)
 
