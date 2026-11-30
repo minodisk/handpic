@@ -55,7 +55,7 @@ Taken at planning time (2026-11-30), each the recommended option:
 
 ## Steps
 
-- [ ] Step 1: The strip offers its targets as a native file drag (app side;
+- [x] Step 1: The strip offers its targets as a native file drag (app side;
       live on macOS and Wayland)
   - Done when:
     - Dragging a strip cell past GPUI's drag threshold and out of the window

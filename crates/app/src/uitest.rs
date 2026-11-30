@@ -1403,3 +1403,101 @@ fn the_tree_menu_takes_the_arrows_and_enter() {
     assert!(view_has_keys(&mut ui));
     assert_eq!(ui.current(), "a.dng");
 }
+
+/// The middle of the `at`th cell's box, in window coordinates.
+fn cell_middle(ui: &mut Ui, at: usize) -> gpui_kit::Point<gpui_kit::Pixels> {
+    let cells = ui
+        .cx
+        .debug_bounds("strip-cells")
+        .expect("the strip is not drawn");
+    let (left, g) = ui.read(|view| {
+        let g = view.strip.geometry();
+        (at as f32 * g.pitch - view.strip.offset(), g)
+    });
+    point(
+        cells.origin.x + px(left + g.cell_width / 2.),
+        cells.origin.y + px(crate::strip::STRIP_PADDING + g.cell_height / 2.),
+    )
+}
+
+/// A left press at `from`, a move past GPUI's drag threshold, then a move to
+/// `out`, left of the window, and the release there. Whether a drag was
+/// under way before the pointer left.
+fn drag_out(ui: &mut Ui, from: gpui_kit::Point<gpui_kit::Pixels>) -> bool {
+    let left = gpui_kit::MouseButton::Left;
+    let none = gpui_kit::Modifiers::default();
+    ui.cx.simulate_mouse_down(from, left, none);
+    ui.cx
+        .simulate_mouse_move(from + point(px(12.), px(0.)), left, none);
+    let dragging = ui.cx.update(|_, cx| cx.has_active_drag());
+    let out = point(px(-5.), from.y);
+    ui.cx.simulate_mouse_move(out, left, none);
+    ui.cx.simulate_mouse_up(out, left, none);
+    ui.cx.run_until_parked();
+    dragging
+}
+
+#[test]
+fn a_drag_of_a_cell_out_of_the_window_after_select_all_offers_every_listed_file() {
+    let mut ui = Ui::open();
+    ui.open_folder(&[("a.dng", 1), ("b.dng", 1), ("c.dng", 1)]);
+    ui.update(|view, cx| view.select_all(cx));
+    let from = cell_middle(&mut ui, 1);
+    assert!(drag_out(&mut ui, from), "the press started no drag");
+    let (offers, listed, selected) = ui.read(|view| {
+        let listed: Vec<_> = view
+            .files
+            .iter()
+            .map(|path| {
+                let shown = crate::context::shown_path(&path.to_string_lossy());
+                (PathBuf::from(shown), false)
+            })
+            .collect();
+        (
+            view.drag_offers.clone(),
+            listed,
+            view.selection.selected.len(),
+        )
+    });
+    assert_eq!(offers, [listed]);
+    assert_eq!(selected, 3, "the drag collapsed the selection");
+    assert_eq!(ui.current(), "b.dng");
+}
+
+#[test]
+fn a_plain_click_on_a_selected_cell_selects_it_alone() {
+    let mut ui = Ui::open();
+    ui.open_folder(&[("a.dng", 1), ("b.dng", 1), ("c.dng", 1)]);
+    ui.update(|view, cx| view.select_all(cx));
+    let at = cell_middle(&mut ui, 1);
+    let left = gpui_kit::MouseButton::Left;
+    let none = gpui_kit::Modifiers::default();
+    ui.cx.simulate_mouse_down(at, left, none);
+    assert_eq!(ui.read(|view| view.selection.selected.len()), 3);
+    ui.cx.simulate_mouse_up(at, left, none);
+    let (selected, b) = ui.read(|view| {
+        (
+            view.selection.selected.clone(),
+            view.files[1].to_string_lossy().into_owned(),
+        )
+    });
+    assert_eq!(selected, std::collections::HashSet::from([b]));
+    assert_eq!(ui.current(), "b.dng");
+    assert!(ui.read(|view| view.drag_offers.is_empty()));
+}
+
+#[test]
+fn a_press_on_the_strips_gutter_moved_out_of_the_window_offers_nothing() {
+    let mut ui = Ui::open();
+    ui.open_folder(&[("a.dng", 1), ("b.dng", 1), ("c.dng", 1)]);
+    ui.update(|view, cx| view.select_all(cx));
+    let cells = ui
+        .cx
+        .debug_bounds("strip-cells")
+        .expect("the strip is not drawn");
+    let height = ui.read(|view| view.strip.geometry().height);
+    let mut gutter = cell_middle(&mut ui, 1);
+    gutter.y = cells.origin.y + px(height + crate::stripheight::GUTTER / 2.);
+    drag_out(&mut ui, gutter);
+    assert!(ui.read(|view| view.drag_offers.is_empty()));
+}

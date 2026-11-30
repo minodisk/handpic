@@ -85,6 +85,28 @@ pub fn click(
     single(Some(path))
 }
 
+/// A left press on `files[at]`: the selection after the press, and the file
+/// a release with no drag collapses it to. A plain press on a member of a
+/// multi-selection keeps the selection, so a drag carries all of it; any
+/// other press is `click`.
+pub fn press(
+    selection: &Selection,
+    files: &[String],
+    focused: usize,
+    at: usize,
+    modifiers: Modifiers,
+) -> (Selection, Option<String>) {
+    let held = files.get(at).filter(|path| {
+        modifiers == Modifiers::default()
+            && selection.selected.len() > 1
+            && selection.selected.contains(*path)
+    });
+    match held {
+        Some(path) => (selection.clone(), Some(path.clone())),
+        None => (click(selection, files, focused, at, modifiers), None),
+    }
+}
+
 /// Moves the focus by `delta` and selects the range from the anchor to it;
 /// the new selection and the new focused index.
 pub fn extend(
@@ -219,8 +241,8 @@ pub fn judgments(
 #[cfg(test)]
 mod tests {
     use super::{
-        Modifiers, Selection, all, click, extend, judgments, prune, restore, selection_of, settle,
-        single, targets,
+        Modifiers, Selection, all, click, extend, judgments, press, prune, restore, selection_of,
+        settle, single, targets,
     };
     use crate::judgment::{Command, State};
     use handpic_core::Flag;
@@ -275,6 +297,31 @@ mod tests {
     fn a_plain_click_collapses_to_the_file() {
         let multi = sel(&["/a", "/b", "/c"], Some("/a"));
         assert_eq!(click(&multi, &files(), 0, 3, PLAIN), single(Some("/d")));
+    }
+
+    #[test]
+    fn a_plain_press_inside_a_multi_selection_keeps_it_until_the_release() {
+        let multi = sel(&["/a", "/b", "/c"], Some("/a"));
+        assert_eq!(
+            press(&multi, &files(), 0, 1, PLAIN),
+            (multi.clone(), Some("/b".into()))
+        );
+    }
+
+    #[test]
+    fn any_other_press_is_a_click() {
+        let multi = sel(&["/a", "/b", "/c"], Some("/a"));
+        for (selection, at, modifiers) in [
+            (&multi, 3, PLAIN),
+            (&multi, 1, TOGGLE),
+            (&multi, 1, RANGE),
+            (&single(Some("/a")), 0, PLAIN),
+        ] {
+            assert_eq!(
+                press(selection, &files(), 0, at, modifiers),
+                (click(selection, &files(), 0, at, modifiers), None)
+            );
+        }
     }
 
     #[test]
