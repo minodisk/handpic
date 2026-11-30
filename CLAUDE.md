@@ -250,7 +250,9 @@ window controls and drag work under a dialog) in place of the OS title bar, and
 `NOTICE-gpui`, the GPUI crates' Apache-2.0 notice, `update.pub`, the
 updater's 32-byte zipsign verifying key that `mise run app:keygen` writes
 (its private key kept by the user outside the repository), and `test/`, a
-checked-in test key pair no released build trusts;
+checked-in test key pair no released build trusts; `vendor/gpui-pre-windows/`
+holds the crates.io `gpui-pre-windows` 0.3.12 package, unmodified, which
+`[patch.crates-io]` builds in its place (see `docs/agents/app.md`);
 `.github/workflows/package.yml` (`Package`, dispatched by hand or called by
 `release.yml` through `workflow_call`) builds the
 release binary per platform and packages it with the scripts of

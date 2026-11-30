@@ -34,6 +34,48 @@
 - No MCP tool and no `companion.rs` `Coverage` change: a drag is none of the
   categories the table maps.
 
+## Step 2: vendor `gpui-pre-windows` 0.3.12
+
+- Location: `crates/app/vendor/gpui-pre-windows/`, the plan's first choice;
+  no measurement argued for a top-level `vendor/`. It sits under the root
+  workspace's `exclude = ["crates/app"]` and under `tools/ci/local.sh`'s
+  `crates/app/*` selection, so neither needed a change.
+- What was copied: the registry package's normalized `Cargo.toml`,
+  `build.rs`, `LICENSE-APACHE` and `src/` (both `.hlsl` files included),
+  byte-identical (`diff -r` against
+  `$CARGO_HOME/registry/src/index.crates.io-*/gpui-pre-windows-0.3.12`
+  shows only the omitted files). Left out: `.cargo-ok` (Cargo's
+  extraction marker), `Cargo.toml.orig` (Zed's workspace manifest) and the
+  package's `Cargo.lock` (a dependency's lock is ignored). The package has
+  no CRLF file, so `.gitattributes`' `* text=auto eol=lf` changes nothing.
+- Workspace membership (measured, `cargo metadata` in `crates/app` with
+  1.98.1): `workspace_members` is only `handpic-app`; `gpui-pre-windows`
+  resolves to the vendored `Cargo.toml`. A `[patch]` path is not
+  auto-added as a member (only path *dependencies* inside the workspace
+  root are), so no `[workspace] exclude` was needed and the app's
+  `cargo test` does not run the vendored crate's tests.
+- `Cargo.lock`: the `gpui-pre-windows` entry loses `source` and `checksum`,
+  nothing else changes. `cargo tree` shows one `gpui-pre` 0.3.12 and no Zed
+  git source.
+- fmt (measured): `cargo fmt --manifest-path crates/app/Cargo.toml --all
+  -- --check -v` lists core, engine and cli (path dependencies) but no
+  vendored file; `--all` follows path dependencies, not `[patch]` entries.
+  The vendored sources are rustfmt-clean anyway (`rustfmt --edition 2024
+  --check src/gpui_windows.rs`, which walks its modules, exits 0). No
+  `rustfmt.toml` was added.
+- clippy: `cargo clippy -- -D warnings` lints workspace members only; the
+  vendored crate, a non-member path package, is compiled by plain rustc
+  with its warnings shown but not denied (CI sets no `RUSTFLAGS`). Not
+  measured here: the local `mise run ci:local` (app clippy and tests) was
+  refused by this host's permission check, in line with the standing rule
+  of leaving cargo builds to the PR's GitHub Actions. Only the link check
+  and the app's `cargo fmt --check` ran locally, both clean. Whether the
+  vendored crate prints warnings is for the PR's `app` job log to show.
+- Tools that walk the tree: `tools/stats/snapshot.sh` records GitHub
+  release / traffic stats only, no line counts, so the vendored lines do
+  not reach it. No workflow has a path filter. No `.md` in the copy, so
+  lychee sees nothing new.
+
 ## Deferred issues (todo candidates)
 
 - Pending manual check (Step 1, from the plan's Done-when hand check): on
