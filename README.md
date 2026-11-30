@@ -189,10 +189,10 @@ DxO PhotoLab.
   as it runs, the files on screen first (the passes run below normal
   priority, so the viewer comes first when they compete for the CPU; a third
   pass, `checking faces` on the status line, then checks the eyes of every
-  face of the frames where the second counted at least five confident faces
-  of about the judged face's size, a number the settings' `Culling` page
-  sets from 2 to 20, lowering it checking the open folder's frames that now
-  qualify); the strip marks each bright green or gray file
+  face of the frames where the second counted at least two confident faces
+  of about the judged face's size, the judged face and one more, a number
+  the settings' `Culling` page sets from 2 to 20, lowering it checking the
+  open folder's frames that now qualify); the strip marks each bright green or gray file
   with an icon at the cell's bottom-left in the mark's color (a smiling face
   on a good photo, a frowning face on gray, none on white), the meta pane
   shows the full-size sharpness of those eyes as `Eye focus`, whether that
@@ -212,9 +212,9 @@ DxO PhotoLab.
   and `Faces with soft eyes` (faces of 60 px or more and a detection score
   of 0.6 or more, 0.8 on a frame with an AF point, at most eight, so a frame without the mark can still hold
   an unjudged blink), next to `Similar faces`, the second pass's count of
-  same-size faces, shown on every frame to help choose the number; off the
-  group frames the icon judges the one face only, and a face under 60 px is
-  not judged. The mark also draws the faces
+  same-size faces, shown on every frame to help choose the number; on a
+  frame under the number (by default one with no second face of that size)
+  the icon judges the one face only, and a face under 60 px is not judged. The mark also draws the faces
   Handpic detects near the AF point as a cyan box with a cyan dot on each eye,
   the nose tip and the mouth corners and a label beside it (the detection
   score, the box size and the distance between the eyes, in preview pixels),

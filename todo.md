@@ -88,17 +88,6 @@ Face/eye-aware detection and scoring (`crates/core/src/faces.rs`, `crates/core/s
 
 #### TODO
 
-- [ ] Judge every face at or above the 60 px floor on the frames under the
-      group threshold too, so a bystander's blink shows there. The
-      all-faces check (pass 3, `crates/core/src/allfaces.rs`,
-      `docs/plans/_archived/20261123-all-faces-check/`) already judges
-      every such face, with worst-of counts in the meta pane, the strip's
-      closed-eyes mark and the filter, but only on frames whose gate count
-      reaches `groupMinFaces` (default 5); a frame with two to four faces
-      still shows the judged face alone. Each face is one more model run
-      (~35 ms). Still open too: a check of the accuracy on non-subject
-      faces, which `eyes-truth.md` did not label. Files:
-      `crates/engine/src/index.rs` (`allfaces_todo`), `crates/app/src/group.rs`.
 - [ ] Measure the good-photo mark's precision on labels. Decision B rests
       on the user's stars and the mark rate; no labeled set was made. Done
       when 100-150 faced AF frames drawn stratified around the cuts and at

@@ -129,12 +129,13 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   the next one replacing it.
   Hovering a cell's name band shows its color label's name, and hovering a
   cell whose file failed to scan shows the error. While a folder is scanned (`scanning N / M`, then
-  `analyzing N / M`, then, on a folder with group photos,
+  `analyzing N / M`, then, on a folder with frames of more than one face,
   `checking faces N / M`), the scan takes the shown file and the strip's visible
   cells first, following paging and scrolling, so their thumbnails, then
   their focus marks, arrive before the rest. The third pass runs only on the
-  frames where the second counted at least five confident faces of about the
-  judged face's size (the number is a setting, see **Group photos**), and
+  frames where the second counted at least two confident faces of about the
+  judged face's size, the judged face and one more (the number is a
+  setting, see **Group photos**), and
   checks the eyes of every face of those frames; a
   folder without such a frame has no third pass. All passes
   run below normal OS priority, the second and the third lower still, so the
@@ -242,14 +243,15 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   whole preview) the pass stored with closed eyes (the `Closed` of the meta
   pane's `Eyes` row and of the filter's `Eyes` section) also gets an amber
   Lucide `eye-off` right of that icon's place, which stays put whether or
-  not the face icon is drawn. On a group photo, a frame whose `Similar
-  faces` count reached the `Faces in a group photo` number (see **Group
-  photos**), the same mark also shows once the third pass (`checking faces`)
-  has found closed eyes on any face of the frame, filling in as that pass
-  runs and following the number when you change it. Elsewhere it judges the
-  one face only: a blinking bystander gets no mark. Either way a face under
-  about 60 pixels on the embedded preview is not judged, and on a group
-  photo neither is a face the detector scores under 0.6 (0.8 on a frame
+  not the face icon is drawn. On a frame whose `Similar faces` count
+  reached the `Faces in a group photo` number (see **Group photos**; by
+  default any frame with a second face of about the judged face's size),
+  the same mark also shows once the third pass (`checking faces`) has found
+  closed eyes on any face of the frame, filling in as that pass runs and
+  following the number when you change it. On a frame under the number it
+  judges the one face only: a blinking bystander gets no mark. Either way a
+  face under about 60 pixels on the embedded preview is not judged, and on
+  a frame the third pass checks neither is a face the detector scores under 0.6 (0.8 on a frame
   with an AF point) or one past the eight largest, so a frame without the mark is not proof that nobody
   blinked. A profile or a downcast look can
   read as closed, as the `Eyes` row can. It is a
@@ -412,7 +414,8 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   face presence, or not reached by the second pass yet; and `Anyone closed`
   and `Anyone soft`, the frames where the third pass counted at least one face
   with closed eyes, or with soft eyes, among all the faces it judged, which a
-  frame under the group number never is, nor one the third pass has not
+  frame under the group number (by default one with no second face of about
+  the judged face's size) never is, nor one the third pass has not
   reached yet; checked with `Open`, `Closed` or `Unknown`, a frame matching
   any of them shows), whether the file was exported
   (the `Output` section, described below),
@@ -843,7 +846,8 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   page, under the auto-advance switch, is how many confident faces of about
   the judged face's size, that face included, a frame needs for the third
   pass to check the eyes of every face on it: a whole number from 2 to 20,
-  5 by default. It applies when you press Enter, leave the field or press
+  2 by default, so every frame with a second face of that size is checked
+  (raise it if the third pass takes too long on your folders). It applies when you press Enter, leave the field or press
   its `-` / `+`; a value outside 2 to 20 is refused and the one in force
   stays. Lowering it checks the open folder's frames that now qualify (a
   re-scan in which only the third pass has work, after the scan under way

@@ -1054,6 +1054,23 @@ mod tests {
     }
 
     #[test]
+    fn a_row_at_gate_2_never_checked_is_listed_at_the_default() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().to_string_lossy().into_owned();
+        let index = Mutex::new(Index::open(&temp.path().join("index.sqlite")).unwrap());
+        gated(&index, &dir, "A.ARW", 1);
+        let two = gated(&index, &dir, "B.ARW", 2);
+        assert_eq!(
+            index
+                .lock()
+                .unwrap()
+                .allfaces_todo(&dir, group::DEFAULT)
+                .unwrap(),
+            [two]
+        );
+    }
+
+    #[test]
     fn a_folder_with_no_row_at_the_gate_runs_no_pass_3() {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path().to_string_lossy().into_owned();

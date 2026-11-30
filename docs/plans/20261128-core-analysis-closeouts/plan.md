@@ -285,7 +285,7 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
       the 6 non-faces and the undecidable face and loses the 6 real added
       faces (1 at gate 5 or more, `_DSC1677`); the predicted counts are the
       candidates-floor measurement's "before" (351 / 63 / 113).
-- [ ] Step 4: Check every face on the frames under the old group threshold too
+- [x] Step 4: Check every face on the frames under the old group threshold too
   - Done when:
     - Pass 3 runs by default on every frame whose gate count is 2 or more:
       `group::DEFAULT` is 2 (`MIN` stays 2, `MAX` 20), so a fresh install,

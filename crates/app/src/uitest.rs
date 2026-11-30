@@ -866,7 +866,7 @@ fn a_step_up_on_the_group_threshold_field_applies_it() {
     });
     ui.cx.simulate_keystrokes(open);
     assert!(settings.read_with(&ui.cx, |settings, _| settings.is_open()));
-    assert_eq!(ui.read(|view| view.settings.group_min_faces), 5);
+    assert_eq!(ui.read(|view| view.settings.group_min_faces), 2);
     let page = ui
         .cx
         .debug_bounds("settings-box")
@@ -892,9 +892,9 @@ fn a_step_up_on_the_group_threshold_field_applies_it() {
     ui.cx.run_until_parked();
     assert_eq!(
         *changes.borrow(),
-        [crate::settingsview::Change::GroupMinFaces(6)]
+        [crate::settingsview::Change::GroupMinFaces(3)]
     );
-    assert_eq!(ui.read(|view| view.settings.group_min_faces), 6);
+    assert_eq!(ui.read(|view| view.settings.group_min_faces), 3);
 }
 
 /// Flips the MCP page's server switch as a click does.

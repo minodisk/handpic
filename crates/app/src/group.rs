@@ -1,13 +1,16 @@
 //! The group threshold: how many confident faces of the judged face's size
 //! (the stored gate count, `StoredEyes::faces_group`) a frame needs for
 //! pass 3 to check all its faces, stored under `groupMinFaces`, and the rule
-//! that gives a frame's all-faces counts as the app shows them.
+//! that gives a frame's all-faces counts as the app shows them. By default
+//! every frame with a second face of the judged face's size is checked, not
+//! group photos alone: a missed blink of a second person costs more than the
+//! extra meshes.
 
 use handpic_engine::index::StoredEyes;
 use serde_json::Value;
 
-/// The threshold before any change.
-pub const DEFAULT: u32 = 5;
+/// The threshold before any change: the judged face and one more.
+pub const DEFAULT: u32 = 2;
 pub const MIN: u32 = 2;
 pub const MAX: u32 = 20;
 
@@ -83,7 +86,7 @@ mod tests {
             assert_eq!(from_setting(Some(&odd)), DEFAULT, "{odd}");
         }
         assert_eq!(from_setting(None), DEFAULT);
-        assert_eq!(DEFAULT, 5);
+        assert_eq!(DEFAULT, 2);
     }
 
     #[test]

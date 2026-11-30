@@ -2480,7 +2480,8 @@ A change is emitted as a `settingsview::Change`; the window applies it in its
 `subscribe_in` callback, the setting changes through `apply_setting`, which
 `set_settings` runs too (the main view stays the owner of the values):
 `AutoAdvance` sets `settings.auto_advance` and writes `autoAdvance`,
-`GroupMinFaces` (the Culling page's number field under it) sets
+`GroupMinFaces` (the Culling page's number field under it, `group::DEFAULT`
+2, so pass 3 runs by default on every frame at gate count 2 or more) sets
 `settings.group_min_faces`, writes `groupMinFaces`, refilters and, when
 lowered, re-lists the open folder through the watcher's path (`changed`), so
 pass 3 runs on the rows that now meet it once any scan under way ends,

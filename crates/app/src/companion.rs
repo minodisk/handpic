@@ -4885,7 +4885,7 @@ mod tests {
             json!({ "code": "en", "name": i18n::presets()[0].name })
         );
         assert_eq!(reply["auto_advance"], true);
-        assert_eq!(reply["group_min_faces"], 5);
+        assert_eq!(reply["group_min_faces"], 2);
         let pick = reply["shortcuts"]
             .as_array()
             .unwrap()
@@ -5152,7 +5152,7 @@ mod tests {
             changes(json!({ "group_min_faces": 20 }), &defaults),
             [SettingChange::GroupMinFaces(20)]
         );
-        assert_eq!(set(json!({ "group_min_faces": 5 }), &defaults), Ok(None));
+        assert_eq!(set(json!({ "group_min_faces": 2 }), &defaults), Ok(None));
         for refused in [json!(1), json!(21), json!(4.5), json!(-3), json!("7")] {
             assert_eq!(
                 set(json!({ "group_min_faces": refused }), &defaults),

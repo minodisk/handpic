@@ -1,0 +1,201 @@
+diff --git a/crates/core/src/scan.rs b/crates/core/src/scan.rs
+index 9b8dc5c1..467f3fb2 100644
+--- a/crates/core/src/scan.rs
++++ b/crates/core/src/scan.rs
+@@ -468,6 +468,66 @@ fn extract_face_counts_unless(
+         judged: full_eye_sharp,
+         others: sharps,
+     } = full_sharps(path, &arw, &cue, &eyes, width, cancel, slots)?;
++    if dump_on() {
++        let recs = DUMP.with(|d| std::mem::take(&mut *d.borrow_mut()));
++        let name = path.file_name().unwrap_or_default().to_string_lossy();
++        let af = trusted_focus(&arw.shot).is_some();
++        let jside = cue.face.map(|f| f.width.max(f.height));
++        let opt = |v: Option<f64>| v.map_or("-".to_string(), |v| format!("{v:.4}"));
++        let gate = match focus {
++            Some(_) => af_gate_count(&preview, arw.orientation, &cue),
++            None => whole.as_deref().map(|w| whole_gate_count(w, &cue)),
++        };
++        eprintln!(
++            "JUDGED	{name}	af={}	{}	{}	ear={}	sharp={}	gate={}",
++            u8::from(af),
++            cue.face.map_or("-".into(), |f| format!(
++                "{:.0},{:.0},{:.0}x{:.0}",
++                f.x, f.y, f.width, f.height
++            )),
++            cue.face.map_or("-".into(), |f| format!("{:.3}", f.score)),
++            opt(cue.eyes_ear),
++            opt(full_eye_sharp),
++            gate.map_or("-".into(), |g| g.to_string()),
++        );
++        let crops = std::env::var_os("HANDPIC_DUMP_CROPS").map(PathBuf::from);
++        let mut k = 0;
++        for (i, r) in recs.into_iter().enumerate() {
++            if let (Some(dir), Some(crop)) = (&crops, &r.crop) {
++                let _ = std::fs::write(dir.join(format!("{name}_{i}.jpg")), crop);
++            }
++            let f = r.face;
++            let side = f.width.max(f.height);
++            let sharp = if r.accepted {
++                let s = sharps.as_ref().and_then(|s| s[k]);
++                k += 1;
++                opt(s)
++            } else {
++                "-".into()
++            };
++            eprintln!(
++                "CAND	{name}	{i}	af={}	{:.0},{:.0},{:.0}x{:.0}	{:.3}	{:.1}	{}	{}	{}	{}	{}	{}	{}",
++                u8::from(af),
++                f.x,
++                f.y,
++                f.width,
++                f.height,
++                f.score,
++                side,
++                jside.map_or("-".into(), |j| format!("{:.3}", side / j)),
++                r.presence.map_or("-".into(), |p| format!("{p:.3}")),
++                opt(r.offset),
++                opt(r.ear),
++                u8::from(r.accepted),
++                if r.accepted {
++                    u8::from(r.ear.is_some_and(|e| e <= crate::eyes::EYES_CLOSED_EAR)).to_string()
++                } else {
++                    "-".into()
++                },
++                sharp,
++            );
++        }
++    }
+     Some(Ok(others.map(|others| {
+         let judged = cue.eyes_ear.map(|ear| Reading {
+             ear,
+@@ -487,6 +547,97 @@ fn extract_face_counts_unless(
+ /// A preview decoded to stored RGB: the pixels, the width and the height.
+ type Rgb = (Vec<u8>, usize, usize);
+ 
++// SCRATCH DUMP (never committed): one record per candidate meshed.
++struct DumpRec {
++    face: Face,
++    presence: Option<f32>,
++    offset: Option<f64>,
++    ear: Option<f64>,
++    accepted: bool,
++    crop: Option<Vec<u8>>,
++}
++thread_local! {
++    static DUMP: std::cell::RefCell<Vec<DumpRec>> = const { std::cell::RefCell::new(Vec::new()) };
++}
++fn dump_on() -> bool {
++    std::env::var_os("HANDPIC_DUMP_CANDIDATES").is_some()
++}
++
++// SCRATCH: an upright JPEG of `face`, its box (1.4x, 256 px square) over its
++// eye band through the mesh's eye centers `eyes` (2.4 x 1.0 eye distances,
++// 512 px wide), bilinear.
++fn dump_crop(
++    rgb: &[u8],
++    width: usize,
++    height: usize,
++    orientation: u16,
++    face: &Face,
++    eyes: [(f32, f32); 2],
++) -> Option<Vec<u8>> {
++    let (up, uw, uh) = crate::faces::upright_rgb(rgb, width, height, orientation);
++    let f = crate::faces::face_to_upright(
++        Face {
++            left_eye: eyes[0],
++            right_eye: eyes[1],
++            ..*face
++        },
++        orientation,
++        width,
++        height,
++    );
++    let sample = |x: f32, y: f32| -> [u8; 3] {
++        if x < 0.0 || y < 0.0 || x > (uw - 1) as f32 || y > (uh - 1) as f32 {
++            return [0; 3];
++        }
++        let (x0, y0) = (x.floor() as usize, y.floor() as usize);
++        let (x1, y1) = ((x0 + 1).min(uw - 1), (y0 + 1).min(uh - 1));
++        let (fx, fy) = (x - x0 as f32, y - y0 as f32);
++        let px = |x: usize, y: usize, c: usize| up[(y * uw + x) * 3 + c] as f32;
++        let mut out = [0; 3];
++        for (c, o) in out.iter_mut().enumerate() {
++            let top = px(x0, y0, c) * (1.0 - fx) + px(x1, y0, c) * fx;
++            let bot = px(x0, y1, c) * (1.0 - fx) + px(x1, y1, c) * fx;
++            *o = (top * (1.0 - fy) + bot * fy).round() as u8;
++        }
++        out
++    };
++    let (cw, fh) = (512usize, 256usize);
++    let (ex, ey) = (
++        (f.left_eye.0 + f.right_eye.0) / 2.0,
++        (f.left_eye.1 + f.right_eye.1) / 2.0,
++    );
++    let side = f.width.max(f.height);
++    let d = ((f.left_eye.0 - f.right_eye.0).hypot(f.left_eye.1 - f.right_eye.1)).max(0.3 * side);
++    let (bw, bh) = (2.4 * d, 1.0 * d);
++    let band_h = (cw as f32 * bh / bw).round() as usize;
++    let ch = fh + band_h;
++    let mut out = vec![0u8; cw * ch * 3];
++    let s = 1.4 * side;
++    let (fx0, fy0) = (f.x + f.width / 2.0 - s / 2.0, f.y + f.height / 2.0 - s / 2.0);
++    let left = (cw - fh) / 2;
++    for y in 0..fh {
++        for x in 0..fh {
++            let p = sample(fx0 + (x as f32 + 0.5) * s / fh as f32, fy0 + (y as f32 + 0.5) * s / fh as f32);
++            let i = (y * cw + left + x) * 3;
++            out[i..i + 3].copy_from_slice(&p);
++        }
++    }
++    let (bx0, by0) = (ex - bw / 2.0, ey - bh / 2.0);
++    for y in 0..band_h {
++        for x in 0..cw {
++            let p = sample(bx0 + (x as f32 + 0.5) * bw / cw as f32, by0 + (y as f32 + 0.5) * bh / band_h as f32);
++            let i = ((fh + y) * cw + x) * 3;
++            out[i..i + 3].copy_from_slice(&p);
++        }
++    }
++    let mut c = mozjpeg::Compress::new(mozjpeg::ColorSpace::JCS_RGB);
++    c.set_size(cw, ch);
++    c.set_quality(92.0);
++    let mut c = c.start_compress(Vec::new()).ok()?;
++    c.write_scanlines(&out).ok()?;
++    c.finish().ok()
++}
++
+ /// The score (`sharpness::score_gray`) of the AF point `focus` with its
+ /// eye-AF `frame`, else of `faces`, on the luma of `rgb`; a failure or panic
+ /// is no score. On a window path only the window's luma is computed, which
+@@ -560,6 +711,31 @@ fn other_faces(
+     let Some((rgb, width, height)) = rgb else {
+         return Some(None);
+     };
++    if dump_on() {
++        let mut out = Vec::new();
++        for face in &faces {
++            let mesh = crate::eyes::mesh_of(rgb, *width, *height, orientation, face);
++            let m = mesh.as_ref().and_then(|mesh| allfaces::measured(face, mesh));
++            DUMP.with(|d| {
++                d.borrow_mut().push(DumpRec {
++                    face: *face,
++                    presence: mesh.as_ref().map(|m| m.presence),
++                    offset: mesh
++                        .as_ref()
++                        .and_then(|m| crate::candidate::mesh_eye_offset(face, &m.points)),
++                    ear: mesh
++                        .as_ref()
++                        .and_then(|m| crate::eyes::more_closed_ear(&m.points)),
++                    accepted: m.is_some(),
++                    crop: m.as_ref().and_then(|m| {
++                        dump_crop(rgb, *width, *height, orientation, face, m.eye_centers)
++                    }),
++                })
++            });
++            out.extend(m);
++        }
++        return Some(Some(out));
++    }
+     allfaces::measure_unless(rgb, *width, *height, orientation, &faces, cancel).map(Some)
+ }
+ 

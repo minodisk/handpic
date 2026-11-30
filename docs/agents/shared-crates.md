@@ -982,6 +982,38 @@ candidate to mesh and no pixels.
   `ALLFACES_VERSION` stayed.
 - Plan: `docs/plans/_archived/20261128-core-analysis-closeouts/plan.md` (Step 2).
 
+### Pass 3 runs from gate count 2 by default: a second person's blink is worth its meshes (Decided, Measured)
+
+`group::DEFAULT` is 2, not 5: pass 3 checks every face of 60 px or more on
+any frame with a second face of the judged face's size. Before raising the
+default again, know why it came down.
+
+- Decided (user, 2026-11-28): about 35 ms per extra face is accepted; a
+  missed blink of a second person on a 2 to 4 person frame is worse. The
+  `groupMinFaces` setting stays as the way to raise the number on a machine
+  where pass 3 runs too long. A gate 1 frame still gets no pass 3: the
+  judged face's eyes are pass 2's, and running the entry point on every
+  faced frame would roughly triple a one-person folder's analysis.
+- The faces it adds are accurate enough to show. On 240 accepted
+  non-judged faces of the first 300 ARW of `2026-11-07` and the DNG of
+  `2026-02-01`, 26 of the 28 decidable closed readings were closed (12 more
+  were blurred 60 to 120 px faces no one can call), about 26 of 32 closed
+  faces were read closed, and none of the 140 looked at was a non-face
+  (Step 3's 0.8 floor on AF frames keeps those out). Of the 25 frames at gate
+  2 to 4 whose closed count came from a non-judged face alone, 20 were
+  true, 5 undecidable and none false. The labels are the agent's; the
+  user's review of the closed ones is pending.
+- On those sets pass 3 now runs on 252 of 300 ARW frames (37 before) and 37
+  of 146 DNG frames (3 before); its time there is unmeasured. No gate 1
+  frame had a second judged face.
+- Changing the default changes no stored value, so it bumps neither
+  `FACES_VERSION` nor `ALLFACES_VERSION`: the rows at gate 2 to 4 were never
+  at `ALLFACES_VERSION`, so `allfaces_todo` lists them on the folder's next
+  scan. An install that never changed `groupMinFaces` reads the new default;
+  one that set it keeps its number.
+- Source: `docs/plans/_archived/20261128-core-analysis-closeouts/nonmain-eyes.md`
+  and `plan.md` (Step 4).
+
 ### A learned discard score over the stored technical features did not hold on fresh folders (Hit)
 
 The plan trained scores (`LR/T`: logistic regression over the preview's

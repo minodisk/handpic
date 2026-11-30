@@ -620,13 +620,13 @@ mod tests {
         );
         assert_eq!(
             seeded(dir.path(), "low", r#"{"groupMinFaces":1}"#).group_min_faces,
-            5
+            2
         );
         assert_eq!(
             seeded(dir.path(), "odd", r#"{"groupMinFaces":"7"}"#).group_min_faces,
-            5
+            2
         );
-        assert_eq!(seeded(dir.path(), "none", "{}").group_min_faces, 5);
+        assert_eq!(seeded(dir.path(), "none", "{}").group_min_faces, 2);
     }
 
     #[test]
