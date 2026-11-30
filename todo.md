@@ -1,6 +1,18 @@
 # todo
 
 ## Cross-cutting / other
+### App: real-device check of the periodic update check on a release build (periodic-update-check)
+
+#### Background
+
+The `periodic-update-check` feature makes a release build that is not under `--auto` ask the one scheduling rule (`update::auto_checks`) every `CHECK_TICK` (about a minute) while the window stays open, so a long-running window is offered a new release about hourly. Unit tests cover the rule (`update::auto_checks`: debug build, `--auto`, the hourly interval by `updateCheckedAt`, the phase gate `Updates::rests`) and `mise run ci:local` passes. The timer loop in `main.rs` on a real release build was never run: debug builds and every UI test on `TestAppContext` start no timer. Plan: `docs/plans/_archived/20261130-periodic-update-check/plan.md`.
+
+Files: `crates/app/src/main.rs`, `crates/app/src/update.rs`.
+
+#### TODO
+
+- [ ] On any platform (Windows, macOS or Linux), start a release build (a `Package` workflow run's artifact) with `--settings` on a store whose `updateCheckedAt` is about 59 minutes old, and watch `Handpic.log`. Expect no `update: checking` line at launch, then one within about two minutes (two `CHECK_TICK`s), and `updateCheckedAt` updated in the store. Not runnable here: no release build is built on this host.
+
 ### CLI: scale focusbox's default frame for a point with no frame to the grid
 
 #### Background
