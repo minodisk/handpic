@@ -4744,9 +4744,13 @@ impl Handpic {
     }
 
     /// A left release over the strip with no drag started since the press:
-    /// a held press collapses the selection to its file.
+    /// a held press collapses the selection to its file, unless the focus
+    /// moved off that file since the press (a key, a re-listing): then the
+    /// selection stays as it is, holding the current file.
     fn strip_released(&mut self, cx: &mut Context<Self>) {
-        if let Some(path) = self.press_held.take() {
+        if let Some(path) = self.press_held.take()
+            && self.current_path().as_deref() == Some(path.as_str())
+        {
             self.set_selection(selection::single(Some(&path)));
             cx.notify();
         }

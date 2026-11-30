@@ -1487,6 +1487,29 @@ fn a_plain_click_on_a_selected_cell_selects_it_alone() {
 }
 
 #[test]
+fn a_release_after_the_focus_moved_off_the_pressed_cell_keeps_the_selection() {
+    let mut ui = Ui::open();
+    ui.open_folder(&[("a.dng", 1), ("b.dng", 1), ("c.dng", 1)]);
+    ui.update(|view, cx| view.select_all(cx));
+    let at = cell_middle(&mut ui, 1);
+    let left = gpui_kit::MouseButton::Left;
+    let none = gpui_kit::Modifiers::default();
+    ui.cx.simulate_mouse_down(at, left, none);
+    ui.update(|view, cx| view.focus_on(crate::pager::Move::To(2), cx));
+    ui.cx.simulate_mouse_up(at, left, none);
+    let (selected, current) = ui.read(|view| {
+        (
+            view.selection.selected.clone(),
+            view.current_path().expect("a current file"),
+        )
+    });
+    assert!(
+        selected.contains(&current),
+        "the current file left the selection"
+    );
+}
+
+#[test]
 fn a_press_on_the_strips_gutter_moved_out_of_the_window_offers_nothing() {
     let mut ui = Ui::open();
     ui.open_folder(&[("a.dng", 1), ("b.dng", 1), ("c.dng", 1)]);
