@@ -936,6 +936,28 @@ first 300 AF ARW of `2026-11-07`).
   not to its gate count of 7.
 - Source: `docs/plans/_archived/20261128-candidates-floor/measurement.md`.
 
+### A no-AF frame with no judged face counts zero faces, not unknown (Hit)
+
+The 0.6 floor above made `handpic-cli allfaces` print `- - -` on 14 frames
+of `2026-02-01` that had printed `0 0 0`: their whole-image search judged no
+face (none at `FACE_CONFIDENCE`) but found one at 0.6 to 0.8, and since
+`whole_image_cue_rgb` decodes only for a judged face, `other_faces` had a
+candidate to mesh and no pixels.
+
+- Decided: on a frame without an AF point, the other faces are taken only
+  beside a judged face (`scan::counted_whole` gives `other_faces` an empty
+  list otherwise), so such a frame counts `0 0 0`. It matches the gate,
+  which is 0 without a judged face, and costs no decode. A real 0.6 to 0.8
+  face there goes uncounted.
+- Unknown still means a failure: a failed whole-image search, or a failed
+  decode a candidate needed.
+- The AF path is not the same: `af_cue` decodes before it looks for a face,
+  so an AF frame with no judged face still measures its candidates.
+- The app never sees it: pass 3 runs from gate count 2 (`group::MIN`), and
+  the gate of such a frame is 0, so no stored count changed and
+  `ALLFACES_VERSION` stayed.
+- Plan: `docs/plans/_archived/20261128-core-analysis-closeouts/plan.md` (Step 2).
+
 ### A learned discard score over the stored technical features did not hold on fresh folders (Hit)
 
 The plan trained scores (`LR/T`: logistic regression over the preview's
