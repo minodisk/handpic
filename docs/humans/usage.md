@@ -122,7 +122,11 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   for the scan), `Cancel` on a `Sequence JPEG Timestamps…` or import run, the operation that
   just ended for a few seconds, and the failures, each with a close button
   that dismisses it, and `Clear All`. `Escape` or a click elsewhere closes
-  the list.
+  the list. A one-off message, such as how many files a Move to Trash moved
+  or its undo restored, a folder operation's or an import's result, or why
+  an operation was refused (what this guide says the status line shows),
+  appears for a few seconds as a notification at the window's top right,
+  the next one replacing it.
   Hovering a cell's name band shows its color label's name, and hovering a
   cell whose file failed to scan shows the error. While a folder is scanned (`scanning N / M`, then
   `analyzing N / M`, then, on a folder with group photos,
@@ -781,8 +785,9 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
     its EXIF Orientation), `z` 1:1 and the meta pane's **EXIF**
     rows read from the JPEG's Exif. There is no **Maker note** row, no
     sharpness score, and no focus mark or face detection:
-    `f` draws nothing. The notes at the bottom of the meta pane show
-    `JPEG folder: view only` for as long as the folder is open.
+    `f` draws nothing. The filmstrip's header shows a
+    `JPEG folder: view only` badge at its left end for as long as the folder
+    is open.
   - **Order**: always capture time (the sort menu's capture-time order:
     sub-second, then file name, break ties), and a JPEG without Exif or a
     capture time comes last by file name. The sort menu is disabled; the
@@ -1109,7 +1114,7 @@ settings store takes its value over from an earlier install's (see
 | `set_sort` / `set_filter` | Set the strip's order or the filter's checks, as the menus do |
 | `set_panes` / `set_overlays` | Show or hide the panes, or turn the focus mark, focus peaking, the performance graph and the grayscale view on or off |
 | `list_folders` / `open_folder` / `tree_folder` / `reveal` | List the tree's roots or a folder's subfolders, open a folder, expand, collapse or refresh a tree row, and show a folder or photo in the file manager |
-| `get_status` / `wait_for_idle` | What the status row and the pane's notes say, the operation under way or last ended, and a pending preview; or wait until nothing is under way |
+| `get_status` / `wait_for_idle` | What the status row, its task list and the notifications say, the operation under way or last ended, and a pending preview; or wait until nothing is under way |
 | `trash_photos` | Move the given photos, or the selection, to the Trash, or delete them permanently |
 | `rewrite_sidecars` / `delete_sidecars` / `sequence_timestamps` / `import_folder` / `rename_by_capture_date` / `rename_folder` | The folder tree's operations of those names |
 | `cancel_operation` | What the dialog's `Cancel` does, or stop a sequencing or import run |
@@ -1275,9 +1280,10 @@ version exists.
   failed with the reason. A failed check or download leaves Handpic as it
   was; press `Check for Updates` to try again.
 - **Without asking**: when a newer version is offered, Handpic downloads,
-  verifies and installs it on its own, then waits for a restart. The pane's
-  notes and the `Updates` page say so, and `Restart Now` on that page
-  restarts into the new version. Nothing restarts by itself, and a restart
+  verifies and installs it on its own, then waits for a restart. A
+  notification at the window's top right, which stays until you close it,
+  and the `Updates` page say so, and `Restart Now` on either restarts into
+  the new version. Nothing restarts by itself, and a restart
   quits as any quit does, so every judgment is in its sidecar before the
   new version starts.
 - **By how it was installed**:

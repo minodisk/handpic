@@ -1604,8 +1604,9 @@ the deferred open, a listing (`Resync::busy` with no scan pass and no run in
 flight), the scan pass as the status line names it (`scan::Status::pass`,
 `scanning` or `analyzing` with done / total), a run in flight
 (`IdleGate::in_flight`), the status line's text (`status()`), the notes
-(`pane_notes`, of which the meta pane draws the view-only note, the step
-note and the restart notice) and the error lines (`pane_errors`, the task
+(`pane_notes`, of which the strip header's badge shows the view-only note
+and toasts the step note and the restart notice; the meta pane draws none)
+and the error lines (`pane_errors`, the task
 popover's failures less the dismissed ones), and the `operation` (`operation_of`): the
 trash dialog asking (`awaiting_confirmation`, with its line), an operation
 the gate holds (`held_for_scan`, by its label), the run, undo or redo out
@@ -1693,7 +1694,7 @@ for a run the user started, and `import_started` keeps it rather than taking
 the empty dialog slot; the run still opens its first destination folder, and
 the OS notification still fires only while the window is not active.
 `get_status` reports it `running` with the copied files' done / total
-(`import_progress`) and `finished` with the pane's result line
+(`import_progress`) and `finished` with the result line
 (`import::done_status`); `cancel_operation` stops it with its dialog shown or
 aside (`dismiss_folder_dialog` on `import_running`, the Cancel's flag).
 `Rename by Capture Date…` names the folder by the tree's spelling when the
@@ -4570,13 +4571,46 @@ not a modal: it drops no key and does not join `companion::Busy`.
   redraw never loses a different line; the others set to `None`), and
   `Clear All` clears all four, so `get_status.errors` drops what the user
   dismissed. A source that fails again comes back.
-- The meta pane no longer draws the trash run's progress, a folder
-  operation's note, the waiting note, the import's note or the error lines;
-  it keeps the view-only note, the step note and the update's restart
-  notice until Step 3 of `docs/plans/20261128-task-indicators` moves those.
+- The meta pane draws no note and no error line: the running and waiting
+  notes are the indicators' and the popover's, the failures the popover's,
+  and the rest are toasts or the view-only badge (see "One-off results are
+  toasts, and a view-only folder a badge in the strip header").
   `pane_notes` and `pane_errors` stay `get_status`'s source.
 - No emoji or glyph character: every mark is a Lucide icon from
   `icons.rs`.
+
+### One-off results are toasts, and a view-only folder a badge in the strip header (Inferred)
+
+- Every `step_note` assignment that sets a note goes through
+  `set_step_note`, which keeps the note for `get_status` and pushes it as an
+  in-app gpui-component `Notification` (`toast`): one style, refusals
+  included, no severity, under the fixed id `StepNote` so the next note
+  replaces a toast still shown, autohidden after the component's 5 s. The
+  clears still assign `None` and push nothing. An import's result
+  (`import::done_status`) is pushed the same way from `import_ran`, besides
+  the system-only notification posted while the window is inactive.
+- The push goes through the view's stored `AnyWindowHandle` in a
+  `cx.defer`, as the import's OS notification does, since most sites have
+  no `Window`. `gate_request` and `cancel_pending_rename` take a `cx` for it.
+- The update's restart notice is `toast_restart`, called after every
+  `update_message`: once `Updates::restart_toast` gives a text (the Updates
+  page's `status_text` while `shows_restart`, shorter than `notice`, which
+  points at the settings), it pushes a sticky notification (an action
+  makes the component's toast not autohide) under the id `RestartNotice`
+  with a primary `Restart Now` button running `restart_now`, the Updates
+  page's path. `restart_toasted` keeps it to one push, as an installed
+  update stays ready until the restart; its close button leaves the
+  Updates page's button.
+- The component mounts its notification layer itself, after the dialog
+  layer in `Root`'s window layers, at the window's top right with the top
+  margin `TITLE_BAR_HEIGHT` + 16 px, so a toast shows over the settings
+  layer and an open dialog, under none of them. A push takes no focus (the
+  list's focus handle is only a tab stop), so neither `--auto` nor the UI
+  tests' keys are affected. Not yet seen on screen.
+- `view_only_badge` gives `viewonly::VIEW_ONLY_NOTE` while the folder is
+  view-only; `strip_header` draws it at the header's left end as a small
+  outline secondary `Tag`, the Sort and Filter buttons kept at the right.
+  No emoji or glyph character in either.
 
 ### The status row is gpui-component's `StatusBar` with its defaults (Inferred)
 
@@ -5931,8 +5965,8 @@ listing itself ran has no scan yet; `opened` cancels the scan it starts when
   trash or delete waits for it.
 - Rule: a folder open discards a held run; a held run that drains while a
   dialog is asking is dropped, as the Tauri closure checked `trashFlow.busy`.
-- Rule: the run's result goes to the pane: `trashed_status` in the
-  `step_note` line (the Tauri `note`), each failure through `write_failed`
+- Rule: the run's result: `trashed_status` as the `step_note` (the Tauri
+  `note`, a toast and `get_status`'s note), each failure through `write_failed`
   (`<name>: could not move to the Trash: <message>`), kept apart from the
   judgment write failures and the folder operations' in `trash::Failures` by
   their `Origin`: the next trash-family run's start (`run_trash`,
@@ -6386,7 +6420,8 @@ selection; `rename.rs` is the pure part (`commit`, `edit_outcome`,
   `cx.defer`, since the run's task has no `Window`: the active check
   (`is_window_active`) and the post happen in the same window update.
 - It goes through gpui-component's `push_notification` with `.system()`
-  only: no in-app toast, since the status line already shows the result.
+  only; the result's in-app toast is a separate push (`toast`) under its
+  own id.
   The component's response handler, which `gpui_component::init` installs
   as the one global handler, activates the app and this window on a click;
   do not call `cx.on_system_notification_response` again, it would replace

@@ -73,6 +73,41 @@
   and `a_dismissed_failure_leaves_the_popover_and_get_status` are verified by
   the PR's GitHub checks.
 
+## Step 3
+
+- gpui-component 0.9.1's `Notification` carries one action button through
+  `.action(|note, window, cx| -> Button)`, which also turns the toast's
+  autohide off, so the restart toast is sticky by having its `Restart Now`;
+  the component's own close button (shown on hover) closes it. A plain
+  toast autohides after a fixed 5 s.
+- The component mounts the notification layer itself (`Root`'s window
+  layers, after the dialog layer), top right with a top margin of
+  `TITLE_BAR_HEIGHT` + 16 px, so no app code draws it. A push does not take
+  focus (the list's focus handle is only a tab stop).
+- `Updates::notice` points at the settings page ("... with Restart Now on
+  the Updates page of the settings"), which reads oddly beside its own
+  button, so the toast uses the shorter `status_text` through
+  `Updates::restart_toast`; `notice` stays `get_status`'s note.
+- Two `step_note` sites had no `cx`: `gate_request` (called from three
+  places) and `cancel_pending_rename`. Both now take one.
+- The import's result (`folderops.imported`) is not a `step_note` (it is
+  already in `pane_notes` through `import_note`), so `import_ran` pushes it
+  through the same `toast` directly, beside the system-only notification.
+- Nothing was measured on screen: where the toast sits against the title
+  bar, the settings layer and an open dialog is read from the component's
+  source, not a screenshot (no local build on this host). Recorded below as
+  a pending manual check.
+- `usage.md` calls the step note's messages "the status line" in many
+  places (a Tauri-era wording; the status row's text never held them).
+  Rather than reword each, one sentence in the Filmstrip entry says those
+  one-off messages appear as notifications.
+- Local checks: only `mise run fmt` ran; `mise run ci:local` and cargo
+  builds were skipped per the user's standing rule (CI on GitHub Actions).
+  Compile, clippy, the `update.rs` unit tests and the UI tests
+  `a_jpeg_folder_shows_the_view_only_badge_and_reports_its_note` and the
+  extended `a_refused_folder_rename_fills_the_ring_again` /
+  `opening_a_folder_lists_its_files` are verified by the PR's GitHub checks.
+
 ## Deferred issues (todo candidates)
 
 - Pending manual check (Step 1 of `docs/plans/20261128-task-indicators`,
@@ -110,3 +145,33 @@
   read-only medium or another way to cause a write failure, the MCP
   `screenshot` / `get_status` tools or the user's eye, and pointer clicks
   and hovers. The step's checkbox was ticked on the automated criteria.
+- Pending manual check (Step 3 of `docs/plans/20261128-task-indicators`,
+  the toasts and the view-only badge, `crates/app/src/main.rs`
+  `set_step_note` / `toast` / `toast_restart` / `strip_header`): on
+  Windows 11 (any desktop platform), move a file to the Trash, undo it and
+  rename a folder to a taken name. Expected: each result shows as a toast at
+  the window's top right, below the title bar (not over it), and leaves
+  after about 5 s, a newer one replacing an older; the meta pane shows no
+  note at all. Open the settings and a Move to Trash dialog while a toast is
+  up: judge whether the toast over them is acceptable. Open a JPEG-only
+  folder: a `JPEG folder: view only` tag sits at the left end of the strip's
+  header, the Sort / Filter buttons still at the right. For the restart
+  toast, run a test-feed build (`HANDPIC_UPDATE_TEST_REPO`) that installs
+  an update: one sticky toast with `Restart Now` appears once, its button
+  restarts as the Updates page's does, and its close (hover) removes it.
+  Needs a debug or release build of `crates/app`, a folder of RAW files and
+  one of JPEGs, a test release in a scratch repository for the restart
+  toast, the MCP `screenshot` tool or the user's eye, and pointer clicks and
+  hovers. The step's checkbox was ticked on the automated criteria.
+- Stale doc comments that still say "the pane's notes" for lines the meta
+  pane no longer draws (Steps 2 and 3 of `docs/plans/20261128-task-indicators`):
+  `crates/app/src/folderops.rs` (the two "pane's notes keyed by the
+  folder" comments), `crates/app/src/import.rs` (`/// The pane's notes word
+  a run's failure`), `crates/app/src/main.rs` (`outputs_failure`'s "in the
+  pane's notes"), `crates/app/src/scan.rs` ("for the pane's notes") and
+  `crates/app/src/trash.rs` ("What the pane's notes say"); they now go to
+  the task popover's failures and `get_status`.
+- `docs/humans/usage.md` / `usage.ja.md` say "the status line shows" for
+  the one-off messages that are now toasts (Move to Trash, undo, folder
+  operations, refusals), a Tauri-era wording; Step 3 added one sentence
+  explaining it instead of rewording each passage.

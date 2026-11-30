@@ -186,7 +186,7 @@ Taken from the planner's open questions, each with the recommended option:
       else a plain `div` track.
     - Check `companion.rs`'s `Coverage` table and its test for whether the
       popover's actions need an entry.
-- [ ] Step 3: Toasts for the step note and the restart notice, the
+- [x] Step 3: Toasts for the step note and the restart notice, the
       view-only badge, and the meta pane's notes area removed
   - Done when:
     - A one-off result that today sets `step_note` (a trash run's result,
@@ -230,3 +230,4 @@ Taken from the planner's open questions, each with the recommended option:
 
 (2026-11-28) Step 1 complete
 (2026-11-30) Step 2 complete
+(2026-11-30) Step 3 complete
