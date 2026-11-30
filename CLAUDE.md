@@ -251,7 +251,9 @@ window controls and drag work under a dialog) in place of the OS title bar, and
 updater's 32-byte zipsign verifying key that `mise run app:keygen` writes
 (its private key kept by the user outside the repository), and `test/`, a
 checked-in test key pair no released build trusts; `vendor/gpui-pre-windows/`
-holds the crates.io `gpui-pre-windows` 0.3.12 package, unmodified, which
+holds the crates.io `gpui-pre-windows` 0.3.12 package with zed#66635's
+drag-out applied to `src/events.rs` and `src/window.rs` (the Windows window
+implements `can_start_external_drag` / `start_external_drag`), which
 `[patch.crates-io]` builds in its place (see `docs/agents/app.md`);
 `.github/workflows/package.yml` (`Package`, dispatched by hand or called by
 `release.yml` through `workflow_call`) builds the
