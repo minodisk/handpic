@@ -13,18 +13,6 @@ Files: `crates/cli/src/main.rs`.
 
 - [ ] Scale the default frame of `focusbox` to the point's grid (for example a fraction of the grid's width) so a point with no frame draws a small box on any grid
 
-### Core: the AF path's sharpness luma covers the whole frame though the score reads only its window
-
-#### Background
-
-af-luma-reuse (`FACES_VERSION` 17) scores a file with a trusted AF point on the luma of the cue's RGB decode. The measurement (`docs/plans/_archived/20261128-af-luma-reuse/luma-reuse.md`, "Saving per file") showed the full-frame `candidate::luma` takes a median 3.1 ms of the 6.4 ms grayscale decode it replaced on a 1616x1080 ARW preview, and much more on a 4416x2944 RAF preview. `sharpness::laplacian_variance` reads only the window's pixels, so a luma of just the score's window (paths 0 and 1, and path 2's eye window) would give bit-identical scores. That needs no ranking check and no `FACES_VERSION` bump, and saves about 3 ms more per ARW file.
-
-Files: `crates/core/src/scan.rs` (`score_rgb`), `crates/core/src/sharpness.rs` (`score_gray`, `window_at`), `crates/core/src/candidate.rs` (`luma`).
-
-#### TODO
-
-- [ ] Compute the luma over the score's window only, check the scores are bit-identical to the full-frame luma on a handful of files (ARW and one larger preview), and update the docs that quote the saving, including one sentence in the `FACES_VERSION` 13/17 paragraph of `docs/agents/shared-crates.md` saying the luma is windowed.
-
 ### App: real-device Ctrl+C and window check of the app:watch task
 
 #### Background
