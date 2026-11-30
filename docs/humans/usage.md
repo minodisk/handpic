@@ -1254,8 +1254,9 @@ A packaged copy of Handpic updates itself from the project's releases on
 GitHub. A copy built from source is not updated: it only says when a newer
 version exists.
 
-- **When it checks**: at launch, at most once an hour (the time of the last
-  check is kept with the settings), and whenever you press
+- **When it checks**: at launch and then about every hour while Handpic
+  stays open, at most once an hour either way (the time of the last check is
+  kept with the settings), and whenever you press
   `Check for Updates` on the settings' `Updates` page. The page shows the
   running version, how this copy was installed, and where the update stands:
   checking, downloading with its percentage, verifying, ready to restart, or

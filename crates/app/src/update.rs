@@ -1,4 +1,5 @@
-//! The update flow, kept pure: the launch check's throttle, the phases of
+//! The update flow, kept pure: the automatic check's rule (at launch and
+//! on every `CHECK_TICK` while the app runs), the phases of
 //! one check and the install it leads to, the Updates page's texts and
 //! buttons per install kind, and the state `get_status` reports. The window
 //! runs the engine's `update::check` and `update::install` on a thread of
@@ -8,6 +9,7 @@
 //! which the quit runs (`Staged`); a `.app` install's is its bundle swapped.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use handpic_engine::update::{InstallKind, Offer};
 use serde_json::{Value, json};
@@ -28,9 +30,19 @@ pub fn due(last: Option<u64>, now: u64) -> bool {
     last.is_none_or(|last| now < last || now - last >= CHECK_INTERVAL_SECS)
 }
 
-/// Whether the launch checks: a release build, not under `--auto`, and due.
-pub fn launch_checks(release_build: bool, auto: bool, last: Option<u64>, now: u64) -> bool {
-    release_build && !auto && due(last, now)
+/// How often a running app asks `auto_checks`; the wall clock decides.
+pub const CHECK_TICK: Duration = Duration::from_secs(60);
+
+/// Whether the automatic check runs, at launch or on a tick: a release
+/// build, not under `--auto`, the flow at rest (`Updates::rests`) and due.
+pub fn auto_checks(
+    release_build: bool,
+    auto: bool,
+    updates: &Updates,
+    last: Option<u64>,
+    now: u64,
+) -> bool {
+    release_build && !auto && updates.rests() && due(last, now)
 }
 
 /// Whether the app installs an update itself for `kind`. The others get the
@@ -156,6 +168,12 @@ impl Updates {
     /// installed that waits for the restart.
     pub fn can_check(&self) -> bool {
         !self.busy() && self.installed.is_none()
+    }
+
+    /// Nothing under way, offered or installed: idle, or failed and so
+    /// retried. The automatic check's gate; the button's is `can_check`.
+    pub fn rests(&self) -> bool {
+        matches!(self.phase, Phase::Idle | Phase::Failed(_)) && self.installed.is_none()
     }
 
     /// A check starts, `false` when one may not now.
@@ -377,15 +395,70 @@ mod tests {
     }
 
     #[test]
-    fn the_launch_checks_at_most_hourly_in_a_release_build_without_auto() {
+    fn the_automatic_check_runs_at_most_hourly_in_a_release_build_without_auto() {
         assert!(due(None, 10));
         assert!(!due(Some(1000), 1000 + CHECK_INTERVAL_SECS - 1));
         assert!(due(Some(1000), 1000 + CHECK_INTERVAL_SECS));
         assert!(due(Some(1000), 999));
-        assert!(launch_checks(true, false, None, 10));
-        assert!(!launch_checks(false, false, None, 10));
-        assert!(!launch_checks(true, true, None, 10));
-        assert!(!launch_checks(true, false, Some(10), 11));
+        let idle = Updates::new("1.0.0", InstallKind::Portable, None);
+        assert!(auto_checks(true, false, &idle, None, 10));
+        assert!(!auto_checks(false, false, &idle, None, 10));
+        assert!(!auto_checks(true, true, &idle, None, 10));
+        assert!(!auto_checks(
+            true,
+            false,
+            &idle,
+            Some(1000),
+            1000 + CHECK_INTERVAL_SECS - 1
+        ));
+        assert!(auto_checks(
+            true,
+            false,
+            &idle,
+            Some(1000),
+            1000 + CHECK_INTERVAL_SECS
+        ));
+        assert!(auto_checks(true, false, &idle, Some(1000), 999));
+    }
+
+    #[test]
+    fn the_automatic_check_runs_only_from_idle_or_failed_with_nothing_installed() {
+        let due_now = |updates: &Updates| auto_checks(true, false, updates, None, 10);
+        let idle = Updates::new("1.0.0", InstallKind::Portable, None);
+        assert!(due_now(&idle));
+
+        let checking_now = checking(InstallKind::Portable);
+        assert!(!due_now(&checking_now));
+
+        let mut failed = checking(InstallKind::Portable);
+        failed.apply(Message::Checked(Err("offline".into())));
+        assert!(matches!(failed.phase(), Phase::Failed(_)));
+        assert!(due_now(&failed));
+
+        let mut available = checking(InstallKind::Deb);
+        available.apply(Message::Checked(Ok(Some(offer("1.1.0")))));
+        assert!(matches!(available.phase(), Phase::Available(_)));
+        assert!(!due_now(&available));
+        assert!(available.can_check());
+
+        let mut downloading = checking(InstallKind::Portable);
+        downloading.apply(Message::Checked(Ok(Some(offer("1.1.0")))));
+        assert!(matches!(downloading.phase(), Phase::Downloading { .. }));
+        assert!(!due_now(&downloading));
+
+        let mut verifying = downloading.clone();
+        verifying.apply(Message::Progress(10, Some(10)));
+        assert!(matches!(verifying.phase(), Phase::Verifying(_)));
+        assert!(!due_now(&verifying));
+
+        let mut installed = verifying.clone();
+        installed.apply(Message::Installed(Ok(())));
+        assert!(matches!(installed.phase(), Phase::ReadyToRestart(_)));
+        assert!(!due_now(&installed));
+
+        let mut installed_then_failed = installed.clone();
+        installed_then_failed.phase = Phase::Failed("later".into());
+        assert!(!due_now(&installed_then_failed));
     }
 
     #[test]

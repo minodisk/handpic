@@ -71,7 +71,7 @@ pub struct Settings {
     /// The theme and its mode (`theme`); the Appearance tab writes it back.
     pub theme: theme::Setting,
     /// The last automatic update check, in Unix seconds
-    /// (`update::LAST_CHECK_KEY`); the launch's check writes it.
+    /// (`update::LAST_CHECK_KEY`); the automatic check writes it.
     pub update_checked_at: Option<u64>,
     /// The writes to the store the values came from; a no-op when it did not
     /// open.

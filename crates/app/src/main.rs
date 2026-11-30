@@ -936,11 +936,25 @@ impl Handpic {
         )
         .detach();
         cx.spawn(async move |this, cx| {
-            this.update(cx, |this, cx| {
+            let Ok(ticks) = this.update(cx, |this, cx| {
                 this.sync_updates(cx);
-                this.launch_update_check(cx);
-            })
-            .ok();
+                this.auto_update_check(cx);
+                !cfg!(debug_assertions) && this.remember
+            }) else {
+                return;
+            };
+            if !ticks {
+                return;
+            }
+            loop {
+                cx.background_executor().timer(update::CHECK_TICK).await;
+                if this
+                    .update(cx, |this, cx| this.auto_update_check(cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
         })
         .detach();
         let update_source = Arc::new(handpic_engine::update::source());
@@ -2723,14 +2737,16 @@ impl Handpic {
             .update(cx, |view, cx| view.show_updates(updates, cx));
     }
 
-    /// The launch's check: a release build, not under `--auto`, at most once
-    /// an hour, the time written to the store first so a failed check is not
-    /// repeated at every launch either.
-    fn launch_update_check(&mut self, cx: &mut Context<Self>) {
+    /// The automatic check, at launch and on every tick: a release build,
+    /// not under `--auto`, the flow at rest, at most once an hour, the time
+    /// written to the store first so a failed check is not repeated at every
+    /// launch or tick either.
+    fn auto_update_check(&mut self, cx: &mut Context<Self>) {
         let now = index::now_secs().max(0) as u64;
-        if !update::launch_checks(
+        if !update::auto_checks(
             !cfg!(debug_assertions),
             !self.remember,
+            &self.updates,
             self.settings.update_checked_at,
             now,
         ) {
