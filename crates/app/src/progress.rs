@@ -1,9 +1,13 @@
 //! The status row's task indicators: every running task in a fixed kind
-//! order (`tasks`), the slot each kind's indicator takes (`slots`), and how
+//! order (`tasks`), the slot each kind's indicator takes (`slots`), how
 //! full a counted one's circle is, a port of `progress.ts`'s
-//! `progressWidth`.
+//! `progressWidth`, and the task popover's model: its open state (`Popover`),
+//! a finished task lingering in its list (`Ended`) and the failure lines with
+//! the source a dismiss clears (`failures`).
 
-use crate::{icons, import, sequence, trash};
+use std::time::{Duration, Instant};
+
+use crate::{cache, icons, import, sequence, trash};
 
 /// A task's kind, one status row slot each, in the slots' order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,14 +40,29 @@ pub enum Amount {
     Unknown,
 }
 
-/// One running task: its kind, its name, how far it got and its tooltip's
-/// one line.
+/// One running task: its kind, its name, how far it got, its tooltip's
+/// one line, whether the popover offers its Cancel (a sequencing or import
+/// run) and whether the idle gate holds it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
     pub kind: Kind,
     pub label: String,
     pub amount: Amount,
     pub tip: String,
+    pub cancel: bool,
+    pub waiting: bool,
+}
+
+impl Task {
+    /// The popover's count beside its bar: `done/total`, `waiting` for a held
+    /// operation, else nothing.
+    pub fn count(&self) -> String {
+        match self.amount {
+            Amount::Counted { done, total } => format!("{done}/{total}"),
+            Amount::Unknown if self.waiting => "waiting".to_owned(),
+            Amount::Unknown => String::new(),
+        }
+    }
 }
 
 /// A folder operation's run.
@@ -98,6 +117,8 @@ pub fn tasks(sources: Sources) -> Vec<Task> {
             label: "Scan".to_owned(),
             amount: counted(done, total),
             tip: format!("{name} {done}/{total}"),
+            cancel: false,
+            waiting: false,
         });
     }
     let held = |kind: Kind| {
@@ -109,6 +130,8 @@ pub fn tasks(sources: Sources) -> Vec<Task> {
                 label: label.to_owned(),
                 amount: Amount::Unknown,
                 tip: format!("{label}: waiting for the scan to finish"),
+                cancel: false,
+                waiting: true,
             })
     };
     if let Some((label, mode, done, total)) = sources.trash {
@@ -117,6 +140,8 @@ pub fn tasks(sources: Sources) -> Vec<Task> {
             label: label.to_owned(),
             amount: counted(done, total),
             tip: trash::progress_status(mode, done, total),
+            cancel: false,
+            waiting: false,
         });
     }
     if let Some((label, done, total)) = sources.undo {
@@ -125,6 +150,8 @@ pub fn tasks(sources: Sources) -> Vec<Task> {
             label: label.to_owned(),
             amount: counted(done, total),
             tip: format!("{label} {done} / {total}"),
+            cancel: false,
+            waiting: false,
         });
     }
     tasks.extend(held(Kind::Trash));
@@ -138,6 +165,8 @@ pub fn tasks(sources: Sources) -> Vec<Task> {
                 FolderRun::Import => import::progress_status(done, total),
                 FolderRun::Sidecars(label) => format!("{label} {done} / {total}"),
             },
+            cancel: matches!(run, FolderRun::Sequence | FolderRun::Import),
+            waiting: false,
         });
     }
     if sources.folder.is_none()
@@ -148,6 +177,8 @@ pub fn tasks(sources: Sources) -> Vec<Task> {
             label: label.to_owned(),
             amount: Amount::Unknown,
             tip: format!("{label}\u{2026}"),
+            cancel: false,
+            waiting: false,
         });
     }
     tasks.extend(held(Kind::Folder));
@@ -160,6 +191,8 @@ pub fn tasks(sources: Sources) -> Vec<Task> {
                 None => Amount::Unknown,
             },
             tip: text,
+            cancel: false,
+            waiting: false,
         });
     }
     tasks
@@ -169,6 +202,137 @@ pub fn tasks(sources: Sources) -> Vec<Task> {
 /// empty slot keeping its place.
 pub fn slots(tasks: &[Task]) -> [(Kind, Option<&Task>); 4] {
     KINDS.map(|kind| (kind, tasks.iter().find(|task| task.kind == kind)))
+}
+
+/// How long a finished task stays in the popover's list.
+pub const LINGER: Duration = Duration::from_secs(5);
+
+/// The operation that last came back, which the popover lists until `LINGER`
+/// after `at`: its name, the message `get_status` reports for it and whether
+/// it failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ended {
+    pub label: &'static str,
+    pub text: String,
+    pub failed: bool,
+    pub at: Instant,
+}
+
+impl Ended {
+    /// The ended operation `label`, unless it is a cache clear, which keeps to
+    /// its settings page.
+    pub fn of(
+        label: &'static str,
+        text: Option<String>,
+        failed: bool,
+        at: Instant,
+    ) -> Option<Self> {
+        (label != cache::CLEAR_LABEL).then(|| Ended {
+            label,
+            text: text.unwrap_or_default(),
+            failed,
+            at,
+        })
+    }
+
+    /// When it leaves the list.
+    pub fn gone_at(&self) -> Instant {
+        self.at + LINGER
+    }
+
+    /// Whether it is still listed at `now`.
+    pub fn lingers(&self, now: Instant) -> bool {
+        now < self.gone_at()
+    }
+}
+
+/// Where a failure line comes from, which its dismiss clears: one of the
+/// folder's sidecar read errors, the export listing's failure, the tree's
+/// note, or one of the write and trash failures.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Note(usize),
+    Outputs,
+    Tree,
+    Write(usize),
+}
+
+/// One failure line and its source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    pub source: Source,
+    pub text: String,
+}
+
+/// Every failure line, as `get_status` reports them: the notes, the export
+/// listing's failure, the tree's note, then the write lines.
+pub fn failures(
+    notes: &[String],
+    outputs: Option<&str>,
+    tree: Option<&str>,
+    writes: Vec<String>,
+) -> Vec<Failure> {
+    let line = |source, text: &str| Failure {
+        source,
+        text: text.to_owned(),
+    };
+    notes
+        .iter()
+        .enumerate()
+        .map(|(at, note)| line(Source::Note(at), note))
+        .chain(outputs.map(|text| line(Source::Outputs, text)))
+        .chain(tree.map(|text| line(Source::Tree, text)))
+        .chain(
+            writes
+                .iter()
+                .enumerate()
+                .map(|(at, text)| line(Source::Write(at), text)),
+        )
+        .collect()
+}
+
+/// The failure slot's tooltip.
+pub fn failure_tip(count: usize) -> String {
+    match count {
+        1 => "1 failure".to_owned(),
+        n => format!("{n} failures"),
+    }
+}
+
+/// Whether the task popover is open. A press outside it closes it; the press
+/// that did is remembered, so the same press reaching an indicator does not
+/// open it again (as `menu::Menus`).
+#[derive(Debug, Default)]
+pub struct Popover {
+    open: bool,
+    dismissed: Option<(f32, f32)>,
+}
+
+impl Popover {
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// A press on an indicator at `at`: open it, unless that same press just
+    /// closed it.
+    pub fn toggle(&mut self, at: (f32, f32)) {
+        let closed_by_this_press = self.dismissed.take() == Some(at);
+        self.open = !closed_by_this_press && !self.open;
+    }
+
+    /// A press at `at` outside the popover.
+    pub fn dismiss(&mut self, at: (f32, f32)) {
+        if self.open {
+            self.open = false;
+            self.dismissed = Some(at);
+        }
+    }
+
+    /// Escape. Whether it was open.
+    pub fn close(&mut self) -> bool {
+        self.dismissed = None;
+        std::mem::take(&mut self.open)
+    }
 }
 
 /// The indicator's share of the track: 0 while nothing is counted, never
@@ -223,6 +387,8 @@ mod tests {
                 label: "Scan".into(),
                 amount: Amount::Counted { done: 3, total: 10 },
                 tip: "analyzing 3/10".into(),
+                cancel: false,
+                waiting: false,
             }]
         );
     }
@@ -396,5 +562,130 @@ mod tests {
             assert_eq!(tasks[0].amount, Amount::Unknown);
             assert_eq!(tasks[0].tip, format!("{label}\u{2026}"));
         }
+    }
+
+    #[test]
+    fn only_a_sequencing_or_import_run_is_cancellable() {
+        for (run, cancel) in [
+            (FolderRun::Sequence, true),
+            (FolderRun::Import, true),
+            (FolderRun::Sidecars("Delete Sidecars"), false),
+        ] {
+            let tasks = tasks(Sources {
+                folder: Some((run, 0, 1)),
+                ..Sources::default()
+            });
+            assert_eq!(tasks[0].cancel, cancel, "{run:?}");
+        }
+        let tasks = tasks(Sources {
+            scan: Some(("scanning", 0, 1)),
+            trash: Some(("Move to Trash", trash::Mode::Trash, 0, 1)),
+            undo: Some(("Undo Move to Trash", 0, 1)),
+            folder_uncounted: Some(rename::LABEL),
+            held: Some((Kind::Folder, sequence::LABEL)),
+            update: Some((None, String::new())),
+            ..Sources::default()
+        });
+        assert_eq!(tasks.len(), 6);
+        assert!(tasks.iter().all(|task| !task.cancel));
+    }
+
+    #[test]
+    fn the_count_is_done_over_total_waiting_for_a_held_one_else_empty() {
+        let mut tasks = tasks(Sources {
+            scan: Some(("scanning", 2, 9)),
+            held: Some((Kind::Trash, "Move to Trash")),
+            folder_uncounted: Some(rename::LABEL),
+            ..Sources::default()
+        });
+        assert!(tasks[1].waiting);
+        assert!(!tasks[0].waiting && !tasks[2].waiting);
+        assert_eq!(
+            tasks.drain(..).map(|task| task.count()).collect::<Vec<_>>(),
+            ["2/9", "waiting", ""]
+        );
+    }
+
+    #[test]
+    fn an_ended_task_lingers_until_its_time_is_up() {
+        let at = Instant::now();
+        let ended = Ended::of(import::LABEL, Some("Imported 3 files".into()), false, at).unwrap();
+        assert_eq!(ended.text, "Imported 3 files");
+        assert!(ended.lingers(at));
+        assert!(ended.lingers(at + LINGER - Duration::from_millis(1)));
+        assert!(!ended.lingers(at + LINGER));
+        assert!(!ended.lingers(at + LINGER * 2));
+        assert_eq!(ended.gone_at(), at + LINGER);
+    }
+
+    #[test]
+    fn a_cache_clear_does_not_end_in_the_list() {
+        let at = Instant::now();
+        assert_eq!(Ended::of(cache::CLEAR_LABEL, None, false, at), None);
+        let failed = Ended::of(rename::LABEL, None, true, at).unwrap();
+        assert!(failed.failed);
+        assert_eq!(failed.text, "");
+    }
+
+    #[test]
+    fn the_failures_keep_get_status_order_and_name_their_sources() {
+        let notes = ["a.xmp: bad".to_owned(), "b.xmp: bad".to_owned()];
+        let lines = failures(
+            &notes,
+            Some("Output unreadable"),
+            Some("tree failed"),
+            vec!["c.arw: store failed".into()],
+        );
+        assert_eq!(
+            lines
+                .iter()
+                .map(|line| (line.source, line.text.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (Source::Note(0), "a.xmp: bad"),
+                (Source::Note(1), "b.xmp: bad"),
+                (Source::Outputs, "Output unreadable"),
+                (Source::Tree, "tree failed"),
+                (Source::Write(0), "c.arw: store failed"),
+            ]
+        );
+        assert!(failures(&[], None, None, Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn the_failure_tip_counts_them() {
+        assert_eq!(failure_tip(1), "1 failure");
+        assert_eq!(failure_tip(3), "3 failures");
+    }
+
+    #[test]
+    fn the_popover_toggles_and_the_press_that_closed_it_does_not_reopen_it() {
+        let mut popover = Popover::default();
+        assert!(!popover.is_open());
+        popover.toggle((5., 5.));
+        assert!(popover.is_open());
+        popover.dismiss((5., 5.));
+        assert!(!popover.is_open());
+        popover.toggle((5., 5.));
+        assert!(!popover.is_open());
+        popover.toggle((5., 5.));
+        assert!(popover.is_open());
+        popover.dismiss((90., 5.));
+        popover.toggle((6., 5.));
+        assert!(popover.is_open());
+        popover.toggle((6., 5.));
+        assert!(!popover.is_open());
+    }
+
+    #[test]
+    fn escape_closes_the_popover() {
+        let mut popover = Popover::default();
+        assert!(!popover.close());
+        popover.toggle((0., 0.));
+        assert!(popover.close());
+        assert!(!popover.is_open());
+        popover.dismiss((1., 1.));
+        popover.toggle((1., 1.));
+        assert!(popover.is_open());
     }
 }

@@ -124,7 +124,7 @@ Taken from the planner's open questions, each with the recommended option:
       legible; if not put it beside the circle.
     - The tooltip follows the existing uses of gpui-component `Tooltip` in
       `main.rs` (`settings_button`, the strip's tip regions).
-- [ ] Step 2: The task popover, the failure indicator, and the meta pane
+- [x] Step 2: The task popover, the failure indicator, and the meta pane
       stops drawing running notes and errors
   - Done when:
     - Clicking any indicator opens one popover, drawn `deferred` /

@@ -105,7 +105,7 @@ use gpui_kit::component::{
     kbd::Kbd,
     list::ListItem,
     menu::{PopupMenu, PopupMenuItem},
-    progress::ProgressCircle,
+    progress::{Progress, ProgressCircle},
     resizable::{HandleEdge, ResizeHandle, resize_handle},
     scroll::ScrollableElement,
     status_bar::StatusBar,
@@ -585,13 +585,21 @@ struct Handpic {
     /// The judgments and `seen` membership of the files a Move to Trash
     /// took, kept for an undo landing before the re-listing reads them back.
     trashed_state: HashMap<String, (Option<State>, bool)>,
-    /// How far the run in flight got, `(mode, done, total)`, in the pane's
-    /// notes and the progress circle.
+    /// How far the run in flight got, `(mode, done, total)`, in the task
+    /// indicators and popover.
     trashing: Option<(trash::Mode, usize, usize)>,
     /// The label of the run, undo or redo out, for `get_status`.
     running_op: Option<&'static str>,
     /// The last run, undo or redo to come back, for `get_status`.
     last_op: Option<companion::Operation>,
+    /// The last operation to come back, which the task popover lists for a
+    /// while, and the end of the linger the view last set a redraw for.
+    ended: Option<progress::Ended>,
+    linger_redraw: Option<Instant>,
+    /// The task popover over the status row's indicators, and its list's
+    /// scroll.
+    task_popover: progress::Popover,
+    task_scroll: ScrollHandle,
     /// The destructive operation an MCP preview returned the id of, and the
     /// next id.
     mcp_pending: Option<companion::Pending>,
@@ -1092,6 +1100,10 @@ impl Handpic {
             trashing: None,
             running_op: None,
             last_op: None,
+            ended: None,
+            linger_redraw: None,
+            task_popover: progress::Popover::default(),
+            task_scroll: ScrollHandle::new(),
             mcp_pending: None,
             mcp_next_id: 1,
             mcp_folder: None,
@@ -2002,6 +2014,22 @@ impl Handpic {
             message: self.step_note.clone(),
             dialog: None,
         });
+        self.op_ended();
+    }
+
+    /// The operation `last_op` holds came back: the task popover lists it
+    /// for `progress::LINGER`, unless it is a cache clear.
+    fn op_ended(&mut self) {
+        if let Some(ended) = self.last_op.as_ref().and_then(|op| {
+            progress::Ended::of(
+                op.name,
+                op.message.clone(),
+                op.state == companion::OpState::Failed,
+                Instant::now(),
+            )
+        }) {
+            self.ended = Some(ended);
+        }
     }
 
     /// The label of a held run, undo, redo or sidecar operation, else none.
@@ -2031,6 +2059,7 @@ impl Handpic {
             message: Some(message),
             dialog: None,
         });
+        self.op_ended();
     }
 
     /// `name` ended without running, for `message`, which `get_status`
@@ -2043,6 +2072,7 @@ impl Handpic {
             message: Some(message),
             dialog: None,
         });
+        self.op_ended();
     }
 
     /// An undo or a redo with the run `entry` on top: through the gate,
@@ -3990,6 +4020,10 @@ impl Handpic {
                 self.menus.close();
                 cx.notify();
             }
+            ("escape", _) if self.task_popover.is_open() => {
+                self.task_popover.close();
+                cx.notify();
+            }
             (_, Some("focus")) => self.toggle_marks(cx),
             (_, Some("zoom")) => self.toggle_zoom(cx),
             (_, Some("peaking")) => self.toggle_peaking(cx),
@@ -5322,7 +5356,9 @@ impl Handpic {
     }
 
     /// The right-hand pane: the file on screen with its metadata, or why its
-    /// preview failed, and the folder's notes at the bottom.
+    /// preview failed, and at the bottom the view-only note, the last step's
+    /// and the update's restart notice. The running work and the failures
+    /// are the status row's task indicators and popover.
     fn meta_pane(&self, width: f32, cx: &App) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
@@ -5410,20 +5446,19 @@ impl Handpic {
             .text_size(px(13.))
             .child(body.pr(px(theme::SCROLLBAR_TRACK)).overflow_y_scrollbar())
             .children(
-                self.pane_notes()
+                self.view_only
+                    .then(|| viewonly::VIEW_ONLY_NOTE.to_owned())
                     .into_iter()
+                    .chain(self.step_note.clone())
+                    .chain(self.updates.notice())
                     .map(|note| div().pr_3().text_color(muted).child(note)),
-            )
-            .children(
-                self.pane_errors()
-                    .into_iter()
-                    .map(|note| div().pr_3().text_color(danger).child(note)),
             )
     }
 
-    /// The meta pane's notes, as `get_status` reports them too: the
-    /// view-only note, the last step's, the run under way's or the held
-    /// operation's, and the import's.
+    /// The notes `get_status` reports: the view-only note, the last step's,
+    /// the run under way's or the held operation's, the import's and the
+    /// update's restart notice. The meta pane draws the first, the second
+    /// and the last; the task indicators and popover tell the others.
     fn pane_notes(&self) -> Vec<String> {
         self.view_only
             .then(|| viewonly::VIEW_ONLY_NOTE.to_owned())
@@ -5444,19 +5479,92 @@ impl Handpic {
             .collect()
     }
 
-    /// The meta pane's error lines, as `get_status` reports them too.
+    /// The error lines `get_status` reports, the task popover's failures.
     fn pane_errors(&self) -> Vec<String> {
-        self.notes
-            .iter()
-            .cloned()
-            .chain(self.outputs_failure.clone())
-            .chain(self.tree_note.clone())
-            .chain(
-                self.write_errors
-                    .iter()
-                    .map(|(path, message)| format!("{}: {message}", file_name(Path::new(path)))),
-            )
+        self.failures()
+            .into_iter()
+            .map(|failure| failure.text)
             .collect()
+    }
+
+    /// The failures the task popover lists, each with the source its
+    /// dismiss clears.
+    fn failures(&self) -> Vec<progress::Failure> {
+        progress::failures(
+            &self.notes,
+            self.outputs_failure.as_deref(),
+            self.tree_note.as_deref(),
+            self.write_errors
+                .iter()
+                .map(|(path, message)| format!("{}: {message}", file_name(Path::new(path))))
+                .collect(),
+        )
+    }
+
+    /// The popover's dismiss of the failure from `source`, or of every one
+    /// with none: its source is cleared, so `get_status` drops it too.
+    fn dismiss_failure(&mut self, source: Option<progress::Source>, cx: &mut Context<Self>) {
+        match source {
+            Some(progress::Source::Note(at)) => {
+                if at < self.notes.len() {
+                    self.notes.remove(at);
+                }
+            }
+            Some(progress::Source::Outputs) => self.outputs_failure = None,
+            Some(progress::Source::Tree) => self.tree_note = None,
+            Some(progress::Source::Write(at)) => self.write_errors.remove(at),
+            None => {
+                self.notes.clear();
+                self.outputs_failure = None;
+                self.tree_note = None;
+                self.write_errors.clear();
+            }
+        }
+        cx.notify();
+    }
+
+    /// A press on a status row indicator.
+    fn task_pressed(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        self.task_scroll = ScrollHandle::new();
+        self.task_popover.toggle((f32::from(at.x), f32::from(at.y)));
+        cx.notify();
+    }
+
+    /// A press outside the task popover. A left press is recorded, as
+    /// `menu_dismissed` does.
+    fn task_dismissed(&mut self, e: &MouseDownEvent, cx: &mut Context<Self>) {
+        if e.button == MouseButton::Left {
+            self.task_popover
+                .dismiss((f32::from(e.position.x), f32::from(e.position.y)));
+        } else {
+            self.task_popover.close();
+        }
+        cx.notify();
+    }
+
+    /// The popover's redraw when the finished task it lists is due to leave
+    /// the list, set once per ended task while the popover is open.
+    fn schedule_linger_redraw(&mut self, cx: &mut Context<Self>) {
+        let now = Instant::now();
+        let Some(gone_at) = self
+            .ended
+            .as_ref()
+            .filter(|ended| self.task_popover.is_open() && ended.lingers(now))
+            .map(progress::Ended::gone_at)
+        else {
+            return;
+        };
+        if self.linger_redraw == Some(gone_at) {
+            return;
+        }
+        self.linger_redraw = Some(gone_at);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(gone_at.saturating_duration_since(now))
+                .await;
+            this.update(cx, |_, cx| cx.notify()).ok();
+        })
+        .detach();
     }
 
     /// What the status row and the pane's notes tell the user, for
@@ -5940,13 +6048,39 @@ impl Handpic {
     /// One slot per task kind in `progress::KINDS` order, each the kind's
     /// icon beside a small `ProgressCircle` of its task, counted from
     /// `progress::fraction`, else dim and indeterminate, with the task's one
-    /// line as its tooltip; a kind with no task leaves its slot empty.
-    fn task_indicators(&self, cx: &App) -> impl IntoElement {
+    /// line as its tooltip; a kind with no task leaves its slot empty. Then
+    /// the failure slot, `triangle-alert` in the danger color while any
+    /// failure is kept. A press on any of them opens the task popover above
+    /// them, as `menu_button`'s menus.
+    fn task_indicators(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let tasks = self.tasks();
-        let (primary, muted) = (cx.theme().primary, cx.theme().muted_foreground);
-        h_flex()
+        let failures = self.failures().len();
+        let theme = cx.theme();
+        let (primary, muted, danger) = (theme.primary, theme.muted_foreground, theme.danger);
+        let failure_slot = h_flex()
+            .id("failure-slot")
+            .w(px(TASK_SLOT_WIDTH))
+            .flex_none()
+            .justify_center()
+            .when(failures > 0, |slot| {
+                let tip: SharedString = progress::failure_tip(failures).into();
+                slot.child(
+                    svg()
+                        .path(icons::TRIANGLE_ALERT)
+                        .size_3()
+                        .flex_none()
+                        .text_color(danger),
+                )
+                .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+            });
+        let slots = h_flex()
             .flex_none()
             .gap_1()
+            .cursor_pointer()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, e: &MouseDownEvent, _, cx| this.task_pressed(e.position, cx)),
+            )
             .children(progress::slots(&tasks).map(|(kind, task)| {
                 let slot = h_flex()
                     .id(("task-slot", kind as usize))
@@ -5985,6 +6119,152 @@ impl Handpic {
                 .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
                 .into_any_element()
             }))
+            .child(failure_slot);
+        let popover = self.task_popover.is_open().then(|| {
+            // Drawn after the rest of the window and over it, its right edge
+            // on the indicators', opening upward.
+            div().absolute().top_0().right_0().child(deferred(
+                anchored()
+                    .anchor(Anchor::BottomRight)
+                    .offset(point(px(0.), px(-4.)))
+                    .snap_to_window()
+                    .child(self.task_list(tasks, cx)),
+            ))
+        });
+        div().relative().child(slots).children(popover)
+    }
+
+    /// The task popover: every running task with its bar, its count and,
+    /// for a sequencing or import run, its Cancel; the operation that last
+    /// came back while it lingers; then the failures, each with its
+    /// dismiss, and one that clears them all.
+    fn task_list(&self, tasks: Vec<progress::Task>, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let (primary, muted, danger) = (theme.primary, theme.muted_foreground, theme.danger);
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for (at, task) in tasks.into_iter().enumerate() {
+            let bar = Progress::new(("task-bar", at)).small().flex_1();
+            let bar = match task.amount {
+                progress::Amount::Counted { done, total } => bar
+                    .color(primary)
+                    .value(progress::fraction(done, total) * 100.),
+                progress::Amount::Unknown => bar.color(muted).loading(true),
+            };
+            let cancel = task.cancel.then(|| {
+                Button::new(("task-cancel", at))
+                    .xsmall()
+                    .ghost()
+                    .tab_stop(false)
+                    .icon(Icon::default().path(icons::X))
+                    .label("Cancel")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.dismiss_folder_dialog(false, cx);
+                    }))
+            });
+            rows.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .px_2()
+                    .py_1()
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .child(svg().path(task.kind.icon()).size_3().flex_none())
+                            .child(div().flex_1().child(task.label.clone()))
+                            .child(div().text_color(muted).child(task.count())),
+                    )
+                    .child(h_flex().gap_2().child(bar).children(cancel))
+                    .into_any_element(),
+            );
+        }
+        if let Some(ended) = self
+            .ended
+            .as_ref()
+            .filter(|ended| ended.lingers(Instant::now()))
+        {
+            rows.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .px_2()
+                    .py_1()
+                    .child(ended.label)
+                    .child(
+                        div()
+                            .text_color(if ended.failed { danger } else { muted })
+                            .child(ended.text.clone()),
+                    )
+                    .into_any_element(),
+            );
+        }
+        if rows.is_empty() {
+            rows.push(
+                div()
+                    .px_2()
+                    .py_1()
+                    .text_color(muted)
+                    .child(NO_TASKS_TEXT)
+                    .into_any_element(),
+            );
+        }
+        let failures = self.failures();
+        if !failures.is_empty() {
+            rows.push(menu_separator(cx));
+            rows.push(
+                h_flex()
+                    .px_2()
+                    .justify_between()
+                    .child(div().text_color(muted).child("Failures"))
+                    .child(
+                        Button::new("failures-clear")
+                            .xsmall()
+                            .ghost()
+                            .tab_stop(false)
+                            .label("Clear All")
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.dismiss_failure(None, cx);
+                            })),
+                    )
+                    .into_any_element(),
+            );
+            for (at, failure) in failures.into_iter().enumerate() {
+                let source = failure.source;
+                rows.push(
+                    h_flex()
+                        .px_2()
+                        .gap_2()
+                        .items_start()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_color(danger)
+                                .child(failure.text),
+                        )
+                        .child(
+                            Button::new(("failure-dismiss", at))
+                                .xsmall()
+                                .ghost()
+                                .tab_stop(false)
+                                .icon(Icon::default().path(icons::X))
+                                .tooltip("Dismiss")
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                    this.dismiss_failure(Some(source), cx);
+                                })),
+                        )
+                        .into_any_element(),
+                );
+            }
+        }
+        menu_surface(rows, px(TASK_POPOVER_MAX_HEIGHT), &self.task_scroll, cx)
+            .id("tasks")
+            .on_mouse_down_out(cx.listener(|this, e: &MouseDownEvent, _, cx| {
+                this.task_dismissed(e, cx);
+            }))
+            .w(px(TASK_POPOVER_WIDTH))
+            .into_any_element()
     }
 
     /// The title bar's gear. The wrapper stops the press after the button's
@@ -6499,6 +6779,7 @@ impl Handpic {
 
 impl Render for Handpic {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.schedule_linger_redraw(cx);
         // A drag or a track click on the strip's scrollbar, which reports it
         // only by writing the handle and notifying this view.
         if let Some(offset) = self.strip_bar.take()
@@ -7407,6 +7688,11 @@ const MENU_BUTTON_HEIGHT: Pixels = px(21.);
 const STATUS_ROW_HEIGHT: Pixels = px(30.);
 /// A task indicator's slot: its 12 px icon, the gap and its 12 px circle.
 const TASK_SLOT_WIDTH: f32 = 28.;
+/// The task popover's width and the most its list grows to.
+const TASK_POPOVER_WIDTH: f32 = 320.;
+const TASK_POPOVER_MAX_HEIGHT: f32 = 400.;
+/// The task popover with nothing to list.
+const NO_TASKS_TEXT: &str = "Nothing running";
 /// `PopupMenu`'s row height at its default size (1.625 rem at the window's
 /// 16 px rem) and its horizontal padding (0.5 rem).
 const MENU_ROW: f32 = 26.;

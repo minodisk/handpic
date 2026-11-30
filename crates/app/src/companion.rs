@@ -242,6 +242,10 @@ pub mod coverage {
         ),
         ("a dialog's Cancel", Coverage::Tool("cancel_operation")),
         (
+            "the task popover's Cancel",
+            Coverage::Tool("cancel_operation"),
+        ),
+        (
             "a photo's rename",
             Coverage::NotImplemented {
                 tool: "rename_file",
@@ -257,6 +261,16 @@ pub mod coverage {
         (
             "opening the Sort, Filter and right-click menus",
             Coverage::Excluded("a menu is a way to an action, and each item has its tool"),
+        ),
+        (
+            "opening the task popover",
+            Coverage::Excluded("get_status reports every task and failure it lists"),
+        ),
+        (
+            "a failure's dismiss in the task popover",
+            Coverage::Excluded(
+                "the failures are the user's to acknowledge; get_status reports them",
+            ),
         ),
         (
             "opening the settings modal",

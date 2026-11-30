@@ -42,6 +42,36 @@
   `Amount::Unknown` task with the tip `"{label}..."`, so the indicator does
   not vanish between the gate's "waiting" and the operation's end.
 
+## Step 2
+
+- gpui-component 0.9.1 has a linear `Progress` (`progress::Progress`) with
+  `.small()`, `.color()`, `.value()` and `.loading(true)`; the popover's bars
+  use it, so no plain `div` track was needed.
+- The popover reuses `menu_surface` and the strip menus' anchoring, and its
+  own small `progress::Popover` (open plus the press that closed it), since
+  `menu::Which` is matched in several places and adding a variant would have
+  touched them all for no gain.
+- Failure lines carry a positional `Source` (`Note(i)`, `Outputs`, `Tree`,
+  `Write(i)`) rebuilt on every render; a dismiss clicked against a list that
+  changed between the render and the click could drop a neighbour, but any
+  change notifies and redraws first, so this was left as is.
+- The finished task's linger is a view field (`ended`) set in `record_op`,
+  `record_finished` and `record_failed`; the redraw at its end is one timer
+  per ended task, set from `render` only while the popover is open.
+- The import's result line (`folderops.import_note()`'s `imported`) left the
+  meta pane with the running note; until Step 3's toasts it shows only as the
+  popover's lingering ended task and in `get_status`.
+- `companion.rs`'s `Coverage::OTHER` got three entries: the popover's Cancel
+  (`cancel_operation`), opening the popover and a failure's dismiss
+  (excluded, `get_status` reports both).
+- Local checks: only `mise run fmt` ran; `mise run ci:local` and cargo builds
+  were skipped per the user's standing rule (CI on GitHub Actions). Compile,
+  clippy, the new unit tests in `progress.rs` / `trash.rs` / `icons.rs` and
+  the UI tests
+  `a_press_on_the_scans_indicator_opens_the_task_popover_and_escape_closes_it`
+  and `a_dismissed_failure_leaves_the_popover_and_get_status` are verified by
+  the PR's GitHub checks.
+
 ## Deferred issues (todo candidates)
 
 - Pending manual check (Step 1 of `docs/plans/20261128-task-indicators`,
@@ -59,3 +89,23 @@
   of `crates/app`, a folder of a few hundred RAW files, the MCP
   `screenshot` tool or the user's eye, and a pointer hover. The step's
   checkbox was ticked on the automated criteria.
+- Pending manual check (Step 2 of `docs/plans/20261128-task-indicators`,
+  the task popover and the failure slot, `crates/app/src/main.rs`
+  `task_indicators` / `task_list`): on Windows 11 (any desktop platform),
+  open a folder of RAW files and, during the scan, click the scan's
+  indicator. Expected: a 320 px popover opens upward from the status row's
+  right end listing `Scan` with a filling bar and `done/total`; Escape and a
+  click elsewhere close it, and a click on an indicator while it is open
+  closes it without reopening. Start a `Sequence JPEG Timestamps…` run and
+  press the popover's `Cancel` (an `x` icon and the label): the run stops as
+  the dialog's Cancel does. After a run ends its row stays about 5 s with
+  its message, then leaves without input. Make a failure (for example a
+  judgment on a read-only card, or a folder whose `Output` cannot be read):
+  a red `triangle-alert` appears in the fifth slot with `1 failure` on hover,
+  the popover lists the line with an `x` dismiss and `Clear All`, a dismiss
+  removes it from the popover and from MCP `get_status`'s `errors`, and the
+  meta pane shows no progress, waiting or error lines. Needs a debug or
+  release build of `crates/app`, a folder of RAW files and one of JPEGs, a
+  read-only medium or another way to cause a write failure, the MCP
+  `screenshot` / `get_status` tools or the user's eye, and pointer clicks
+  and hovers. The step's checkbox was ticked on the automated criteria.

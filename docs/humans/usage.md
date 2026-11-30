@@ -111,7 +111,18 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   header's top edge sets the strip's height, remembered across launches. The
   status row along the window's bottom shows the position, `n / N`, followed
   while a filter is on by how many files the folder lists in parentheses and,
-  while more than one file is selected, by `· K selected`.
+  while more than one file is selected, by `· K selected`. At the row's
+  right end, one indicator per kind of running work (the scan, a Move to
+  Trash or Delete Permanently or its undo, a folder operation, the update's
+  download) shows its icon beside a circle that fills with its progress,
+  dimmed and spinning while it waits for the scan or its size is not known;
+  hovering one says what it is doing. A red warning sign joins them while a
+  failure is kept. A click on any of them opens the task list above them:
+  everything running with a bar and its count (`waiting` while it is held
+  for the scan), `Cancel` on a `Sequence JPEG Timestamps…` or import run, the operation that
+  just ended for a few seconds, and the failures, each with a close button
+  that dismisses it, and `Clear All`. `Escape` or a click elsewhere closes
+  the list.
   Hovering a cell's name band shows its color label's name, and hovering a
   cell whose file failed to scan shows the error. While a folder is scanned (`scanning N / M`, then
   `analyzing N / M`, then, on a folder with group photos,
@@ -590,8 +601,8 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
     `Import finished` (or `Import canceled`) shows the same summary, and a
     click on it brings the window forward; on Windows and macOS the next import's notification
     replaces it. A file that
-    fails is listed as `name: reason` in the error list at the bottom of the
-    right pane, and the others are still copied. An import has no undo: its
+    fails is listed as `name: reason` among the failures of the status row's
+    task list (see **Filmstrip**), and the others are still copied. An import has no undo: its
     copies go like any other file, with `Move to Trash…`.
   - **While importing**: flags, ratings and color labels work, in the date
     folder as anywhere, except that a date folder holding only JPEGs is
@@ -681,14 +692,14 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
     sidecar gets a new one. The status line then says `Rewrote the
     sidecars of N files in <name>`, with how many were skipped and how many
     failed; a failed write is
-    listed in the meta pane's errors and retried the next time the folder
-    opens. The strip does not change, since it already shows the index.
+    listed among the task list's failures and retried the next time the
+    folder opens. The strip does not change, since it already shows the index.
   - `Delete Sidecars…` works on any folder, opened or not. The dialog lists
     the sidecars per kind with their size (`12 XMP sidecars (48 KB)`) and
     asks `Move N sidecars (size) of <name> to the Trash?`; `Move to Trash`
     moves them to the OS Trash and the status line says `Moved N sidecars
-    to the Trash`, with how many failed (each failure is listed in the meta
-    pane's errors under its RAW file). A sidecar whose RAW file is gone is
+    to the Trash`, with how many failed (each failure is listed among the
+    task list's failures under its RAW file). A sidecar whose RAW file is gone is
     left alone. Handpic forgets the judgments of those files, so when the
     folder is open the strip drops their stars, flags and color labels at
     once. When the folder holds no sidecar of the format the status line
@@ -755,8 +766,8 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
     time and no copy; the preview lists it below the order with the reason,
     as `name: reason`, and `Run` is disabled when no file could be read. A
     file that fails during the run, because it could not be read or written,
-    is listed as `name: reason` in the error list at the bottom of the right
-    pane once the dialog closes, and the other files are still written.
+    is listed as `name: reason` among the task list's failures once the
+    dialog closes, and the other files are still written.
 - **JPEG-only folders**: a folder that holds only JPEGs, such as a
   `<folder>-sequenced/` output of **Sequence JPEG Timestamps…**, opens in the
   strip view-only, so its order and capture times can be checked without
@@ -1031,8 +1042,9 @@ Writes happen in the background and are atomic, so a crash never leaves a
 half-written sidecar, and quitting finishes any pending write. A judgment that
 could not be written (say, on a locked card) is retried a few times over the
 next half minute, and if it still fails it is kept and retried the next time
-the folder is opened; the error is shown at the bottom of the right pane until
-another folder opens, and so is any sidecar the app cannot read when a folder opens
+the folder is opened; the error is listed among the failures of the status
+row's task list (see **Filmstrip**) until another folder opens or it is
+dismissed, and so is any sidecar the app cannot read when a folder opens
 (damaged, or larger than 4 MiB). Sidecars edited by another tool are picked up the next
 time the folder is opened; when both changed, the other tool's edit wins.
 Switching the format keeps unwritten judgments and writes them in the new

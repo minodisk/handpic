@@ -38,6 +38,8 @@ pub const FOLDER: &str = "icons/folder.svg";
 pub const FOLDER_OPEN: &str = "icons/folder-open.svg";
 pub const TRASH: &str = "icons/trash.svg";
 pub const DOWNLOAD: &str = "icons/download.svg";
+pub const TRIANGLE_ALERT: &str = "icons/triangle-alert.svg";
+pub const X: &str = "icons/x.svg";
 pub const SETTINGS_THIN: &str = "icons/settings-thin.svg";
 pub const APP: &str = "icons/app.png";
 
@@ -55,7 +57,7 @@ const SVGS: [(&str, &str); 3] = [
     (SETTINGS_THIN, SETTINGS_THIN_SVG),
 ];
 
-// `star` and the folders are left out: the default
+// `star`, the folders and `triangle-alert` are left out: the default
 // `Assets` already holds them.
 // If `every_icon_path_loads_an_svg` fails after a gpui-kit-assets bump, move
 // the missing one into this list.
@@ -67,7 +69,8 @@ gpui_kit::assets::icon_assets!(
         ScanFace,
         EyeOff,
         Trash,
-        Download
+        Download,
+        X
     ]
 );
 
@@ -113,7 +116,7 @@ mod tests {
 
     use super::*;
 
-    const PATHS: [&str; 12] = [
+    const PATHS: [&str; 14] = [
         STAR,
         STAR_FILLED,
         RECTANGLE_VERTICAL,
@@ -125,6 +128,8 @@ mod tests {
         FOLDER_OPEN,
         TRASH,
         DOWNLOAD,
+        TRIANGLE_ALERT,
+        X,
         SETTINGS_THIN,
     ];
 
@@ -155,6 +160,8 @@ mod tests {
             (FOLDER_OPEN, IconName::FolderOpen),
             (TRASH, IconName::Trash),
             (DOWNLOAD, IconName::Download),
+            (TRIANGLE_ALERT, IconName::TriangleAlert),
+            (X, IconName::X),
         ] {
             assert_eq!(name.path().as_ref(), path);
         }
