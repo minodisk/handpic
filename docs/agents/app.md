@@ -74,9 +74,10 @@ now apply to the crates.io `gpui-pre` crates' dependencies on them (Zed at
   lock's users of both crates first.
 
 A third entry is no Zed patch: `gpui-pre-windows` points at the copy under
-`crates/app/vendor/gpui-pre-windows/`, which carries the Windows file
-drag-out of zed-industries/zed#66635 that the crates.io 0.3.12 package
-lacks (see the drag-files-out plan, `docs/plans/20261130-drag-files-out/`).
+`crates/app/vendor/gpui-pre-windows/`, today the crates.io 0.3.12 package
+unmodified, vendored so Handpic can carry the Windows file drag-out of
+zed-industries/zed#66635 that the package lacks (see the drag-files-out
+plan, `docs/plans/20261130-drag-files-out/`).
 The copy is the crates.io package's normalized `Cargo.toml`, `build.rs`,
 `LICENSE-APACHE` and `src/`, without its `Cargo.toml.orig` (Zed's workspace
 manifest) and `Cargo.lock` (ignored for a dependency). Measured on
