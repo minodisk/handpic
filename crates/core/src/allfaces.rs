@@ -60,16 +60,17 @@ pub const GATE_MIN_SIZE: f32 = 0.5;
 pub const GATE_MAX_SIZE: f32 = 2.0;
 /// The score floor of a face counted toward the gate, under
 /// `sharpness::FACE_CONFIDENCE`, on both searches, and of a candidate on a
-/// frame without an AF point (`candidate_floor`). On the low-resolution `faces::GATE_INPUT` search of a frame with an AF
-/// point the small faces score 0.6 to 0.8 at 320x224, and at this floor the
-/// search counts about as many faces as the 640x448 one does at
-/// `FACE_CONFIDENCE` (see the all-faces-check plan's `measurement.md`). On
-/// the 640x448 search of a frame without one, members of a posed group score
-/// 0.64 to 0.75 too, so the gate counts from this floor there as well (the
-/// gate-floor-no-af plan's `measurement.md`). Pass 3's candidates of a frame
-/// without an AF point take the same floor, so a face the gate counts is no
-/// longer left out on its score alone (the candidates-floor plan's
-/// `measurement.md`); on a frame with one they do not (`candidate_floor`).
+/// frame without an AF point (`candidate_floor`). On the low-resolution
+/// `faces::GATE_INPUT` search of a frame with an AF point the small faces
+/// score 0.6 to 0.8 at 320x224, and at this floor the search counts about as
+/// many faces as the 640x448 one does at `FACE_CONFIDENCE` (see the
+/// all-faces-check plan's `measurement.md`). On the 640x448 search of a
+/// frame without one, members of a posed group score 0.64 to 0.75 too, so
+/// the gate counts from this floor there as well (the gate-floor-no-af
+/// plan's `measurement.md`). Pass 3's candidates of a frame without an AF
+/// point take the same floor, so a face the gate counts is no longer left
+/// out on its score alone (the candidates-floor plan's `measurement.md`); on
+/// a frame with one they do not (`candidate_floor`).
 pub const GATE_LOW_RES_CONFIDENCE: f32 = 0.6;
 
 /// The intersection over the smaller of the two boxes' areas above which a
