@@ -312,3 +312,4 @@ Taken at planning time (2026-11-30), each the recommended option:
 
 ## Progress
 - (2026-12-01) Step 1 complete (macOS / Wayland hand check not run, see learnings.md). The UI test reads the hand-off from the view's `drag_offers`, not the test window's `external_drag_files()`, because the app cannot reach the latter (learnings.md).
+- (2026-12-01) Step 2 complete
