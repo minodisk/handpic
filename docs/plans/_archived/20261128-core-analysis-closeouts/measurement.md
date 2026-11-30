@@ -5,7 +5,7 @@ Measured on 2026-11-30 on Windows 11, release `handpic-cli` built locally
 set is the first 300 ARW of `D:\photos\2026\2026-11-07` in sorted order
 (`_DSC1492.ARW` to `_DSC1791.ARW`, α7 V, every frame with a trusted AF
 point), the set of
-[the candidates-floor measurement](../_archived/20261128-candidates-floor/measurement.md).
+[the candidates-floor measurement](../20261128-candidates-floor/measurement.md).
 
 Two runs, each a single `handpic-cli allfaces <the 300 files> 1` (one
 thread, no repeat), with an uncommitted, environment-gated scratch dump
