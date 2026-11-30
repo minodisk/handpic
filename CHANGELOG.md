@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.4.0](https://github.com/minodisk/handpic/compare/v2.3.0...v2.4.0) (2026-11-30)
+
+
+### Features
+
+* **app:** add a task popover and failure indicator to the status row ([#1394](https://github.com/minodisk/handpic/issues/1394)) ([4edd29f](https://github.com/minodisk/handpic/commit/4edd29f46c17211ed22faa92e3f292e0a801fc8b))
+* **app:** check for updates about every hour while the app runs ([#1393](https://github.com/minodisk/handpic/issues/1393)) ([c08e0fc](https://github.com/minodisk/handpic/commit/c08e0fc9ffd973e32c8f2422f92da82360a678ba))
+
+
+### Bug Fixes
+
+* **core:** count zero faces on a no-AF frame with no judged face ([#1396](https://github.com/minodisk/handpic/issues/1396)) ([d60815c](https://github.com/minodisk/handpic/commit/d60815ccf98cc829adebc52fcdc1174506238d27))
+
+
+### Performance Improvements
+
+* **core:** compute the sharpness luma over the score's window only ([#1370](https://github.com/minodisk/handpic/issues/1370)) ([85009d6](https://github.com/minodisk/handpic/commit/85009d6aee09f5ea3219c6bfd5b865bf30fa8df9))
+
 ## [2.3.0](https://github.com/minodisk/handpic/compare/v2.2.0...v2.3.0) (2026-11-29)
 
 
