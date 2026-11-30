@@ -190,7 +190,7 @@ Taken at planning time (2026-11-30), each the recommended option:
     - `tools/package/notices.sh` ships `NOTICE-gpui` as it is, so the notice
       edit reaches every package without a script change.
 
-- [ ] Step 3: File drag-out on Windows in the vendored crate, and the user
+- [x] Step 3: File drag-out on Windows in the vendored crate, and the user
       docs
   - Done when:
     - The vendored `gpui-pre-windows` implements `can_start_external_drag`

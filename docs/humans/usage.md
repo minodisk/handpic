@@ -169,6 +169,19 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   selection, to the Trash (see **Move to Trash…**), and `Delete Permanently…`
   (`Delete N Files Permanently…`), offered there too, which deletes them
   instead (see **Delete Permanently…**).
+  Dragging a cell out of the window hands its files to the app you drop
+  them on: a file manager window copies them there, and a browser's upload
+  page (Google Photos, for one) uploads them. A selected cell carries the
+  whole selection, in strip order; an unselected cell carries its file
+  alone. A plain press on a selected cell keeps the selection until the
+  release, so `Select All` then a drag carries every file the strip shows,
+  while a plain click still collapses the selection to that cell. Only the
+  photo files go, the RAW files (the JPEGs in a view-only JPEG folder),
+  never their `.xmp` or `.dop` sidecars. On macOS and Windows the drag
+  offers only a copy, so the photos stay where they are; on Wayland it also
+  offers a move, which a file manager can take (with its move modifier, for
+  one). A Linux session under X11 has no drag-out; there the drag does
+  nothing.
 - **Panels**: `Alt+Cmd+ArrowLeft` on macOS (`Ctrl+Alt+ArrowLeft` on
   Windows and Linux) hides and shows the left pane (the folder tree),
   `…ArrowRight` the right pane (the metadata), `…ArrowDown` the filmstrip,
