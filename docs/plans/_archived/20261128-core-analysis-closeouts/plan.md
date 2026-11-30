@@ -57,11 +57,11 @@ Test material, all present on this host on 2026-11-28 (read only):
 
 - `D:\photos\2026\2026-11-07` (3853 ARW; the item uses the first 300 in
   sorted order, the set of
-  [the candidates-floor measurement](../_archived/20261128-candidates-floor/measurement.md)).
+  [the candidates-floor measurement](../20261128-candidates-floor/measurement.md)).
 - `D:\photos\2026\2026-02-01` (146 Leica M11-P DNG, no AF point).
 - `D:\photos\2026\2026-09-19` (282 trusted-AF Sony ARW, 1616x1080 previews,
   the set of
-  [the luma-reuse measurement](../_archived/20261128-af-luma-reuse/luma-reuse.md)).
+  [the luma-reuse measurement](../20261128-af-luma-reuse/luma-reuse.md)).
 - `D:\Photos\samples\RAF\` (public RAF samples, larger previews).
 
 ## Decisions
@@ -134,7 +134,7 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
     - The real-file check: one release build of the CLI
       (`cargo build --release -p handpic-cli`) with an uncommitted scratch
       subcommand, adapted from
-      [lumascore.patch](../_archived/20261128-af-luma-reuse/lumascore.patch),
+      [lumascore.patch](../20261128-af-luma-reuse/lumascore.patch),
       that prints for each file `scan::extract_analysis(..).sharpness` and
       the reference `score_gray(&luma(decode_rgb(preview)), ..)` as
       `to_bits`. `handpic-cli features` prints the score to 4 decimals, so
@@ -245,7 +245,7 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
       7 of 8). Then one run of the final build to confirm. No timing is
       taken from these runs.
     - The faces to check are named, with scores, in
-      [the candidates-floor measurement](../_archived/20261128-candidates-floor/measurement.md):
+      [the candidates-floor measurement](../20261128-candidates-floor/measurement.md):
       non-faces `_DSC1544` 0.687, `_DSC1627` 0.674, `_DSC1644` 0.695,
       `_DSC1653` 0.686, `_DSC1771` 0.603, `_DSC1772` 0.752; undecidable
       `_DSC1501` 0.747; real `_DSC1514` 0.692, `_DSC1676` 0.750,
@@ -304,7 +304,7 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
       the faces that are not the judged face, on the build after Step 3:
       the files run, how the faces were drawn, the labels (the `o` / `c` /
       `u` / `x` scheme of
-      [eyes-truth.md](../_archived/20261007-closed-eyes-detection/eyes-truth.md)),
+      [eyes-truth.md](../20261007-closed-eyes-detection/eyes-truth.md)),
       and from them: the precision of a `closed` reading and the share of
       labeled-closed faces read as closed, among the non-judged faces
       `allfaces::measured` accepts, split by box long side (60 to 80, 80 to

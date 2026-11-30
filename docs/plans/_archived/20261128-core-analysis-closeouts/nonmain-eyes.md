@@ -46,12 +46,12 @@ closed (EAR of the more closed eye at or under `eyes::EYES_CLOSED_EAR`,
 (Python `random.Random(20261130).sample`), shuffled together with the same
 generator so the reading was not visible while labeling. The judged face
 itself is not in the draw; its eyes are pass 2's and were labeled in
-[eyes-truth.md](../_archived/20261007-closed-eyes-detection/eyes-truth.md).
+[eyes-truth.md](../20261007-closed-eyes-detection/eyes-truth.md).
 
 ## Labels
 
 The scheme of
-[eyes-truth.md](../_archived/20261007-closed-eyes-detection/eyes-truth.md),
+[eyes-truth.md](../20261007-closed-eyes-detection/eyes-truth.md),
 per eye, image-left first: `o` open (iris or pupil visible), `c` closed (no
 iris or pupil, the lids meet or nearly; a look cast down so far that the lid
 covers the iris counts), `u` unsure (too small, blurred, dark or half-lidded
