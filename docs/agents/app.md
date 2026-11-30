@@ -74,10 +74,12 @@ now apply to the crates.io `gpui-pre` crates' dependencies on them (Zed at
   lock's users of both crates first.
 
 A third entry is no Zed patch: `gpui-pre-windows` points at the copy under
-`crates/app/vendor/gpui-pre-windows/`, today the crates.io 0.3.12 package
-unmodified, vendored so Handpic can carry the Windows file drag-out of
-zed-industries/zed#66635 that the package lacks (see the drag-files-out
-plan, `docs/plans/20261130-drag-files-out/`).
+`crates/app/vendor/gpui-pre-windows/`, the crates.io 0.3.12 package with
+the Windows file drag-out of zed-industries/zed#66635 (commit `7db22ccb08`,
+the PR's only change commit as of 2026-12-01) applied to `src/events.rs` and
+`src/window.rs`, which the package lacks (see the drag-files-out plan,
+`docs/plans/20261130-drag-files-out/`). The PR's diff applied to the 0.3.12
+files without a conflict; every other file is byte-identical to the package.
 The copy is the crates.io package's normalized `Cargo.toml`, `build.rs`,
 `LICENSE-APACHE` and `src/`, without its `Cargo.toml.orig` (Zed's workspace
 manifest) and `Cargo.lock` (ignored for a dependency). Measured on
@@ -95,6 +97,47 @@ not `[patch]` entries); the root workspace already excludes `crates/app`;
   zed#66635 in a `gpui-pre` release `gpui-kit` pins.
 - Rule: a vendored file Handpic changes says so at its top, with the reason
   (Apache-2.0 section 4(b)), and `NOTICE-gpui` names the change.
+
+### The strip's file drag leaves the window on Windows through the vendored change (Inferred)
+
+The strip offers its selection as GPUI's `external_drag_payload`; GPUI core
+promotes the drag to the platform when the pointer leaves the viewport with
+the left button down, if `can_start_external_drag()` says yes. macOS and
+Wayland implement it in their `gpui-pre` platform crates; the vendored
+`gpui-pre-windows` does through the zed#66635 change; X11 does not, so there
+the drag stays in the window and ends on the release. Outside the app,
+macOS offers only a copy (`dragging_session_source_operation_mask`) and
+Windows `DROPEFFECT_COPY`; Wayland's source offers `Copy | Move`
+(`gpui-pre-linux`'s `start_external_drag`), so a Wayland file manager can
+move the photos out of the folder.
+
+- Rule: the Windows drag starts from a posted message
+  (`WM_GPUI_START_EXTERNAL_DRAG`, `WM_USER + 11`, its `wparam` the window's
+  `validation_number`), not inside input dispatch: `SHDoDragDrop` runs a
+  modal loop on the window's thread. `start_external_drag` only stores the
+  paths in `pending_external_drag` and posts.
+- Rule: the paths go as `CF_HDROP` (a wide `DROPFILES` block,
+  `drop_files_global`) in a `SHCreateDataObject` object with
+  `DROPEFFECT_COPY` only, so a drop never moves the photos. A path holding
+  a nul is skipped with a warning; none left is an error, logged
+  (`start_external_drag` in `Handpic.log`).
+- Rule: `FileDropEvent::Ended` is sent once `SHDoDragDrop` returns, dropped
+  or cancelled, which is what makes GPUI core drop the suspended drag
+  (`end_platform_drag`). A drag back over the window gets
+  `FileDropEvent::Entered`, which restores the strip's own drag first, so the
+  root's `on_drop::<ExternalPaths>` is not expected to open a folder.
+- Measured on 2026-12-01 (Windows 11, toolchain 1.98.1): the vendored
+  crate's `window::tests` (the carried-over
+  `test_drop_files_global_round_trips_paths` among them) pass through
+  `cargo test --locked -p gpui-pre-windows --lib -- window::tests` run in
+  `crates/app`; the crate builds without a warning. The app's own `cargo
+  test` does not run them (not a workspace member).
+- Hit (Windows 11, 2026-12-01, a debug build of the Step 3 branch): the
+  user dragged the strip's selection of a JPEG-only (view-only) folder
+  out of the window and reported it working; the app's stderr held no
+  `start_external_drag` warning and no panic. The user did not report each sub-check (Esc, a stuck capture, a
+  drag back in, repainting during the drag) separately, so those stay
+  unobserved one by one.
 
 ### gpui-component is initialized; the app's controls draw from it (Inferred)
 

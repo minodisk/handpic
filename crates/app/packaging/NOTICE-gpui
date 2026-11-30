@@ -13,6 +13,10 @@ Copyright 2022 - 2025 Zed Industries, Inc.
 
 gpui-pre-windows 0.3.12 is built from a copy of the crates.io package
 vendored in Handpic's repository (crates/app/vendor/gpui-pre-windows).
+Handpic changed two of its files, src/events.rs and src/window.rs, to add
+dragging files out of a window on Windows, ported from Zed's pull request
+https://github.com/zed-industries/zed/pull/66635 (commit 7db22ccb08, not
+merged upstream as of 2026-12-01). Each changed file says so at its top.
 
 gpui-pre-reqwest 0.12.15, a fork of reqwest
 (https://github.com/seanmonstar/reqwest):

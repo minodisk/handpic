@@ -76,6 +76,36 @@
   not reach it. No workflow has a path filter. No `.md` in the copy, so
   lychee sees nothing new.
 
+## Step 3: Windows drag-out in the vendored crate
+
+- zed#66635 had no commit after 2026-11-09: its only change commit is
+  `7db22ccb08` (2026-11-06), then one merge of Zed's `main`; still open on
+  2026-12-01. `gh pr diff 66635`, with `crates/gpui_windows/` rewritten to
+  `crates/app/vendor/gpui-pre-windows/`, applied to the 0.3.12 files by
+  `git apply` without a conflict or fuzz (+138 / -5). Every API it uses is
+  in 0.3.12 (`ExternalDragPayload::Files`, `FileDragPaths::{new, entries}`,
+  `with_file_names` re-exported crate-wide, the `windows` features
+  `Win32_System_Memory` / `Ole` / `Com` / `UI_Shell`).
+- The Apache-2.0 4(b) notice is a `//` comment at the top of each changed
+  file, above `window.rs`'s `#![deny(..)]` inner attribute (comments may
+  precede inner attributes).
+- The vendored crate's test can run without widening the app's test run:
+  `cargo test --locked -p gpui-pre-windows --lib -- window::tests` in
+  `crates/app` (the crate has no dev-dependencies, so the app's lock
+  covers it). Measured 2026-12-01 on Windows 11: 3 passed, among them
+  `test_drop_files_global_round_trips_paths`; about 55 s from the app's
+  warm `target/`. A plain `cargo build -p gpui-pre-windows` after touching
+  `window.rs` printed no warning.
+- Found while writing the user docs: the drag's operation differs by
+  platform. macOS offers only a copy outside the app
+  (`dragging_session_source_operation_mask`), Windows `DROPEFFECT_COPY`,
+  but Wayland's source sets `DndAction::Copy | DndAction::Move`
+  (`gpui-pre-linux` 0.3.12 `wayland/client.rs`), so a Wayland file manager
+  can move the photos. The docs say so rather than "the files stay".
+- Tripped up: a stray bare `python -` in a Git Bash command blocked on
+  stdin until killed (CLAUDE.md's warning about bare `python` on this
+  host); other sessions' processes stuck the same way were left alone.
+
 ## Deferred issues (todo candidates)
 
 - Pending manual check (Step 1, from the plan's Done-when hand check): on
@@ -89,3 +119,33 @@
   hand and eye), a build and test photos. Not run: no macOS or Wayland
   machine at hand here. The step's checkbox was ticked on the automated
   criteria (unit tests and the UI tests on GPUI's test platform).
+- Pending manual check (Step 3, from the plan's Done-when hand check):
+  Windows 11, the interactive desktop session, with a build of this step, a
+  folder of test photos, an Explorer window and a browser on an upload page
+  (for example photos.google.com). Steps and expected results: (1) Select
+  All, drag a selected cell onto an Explorer folder: every selected RAW is
+  copied, no `.xmp` / `.dop`; (2) the same drag onto the browser page
+  uploads the files; (3) a drag of one unselected cell carries that file
+  alone; (4) Esc during the drag cancels it, and afterwards the first click,
+  a shift-click, the strip's scrollbar, a pane resize and the strip's
+  resize handle all behave as before (no stuck button or capture); (5) a
+  drag out and back in, released over the Handpic window, opens no folder
+  and shows no drop refusal; (6) while the drag is held outside the window
+  during a scan, note whether the window keeps repainting and whether the
+  scan's progress resumes after the drop. Then an agent reads `Handpic.log`
+  (a shell command) for `start_external_drag` warnings and panics. Needs
+  the platform, a pointer drag and an Esc press only the user can make
+  (the user's hand and eye), a build and test photos. Record the findings
+  (Hit / Measured) in `docs/agents/app.md`'s "The strip's file drag leaves
+  the window on Windows" section, replacing its pending line. Not run; the
+  step's checkbox was ticked on the automated criteria (the vendored
+  crate's unit tests, the docs, the local checks).
+- Wayland's drag-out offers a move as well as a copy (`gpui-pre-linux`
+  0.3.12 `src/linux/wayland/client.rs`, `start_external_drag`:
+  `source.set_actions(DndAction::Copy | DndAction::Move)`), so a Wayland
+  file manager can move the photos out of the open folder, which the app
+  would see as a watcher change. Upstream GPUI's choice, not this plan's;
+  documented in `docs/humans/usage.md` / `usage.ja.md` and
+  `docs/agents/app.md`. A candidate: ask upstream for copy only on an
+  outbound file drag, or carry it if Handpic ever vendors `gpui-pre-linux`.
+  Found in Step 3 while writing the user docs.
