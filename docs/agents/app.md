@@ -1328,7 +1328,7 @@ succeeds at once.
 `reconcile`, on the open's background task and before the scan thread starts,
 as the Tauri `scan_folder` ordered them, logging `scan sidecars: dir=…
 dirty=N changed=N in …ms`; a view-only folder skips it. The sidecars it could
-not read go to the pane's notes as `<name>: <message>`. On a copied folder of
+not read go to the task popover's failures as `<name>: <message>`. On a copied folder of
 8 DNGs with XMP and `.dop` sidecars and a fresh index, the first open logged
 `changed=8` and the second `changed=0`, under `"xmp"` and under `"both"`, and
 no sidecar's mtime moved.
@@ -1348,7 +1348,7 @@ A judgment key on the strip's selection (none in a view-only folder) applies
 writer connection, then `Writer::set`, the Tauri `set_rating`'s order, so a
 crash between the two leaves the row dirty. A failure of either puts the
 file's previous state back (while the folder is still open) and goes to the
-pane's notes, as does the writer's `on_error` through `Event::SidecarError`,
+task popover's failures, as does the writer's `on_error` through `Event::SidecarError`,
 one line per path. The writer is spawned in `Handpic::new` when the index
 opened; `Scan::prepare` hands `reconcile_of`'s dirty rows to `Writer::set_now`,
 so a judgment lost to a crash inside the 300 ms debounce is written on the
@@ -1603,9 +1603,10 @@ shows.
 the deferred open, a listing (`Resync::busy` with no scan pass and no run in
 flight), the scan pass as the status line names it (`scan::Status::pass`,
 `scanning` or `analyzing` with done / total), a run in flight
-(`IdleGate::in_flight`), the status line's text (`status()`), and the meta
-pane's notes and error lines, which the pane draws from the same
-`pane_notes` / `pane_errors`, and the `operation` (`operation_of`): the
+(`IdleGate::in_flight`), the status line's text (`status()`), the notes
+(`pane_notes`, of which the meta pane draws the view-only note, the step
+note and the restart notice) and the error lines (`pane_errors`, the task
+popover's failures less the dismissed ones), and the `operation` (`operation_of`): the
 trash dialog asking (`awaiting_confirmation`, with its line), an operation
 the gate holds (`held_for_scan`, by its label), the run, undo or redo out
 (`running`, its label kept in `running_op`, with the `trashing` done / total),
@@ -2032,7 +2033,7 @@ last, and a JPEG folder under `"name"` paged in capture order.
   `read_dir`s), never on the main thread, and handed to `opened` with the
   listing it is about. No export folder or a read error is no answer:
   `FilterState::set_output_known(false)` clears the `outputs` checks, and an
-  error is logged as `output filter: …` and kept in the pane's notes as
+  error is logged as `output filter: …` and kept in the task popover's failures as
   `Output filter: …` until a read succeeds. The section is never stored.
 - Measured: `output: dir=… found=N in …ms` (`found=none` without an answer)
   logged 0 ms on 8 copied ARWs with a 3-file `Output\`; renaming `Output\`
@@ -2197,7 +2198,7 @@ so the strip pane owns the controls over which files are listed and in what
 order. The status row is gpui-component's `StatusBar` (see "The status row
 is gpui-component's `StatusBar` with its defaults"): the status text in its
 center region, then, in its right region, the strip position and the
-task indicators, one slot per task kind. The status text is a transient note (an error, the drop
+task indicators, one slot per task kind and the failure slot. The status text is a transient note (an error, the drop
 refusal, the empty-folder and filtered texts) that `present` clears on every
 presented preview, as the Tauri `present`'s `setStatus()` did, followed by
 `status()`'s suffixes with no leading separator when the note is empty; the
@@ -2403,10 +2404,12 @@ own derivatives (the filled star, the frowning `scan-face`, the title bar's
 thin `settings` gear),
 `Catalog`, the catalog icons selected with `gpui_kit::assets::icon_assets!`
 (`rectangle-vertical`, `rectangle-horizontal`, `scan-face`, `eye-off`, and
-the task indicators' `trash` and `download`), and `Icons`,
+the task indicators' `trash` and `download`, and the task popover's `x`),
+and `Icons`,
 whose `load` answers the own paths with borrowed bytes, then `Catalog`'s,
-then any other from `gpui_kit::assets::Assets`, which serves `star`
-and the tree's `folder` and `folder-open`, a path in none of them with
+then any other from `gpui_kit::assets::Assets`, which serves `star`,
+the tree's `folder` and `folder-open` and the failure slot's
+`triangle-alert`, a path in none of them with
 `None`; `main()` registers it with
 `application().with_assets(icons::Icons)`.
 
@@ -4520,6 +4523,60 @@ choosing the circle.
 - `get_status`'s `Operation.progress` reports the same counts as the
   circle while the run's `running_op` is set.
 - A new operation needs a `(done, total)` callback before it can feed it.
+
+### A press on an indicator opens the task popover, which lists the failures too (Inferred)
+
+After the four kind slots `task_indicators` draws a fifth of the same
+width, the failure slot: Lucide's `triangle-alert` (12 px, from the default
+`Assets`) in the theme's `danger` while `failures()` holds a line, its
+tooltip `progress::failure_tip` (`1 failure`, `3 failures`), empty at the
+same width otherwise. A left press anywhere on the five slots
+(`task_pressed`) toggles `progress::Popover`, which the window draws as
+`task_list`: `deferred(anchored().anchor(Anchor::BottomRight)
+.snap_to_window())` inside a `relative` wrapper, 4 px above the slots,
+over `menu_surface` (the strip menus' surface, `TASK_POPOVER_WIDTH` 320 px,
+its list scrolled past `TASK_POPOVER_MAX_HEIGHT` 400 px). A press outside
+it (`on_mouse_down_out`, `task_dismissed`) closes it, the press recorded as
+`menu::Menus` records it, so a press on a slot that closed the popover does
+not reopen it; `key_down`'s `escape` closes it after the strip menus'. It is
+not a modal: it drops no key and does not join `companion::Busy`.
+
+- Its rows: each `progress::Task` with its kind's icon, its label, its
+  `count` (`done/total`, `waiting` for a held operation, else nothing) and a
+  gpui-component `Progress` bar (`.small()`, `primary` at `fraction * 100`,
+  or `muted_foreground` and `.loading(true)` for an unknown task); a
+  `Cancel` button (Lucide `x` and the label) only where `Task.cancel` is
+  set, a sequencing or an import run, running `dismiss_folder_dialog(false)`,
+  the dialog's Cancel and `companion::Cancel::Folder`'s path. A trash run,
+  its undo or redo, a sidecar run, a rename and a held operation get none
+  (a held one is not canceled anywhere today). Clear Cache is not a task.
+- The operation that last came back (`op_ended`, from `record_op`,
+  `record_finished` and `record_failed`, so from `last_op`) is kept as a
+  `progress::Ended`, its label and the message `get_status` reports, in the
+  danger color when it failed, and listed until `progress::LINGER` (5 s)
+  after its end; a cache clear makes none and leaves the previous one. The
+  render sets one timer per `Ended` while the popover is open
+  (`schedule_linger_redraw`), so the row leaves without another notify.
+- With nothing running and nothing lingering the list says
+  `Nothing running`.
+- Then, after a separator, `Failures` with `Clear All` and each failure
+  line in the danger color with an `x` icon button (tooltip `Dismiss`).
+  `progress::failures` joins the four sources in `get_status`'s order (the
+  folder's sidecar read errors in `notes`, `outputs_failure`, `tree_note`,
+  then `write_errors`), each `Failure` naming its `Source`;
+  `dismiss_failure` clears that source (the note matched by its text,
+  `progress::remove_note`, and the write line by its shown `name: message`
+  text, `trash::Failures::remove_matching`, so a list that shifted before the
+  redraw never loses a different line; the others set to `None`), and
+  `Clear All` clears all four, so `get_status.errors` drops what the user
+  dismissed. A source that fails again comes back.
+- The meta pane no longer draws the trash run's progress, a folder
+  operation's note, the waiting note, the import's note or the error lines;
+  it keeps the view-only note, the step note and the update's restart
+  notice until Step 3 of `docs/plans/20261128-task-indicators` moves those.
+  `pane_notes` and `pane_errors` stay `get_status`'s source.
+- No emoji or glyph character: every mark is a Lucide icon from
+  `icons.rs`.
 
 ### The status row is gpui-component's `StatusBar` with its defaults (Inferred)
 

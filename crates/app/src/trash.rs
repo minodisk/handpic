@@ -353,7 +353,7 @@ pub fn carry_stash(
     });
 }
 
-/// Where a pane error line comes from: a failure of a trash-family run (a
+/// Where a failure line comes from: a failure of a trash-family run (a
 /// move to the Trash, a delete, or the undo or redo of a run), or anything
 /// else (a judgment that failed to be stored or written, a folder
 /// operation's failure).
@@ -363,10 +363,10 @@ pub enum Origin {
     Other,
 }
 
-/// The pane's error lines of the failed writes and runs, one per path and
-/// origin, the newest message replacing the older. The next trash-family
-/// run's start drops the `Trash` lines; the others stay until a folder open
-/// clears them all.
+/// The failure lines of the failed writes and runs, which the task popover
+/// lists, one per path and origin, the newest message replacing the older.
+/// The next trash-family run's start drops the `Trash` lines; the others stay
+/// until a folder open clears them all or the popover dismisses them.
 #[derive(Debug, Default)]
 pub struct Failures(Vec<(Origin, String, String)>);
 
@@ -388,6 +388,14 @@ impl Failures {
 
     pub fn clear(&mut self) {
         self.0.clear();
+    }
+
+    /// Drop the first line whose path and message `matches`; none matching,
+    /// nothing.
+    pub fn remove_matching(&mut self, matches: impl Fn(&str, &str) -> bool) {
+        if let Some(at) = self.0.iter().position(|(_, p, m)| matches(p, m)) {
+            self.0.remove(at);
+        }
     }
 
     /// Each line's path and message, in the order they first failed.
@@ -899,6 +907,22 @@ mod tests {
         );
         failures.clear();
         assert!(lines(&failures).is_empty());
+    }
+
+    #[test]
+    fn a_removed_line_is_found_by_content_and_leaves_the_others_in_order() {
+        let mut failures = Failures::default();
+        failures.push(Origin::Other, "/a".into(), "store failed".into());
+        failures.push(Origin::Trash, "/b".into(), "could not delete: z".into());
+        failures.push(Origin::Other, "/c".into(), "sidecar failed".into());
+        failures.remove_matching(|path, message| path == "/b" && message == "could not delete: z");
+        assert_eq!(
+            lines(&failures),
+            [("/a", "store failed"), ("/c", "sidecar failed")]
+        );
+        // The list changed since the click's frame: nothing matches, nothing goes.
+        failures.remove_matching(|path, _| path == "/b");
+        assert_eq!(lines(&failures).len(), 2);
     }
 
     #[test]

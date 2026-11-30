@@ -388,8 +388,10 @@ star, the frowning `scan-face` and the title bar's thin `settings` gear,
 under their license header,
 then the `gpui-kit-assets` catalog icons selected with `icon_assets!`
 (the orientation rectangles, `scan-face`, the closed-eyes mark's
-`eye-off` and the task indicators' `trash` and `download`), then
-`gpui_kit::assets::Assets`, which serves `star` and the icons
+`eye-off`, the task indicators' `trash` and `download` and the task
+popover's `x`), then
+`gpui_kit::assets::Assets`, which serves `star`, the failure slot's
+`triangle-alert` and the icons
 gpui-component's controls draw, with the title bar's
 `icons/64x64.png` for `img(..)`),
 `src/settingsmodal.rs` the settings modal's model (open state, the pages' order and titles, the key
@@ -503,7 +505,7 @@ through `open_from_tree` (the open folder not reopened), `tree_folder` through
 path, `reveal` through `folder_action` / `files_action`, `Status`, the
 `get_status` answer of the status line, the scan pass (pass 3's
 `checking faces` too), a listing or run under
-way, the pane's notes (`pane_notes`, `pane_errors`) and the `Operation` under
+way, the notes and the failures (`pane_notes`, `pane_errors`) and the `Operation` under
 way or last ended (asking, held, running with done / total, finished,
 failed), `trash_photos`, the strip menu's Move to Trash / Delete Permanently
 on the given photos or the targets, a move previewed as an `Op` the view keeps
@@ -637,8 +639,9 @@ dialog's `swallowed_by_delete` and `confirms_delete`, `progress_status`,
 `trashed_status` and `TrashFlow`, idle / asking / running with the button
 the dialog opens on and what a key does in it; for the undo,
 `restored_status`, `restored_into`, `still_held` and `opens_target`; `Failures`,
-the pane's error lines of the failed writes and runs, a trash run's lines
-dropped when the next one starts), which
+the failure lines of the failed writes and runs, a trash run's lines
+dropped when the next one starts, one dropped by the task popover's
+dismiss, `remove_matching`), which
 the window opens as a gpui-component `Dialog` in `Root`'s layer through
 `src/modal.rs` (`Modal`, the open and close that follow a flow after the
 current update, the shell with the component's own closing, backdrop and
@@ -686,17 +689,33 @@ the `page` line's stages and `shown`; `paint`, a port of `drawPerf`
 as a 120 px band along the bottom of the preview canvas over the fit view
 and the 1:1 crop alike), `src/progress.rs` the status row's task indicators (`tasks`,
 every running task from the view's `Sources`, each a `Task` of its `Kind`,
-its label, its `Amount`, counted or unknown, and its tooltip's one line, in
+its label, its `Amount`, counted or unknown, its tooltip's one line, whether
+the popover offers its Cancel (a sequencing or import run) and whether the
+gate holds it (`count`, `done/total` or `waiting`), in
 the fixed kind order scan, trash (a Move to Trash / Delete Permanently run,
 its redo or undo), folder (a folder operation's run), update (its download or
 verify), a kind's running task before the operation the idle gate holds,
 which is unknown; `slots`, each kind's slot with its first task; `fraction`,
-a port of `progress.ts`'s `progressWidth`), which the window draws in the
+a port of `progress.ts`'s `progressWidth`; `Ended`, the operation that last
+came back, listed until `LINGER` after its end, a cache clear left out;
+`failures`, the `get_status` error lines, each `Failure` with the `Source`
+its dismiss clears, the sidecar notes, the export listing's failure, the
+tree's note or a write line, and `failure_tip`; `Popover`, the task
+popover's open state, a press that closed it not reopening it), which the window draws in the
 status row's `StatusBar`, right of the position, one fixed-width slot per
 kind (`task_indicators`), each the kind's Lucide icon (`scan-face`,
 `trash`, `folder`, `download`) beside a small gpui-component
 `ProgressCircle`, an unknown one dim and loading, with its line as a
-`Tooltip`, an empty slot keeping its width,
+`Tooltip`, an empty slot keeping its width, then the failure slot,
+`triangle-alert` in the theme's danger color while a failure is kept, a
+press on any slot opening the task popover (`task_list`, `deferred` /
+`anchored` above them as the strip's menus, closed by a press outside or
+Escape): each task with its label, a gpui-component `Progress` bar, its
+`count` and, on a sequencing or import run, a `Cancel` running
+`dismiss_folder_dialog` as `cancel_operation` does, the lingering `Ended`,
+then the failures, each with an `x` dismiss that clears its source
+(`dismiss_failure`), and `Clear All`; the meta pane draws none of these,
+only the view-only note, the step note and the restart notice,
 and `src/panels.rs` the panes shown (`Panels`, a
 port of `panels.ts` and the Tauri `panels_setting`: `toggle`, `toggle_sides`,
 `from_setting` and `setting`, the `panels` value of the settings store, a

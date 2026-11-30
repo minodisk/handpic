@@ -65,7 +65,7 @@ pub struct FolderOps {
     sequence: SequenceFlow,
     dialog: Option<Dialog>,
     /// The sequencing run's cancel flag, which the app's quit sets too
-    /// (`sequence_quit`), and how far the run got, in the pane's notes.
+    /// (`sequence_quit`), and how far the run got, in the task popover.
     sequence_cancel: Option<Arc<AtomicBool>>,
     sequence_quit: Option<Subscription>,
     sequencing: Option<String>,
@@ -131,7 +131,7 @@ impl FolderOps {
         self.editing.is_some()
     }
 
-    /// The pane's note of a sequencing run under way.
+    /// The note of a sequencing run under way, for `get_status`.
     pub fn note(&self) -> Option<String> {
         self.sequencing.clone()
     }
@@ -190,8 +190,8 @@ impl FolderOps {
         self.sidecar_progress
     }
 
-    /// The pane's import line: the run's note, else its result. It is drawn
-    /// as its own line, so it hides no other note.
+    /// The import's line for `get_status`: the run's note, else its result,
+    /// its own line, so it hides no other note.
     pub fn import_note(&self) -> Option<String> {
         self.importing.clone().or_else(|| self.imported.clone())
     }

@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui_kit::{Context, Entity, TestAppContext, VisualTestContext, px};
+use gpui_kit::{Context, Entity, TestAppContext, VisualTestContext, point, px};
 use handpic_core::{Flag, scan::Priority};
 use handpic_engine::store::Store;
 use tempfile::TempDir;
@@ -27,7 +27,7 @@ use crate::{
     panewidths::PaneWidths,
     progress,
     scan::{Priorities, Running},
-    settings,
+    settings, trash,
 };
 
 /// How long `wait_until` waits on the app's own threads before failing.
@@ -1029,6 +1029,8 @@ fn the_task_list_holds_the_scan_beside_a_held_rename_and_empties_at_the_end() {
         label: crate::rename::LABEL.to_owned(),
         amount: progress::Amount::Unknown,
         tip: format!("{}: waiting for the scan to finish", crate::rename::LABEL),
+        cancel: false,
+        waiting: true,
     };
     assert_eq!(held.last(), Some(&waiting));
     ui.wait_until("the scan's task beside the held rename", |view| {
@@ -1053,6 +1055,94 @@ fn the_task_list_holds_the_scan_beside_a_held_rename_and_empties_at_the_end() {
     });
     ui.wait_idle("the renamed folder's preview", 3);
     assert!(ui.read(|view| view.tasks().is_empty()));
+}
+
+#[test]
+fn a_press_on_the_scans_indicator_opens_the_task_popover_and_escape_closes_it() {
+    let mut ui = Ui::open();
+    let folder = ui.dir().join("photos");
+    fs::create_dir(&folder).unwrap();
+    for name in ["a.dng", "b.dng"] {
+        fs::write(folder.join(name), dng(1)).unwrap();
+    }
+    let path = folder.to_string_lossy().into_owned();
+    // Held so the scan's task stays listed while the popover is looked at.
+    let pause = ui.read(|view| view.slots.pause());
+    ui.update(|view, cx| view.open_from_tree(path, cx).detach());
+    ui.wait_until("the scan's task", |view| {
+        view.tasks()
+            .first()
+            .is_some_and(|task| task.kind == progress::Kind::Scan)
+    });
+    let at = point(px(10.), px(10.));
+    assert!(ui.update(|view, cx| {
+        view.task_pressed(at, cx);
+        view.task_popover.is_open()
+    }));
+    ui.cx.simulate_keystrokes("escape");
+    assert!(ui.read(|view| !view.task_popover.is_open()));
+    let reopened = ui.update(|view, cx| {
+        view.task_pressed(at, cx);
+        let open = view.task_popover.is_open();
+        view.task_pressed(at, cx);
+        (open, view.task_popover.is_open())
+    });
+    assert_eq!(reopened, (true, false));
+    drop(pause);
+}
+
+#[test]
+fn a_dismissed_failure_leaves_the_popover_and_get_status() {
+    let mut ui = Ui::open();
+    let errors = ui.update(|view, cx| {
+        view.tree_note = Some("could not list /gone".into());
+        view.write_errors.push(
+            trash::Origin::Other,
+            "/photos/a.arw".into(),
+            "store failed".into(),
+        );
+        view.write_errors.push(
+            trash::Origin::Trash,
+            "/photos/b.arw".into(),
+            "could not delete: z".into(),
+        );
+        cx.notify();
+        view.status_of().errors
+    });
+    assert_eq!(
+        errors,
+        [
+            "could not list /gone",
+            "a.arw: store failed",
+            "b.arw: could not delete: z"
+        ]
+    );
+    let failures = ui.read(|view| view.failures());
+    assert_eq!(failures[1].source, progress::Source::Write(0));
+    let errors = ui.update(|view, cx| {
+        view.dismiss_failure(Some(failures[1].clone()), cx);
+        view.status_of().errors
+    });
+    assert_eq!(
+        errors,
+        ["could not list /gone", "b.arw: could not delete: z"]
+    );
+    let errors = ui.update(|view, cx| {
+        view.dismiss_failure(
+            Some(progress::Failure {
+                source: progress::Source::Tree,
+                text: String::new(),
+            }),
+            cx,
+        );
+        view.status_of().errors
+    });
+    assert_eq!(errors, ["b.arw: could not delete: z"]);
+    let (errors, failures) = ui.update(|view, cx| {
+        view.dismiss_failure(None, cx);
+        (view.status_of().errors, view.failures())
+    });
+    assert!(errors.is_empty() && failures.is_empty());
 }
 
 #[test]
