@@ -844,6 +844,15 @@ default gate. `L1005161` went from 3 judged faces to 4, not 7: the
 detector's two 0.64 faces get a mesh the check turns down. The
 numbers are in the candidates-floor plan's `measurement.md`.
 
+Since 2026-11-30 that holds only on frames without an AF point: on a frame
+with one the other faces count from 0.8 again (`allfaces::candidate_floor`).
+Neither the gate's size band (the non-faces were the judged face's size)
+nor a floor in between (0.70 kept one non-face and dropped a real face)
+removed the non-faces without losing real ones, so the team sport's 6 real
+added faces go with them, and its 84 meshes of 0.6 to 0.8 candidates on the
+300 frames are no longer run. The numbers are in the core-analysis-closeouts
+plan's `measurement.md`.
+
 The entry point costs about what pass 2 cost with the first version of the
 check inside it, which ran it on every frame (163.3 / 165.4 / 209.3 ms
 mostly one person, 183.9 / 184.0 / 239.4 ms groups with AF and 117.5 /

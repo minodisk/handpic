@@ -200,7 +200,7 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
     - No real-photo run is required. If one is wanted, a single
       `handpic-cli allfaces 'D:\photos\2026\2026-02-01' 1` shows the 14
       frames; record it in `learnings.md`.
-- [ ] Step 3: Drop the non-face candidates on AF frames and bump `ALLFACES_VERSION`
+- [x] Step 3: Drop the non-face candidates on AF frames and bump `ALLFACES_VERSION`
   - Done when:
     - A `measurement.md` in this plan folder records, for the first 300
       ARW of `D:\photos\2026\2026-11-07`: every candidate scoring 0.6 to
@@ -270,6 +270,21 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
       applies (Decisions; Trade-offs 4).
     - The bump makes pass 3 re-run on every row at the gate on the next
       scan of a folder; no schema change.
+    - Outcome of the measurement (2026-11-30, `measurement.md`), recorded
+      before implementing as Trade-offs 2 asks: the size band keeps 5 of
+      the 6 non-faces (the jersey numbers, the ear, the ball and the hand
+      are 0.69 to 1.06 of the judged face's long side; only `_DSC1627`, at
+      2.08, falls out) and loses no real face; a 0.70 floor drops 5 of the
+      6 (not 4: `_DSC1771` 0.603 is under it too) and loses `_DSC1514`
+      0.692. Neither drops more non-faces while losing fewer real faces, and
+      neither drops most of them without losing a real face, so the
+      fallback is taken: on a frame with a trusted AF point the candidates
+      start at `sharpness::FACE_CONFIDENCE` (0.80) again, the behavior
+      before candidates-floor on that path; without one they keep the 0.6
+      floor. `candidates` takes the floor as `gate_count` does. It drops
+      the 6 non-faces and the undecidable face and loses the 6 real added
+      faces (1 at gate 5 or more, `_DSC1677`); the predicted counts are the
+      candidates-floor measurement's "before" (351 / 63 / 113).
 - [ ] Step 4: Check every face on the frames under the old group threshold too
   - Done when:
     - Pass 3 runs by default on every frame whose gate count is 2 or more:
@@ -501,3 +516,4 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
 
 - (2026-11-28) Step 1 complete
 - (2026-11-30) Step 2 complete
+- (2026-11-30) Step 3 complete

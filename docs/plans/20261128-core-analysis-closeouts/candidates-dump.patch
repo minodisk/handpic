@@ -1,0 +1,112 @@
+diff --git a/crates/core/src/scan.rs b/crates/core/src/scan.rs
+--- a/crates/core/src/scan.rs
++++ b/crates/core/src/scan.rs
+@@ -468,6 +468,57 @@
+         judged: full_eye_sharp,
+         others: sharps,
+     } = full_sharps(path, &arw, &cue, &eyes, width, cancel, slots)?;
++    if dump_on() {
++        let recs = DUMP.with(|d| std::mem::take(&mut *d.borrow_mut()));
++        let name = path.file_name().unwrap_or_default().to_string_lossy();
++        let af = trusted_focus(&arw.shot).is_some();
++        let jside = cue.face.map(|f| f.width.max(f.height));
++        let opt = |v: Option<f64>| v.map_or("-".to_string(), |v| format!("{v:.4}"));
++        eprintln!(
++            "JUDGED	{name}	af={}	{}	{}	ear={}	sharp={}",
++            u8::from(af),
++            cue.face.map_or("-".into(), |f| format!(
++                "{:.0},{:.0},{:.0}x{:.0}",
++                f.x, f.y, f.width, f.height
++            )),
++            cue.face.map_or("-".into(), |f| format!("{:.3}", f.score)),
++            opt(cue.eyes_ear),
++            opt(full_eye_sharp),
++        );
++        let mut k = 0;
++        for r in recs {
++            let f = r.face;
++            let side = f.width.max(f.height);
++            let sharp = if r.accepted {
++                let s = sharps.as_ref().and_then(|s| s[k]);
++                k += 1;
++                opt(s)
++            } else {
++                "-".into()
++            };
++            eprintln!(
++                "CAND	{name}	af={}	{:.0},{:.0},{:.0}x{:.0}	{:.3}	{:.1}	{}	{}	{}	{}	{}	{}	{}",
++                u8::from(af),
++                f.x,
++                f.y,
++                f.width,
++                f.height,
++                f.score,
++                side,
++                jside.map_or("-".into(), |j| format!("{:.3}", side / j)),
++                r.presence.map_or("-".into(), |p| format!("{p:.3}")),
++                opt(r.offset),
++                opt(r.ear),
++                u8::from(r.accepted),
++                if r.accepted {
++                    u8::from(r.ear.is_some_and(|e| e <= crate::eyes::EYES_CLOSED_EAR)).to_string()
++                } else {
++                    "-".into()
++                },
++                sharp,
++            );
++        }
++    }
+     Some(Ok(others.map(|others| {
+         let judged = cue.eyes_ear.map(|ear| Reading {
+             ear,
+@@ -487,6 +538,21 @@
+ /// A preview decoded to stored RGB: the pixels, the width and the height.
+ type Rgb = (Vec<u8>, usize, usize);
+ 
++// SCRATCH DUMP (never committed): one record per candidate meshed.
++struct DumpRec {
++    face: Face,
++    presence: Option<f32>,
++    offset: Option<f64>,
++    ear: Option<f64>,
++    accepted: bool,
++}
++thread_local! {
++    static DUMP: std::cell::RefCell<Vec<DumpRec>> = const { std::cell::RefCell::new(Vec::new()) };
++}
++fn dump_on() -> bool {
++    std::env::var_os("HANDPIC_DUMP_CANDIDATES").is_some()
++}
++
+ /// The score (`sharpness::score_gray`) of the AF point `focus` with its
+ /// eye-AF `frame`, else of `faces`, on the luma of `rgb`; a failure or panic
+ /// is no score. On a window path only the window's luma is computed, which
+@@ -560,6 +626,28 @@
+     let Some((rgb, width, height)) = rgb else {
+         return Some(None);
+     };
++    if dump_on() {
++        let mut out = Vec::new();
++        for face in &faces {
++            let mesh = crate::eyes::mesh_of(rgb, *width, *height, orientation, face);
++            let m = mesh.as_ref().and_then(|mesh| allfaces::measured(face, mesh));
++            DUMP.with(|d| {
++                d.borrow_mut().push(DumpRec {
++                    face: *face,
++                    presence: mesh.as_ref().map(|m| m.presence),
++                    offset: mesh
++                        .as_ref()
++                        .and_then(|m| crate::candidate::mesh_eye_offset(face, &m.points)),
++                    ear: mesh
++                        .as_ref()
++                        .and_then(|m| crate::eyes::more_closed_ear(&m.points)),
++                    accepted: m.is_some(),
++                })
++            });
++            out.extend(m);
++        }
++        return Some(Some(out));
++    }
+     allfaces::measure_unless(rgb, *width, *height, orientation, &faces, cancel).map(Some)
+ }
+ 
