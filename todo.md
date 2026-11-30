@@ -822,3 +822,41 @@ Seen on Windows 11 on 2026-11-28 during the context-menu keys run of `windows-de
 #### TODO
 
 - [ ] Decide whether a single click on the open folder's own row should open the rename field. If the rule is as intended, document it in `docs/agents/app.md`. If it is a bug, require a second click after `SLOW_CLICK_DELAY` on a row that was already selected before the first click, with a test.
+### App: doc comments still say "the pane's notes" for lines the meta pane no longer draws (task-indicators)
+
+#### Background
+
+The task-indicators work (Steps 2 and 3) removed the notes and error lines from the meta pane. They now go to the task popover's failures, the toasts and `get_status`. Several doc comments still name the pane. Plan: `docs/plans/_archived/20261128-task-indicators/plan.md`.
+
+Files: `crates/app/src/folderops.rs` (the two "pane's notes keyed by the folder" comments), `crates/app/src/import.rs` (`/// The pane's notes word a run's failure`), `crates/app/src/main.rs` (`outputs_failure`'s "in the pane's notes"), `crates/app/src/scan.rs` ("for the pane's notes"), `crates/app/src/trash.rs` ("What the pane's notes say").
+
+#### TODO
+
+- [ ] Reword each comment to name where the text now goes (the task popover's failures, a toast, `get_status`).
+
+### App: a Linux UI test hung in the quit drain once on PR #1397 (task-indicators)
+
+#### Background
+
+On PR #1397 (task-indicators Step 3), `app (ubuntu-latest)` run 46423252420 aborted from the UI test watchdog. The `quitting` phase of `uitest::the_meta_pane_shows_no_index_rows_of_the_previous_file_across_a_folder_open` ran over `PHASE_MAX` (60 s). That test pushes no toast and the diff did not touch it. Windows and macOS passed, and a rerun of the failed job passed. It was not reproduced or diagnosed. Suspects: what `Ui::drop` (`cx.quit()`) waits on in `crates/app/src/uitest.rs`, and Step 3's in-window toasts (`toast`, `toast_restart`, `set_step_note` in `crates/app/src/main.rs`). A gpui-component notification runs a 50 ms timer while shown, so a toast from an earlier test on the same thread might keep the executor busy. Plan: `docs/plans/_archived/20261128-task-indicators/plan.md`.
+
+Files: `crates/app/src/uitest.rs`, `crates/app/src/main.rs`.
+
+#### TODO
+
+- [ ] If the hang recurs, find and fix its cause. Otherwise, after a stretch of Linux CI runs with no recurrence, delete this item.
+
+### App: real-device checks of the task indicators, popover, toasts and view-only badge (task-indicators)
+
+#### Background
+
+The task-indicators work moved running work out of the meta pane. The status row now shows one icon and progress circle per task kind (scan, trash, folder, update), a failure slot and a click-open task popover. One-off results became toasts, and the view-only state became a badge in the strip header. CI and the unit and UI tests cover the task model, the popover state, the failure dismissal, the view-only badge and `get_status`. These were never exercised by hand: how the icons read beside the 12 px circle (no screenshot was taken), the tooltips, the popover's clicks, Escape, Cancel and linger, the toast's placement against the title bar, the settings layer and an open dialog, and the restart toast. No local build was made during the feature, by the user's standing rule of leaving builds to GitHub Actions. Plan: `docs/plans/_archived/20261128-task-indicators/plan.md`.
+
+Files: `crates/app/src/main.rs` (`task_indicators`, `task_list`, `set_step_note`, `toast`, `toast_restart`, `strip_header`), `crates/app/src/progress.rs`, `crates/app/src/icons.rs`, `crates/app/src/update.rs`.
+
+#### TODO
+
+- [ ] On Windows 11 (Step 1, status row), open a folder of a few hundred RAW files and watch the status row's right end during the scan. Then hold a Move to Trash over a scan and run one. Expected: four fixed slots right of the strip position. The scan's `scan-face` icon sits beside a filling circle. The trash slot's `trash` icon is dim with a loading arc while the run waits, and a filling circle while it runs. Empty slots keep their width so the position does not move. Hovering a slot shows its one line (for example `scanning 3/10`, `Move to Trash: waiting for the scan to finish`). Also judge from a screenshot whether the icon would read inside the 12 px circle (it is drawn beside it). Not runnable here: pointer hover and by-eye judgment are the user's.
+- [ ] On Windows 11 (Step 2, popover and failures), open a folder of RAW files and, during the scan, click the scan's indicator. Expected: a 320 px popover opens upward from the status row's right end listing `Scan` with a filling bar and `done/total`. Escape and a click elsewhere close it, and a click on an indicator while it is open closes it without reopening. Start a `Sequence JPEG Timestamps…` run and press the popover's `Cancel`: the run stops as the dialog's Cancel does. After a run ends its row stays about 5 s with its message, then leaves without input. Make a failure (for example a judgment on a read-only card, or a folder whose `Output` cannot be read): a red `triangle-alert` appears in the fifth slot with `1 failure` on hover. The popover lists the line with an `x` dismiss and `Clear All`. A dismiss removes it from the popover and from MCP `get_status`'s `errors`. The meta pane shows no progress, waiting or error lines. Not runnable here: pointer clicks and hovers, and a read-only medium or other write failure, are the user's.
+- [ ] On Windows 11 (Step 3, toasts and badge), move a file to the Trash, undo it and rename a folder to a taken name. Expected: each result shows as a toast at the window's top right, below the title bar (not over it), and leaves after about 5 s, a newer one replacing an older. The meta pane shows no note at all. Open the settings and a Move to Trash dialog while a toast is up and judge whether the toast over them is acceptable. Open a JPEG-only folder: a `JPEG folder: view only` tag sits at the left end of the strip's header, the Sort / Filter buttons still at the right. For the restart toast, run a test-feed build (`HANDPIC_UPDATE_TEST_REPO`) that installs an update: one sticky toast with `Restart Now` appears once, its button restarts as the Updates page's does, and its close removes it. Not runnable here: pointer clicks, by-eye judgment, and a test release in a scratch repository are the user's.
+- [ ] On macOS and Linux, repeat the three checks above when at hand. Not runnable here: another OS than the host's.
