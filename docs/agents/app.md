@@ -2771,12 +2771,22 @@ download reaching its size turns `Downloading` into `Verifying`, the digest,
 the signature, the extraction and the replace following inside the same
 call.
 
-- Rule: the launch check. Only in a release build (`cfg!(debug_assertions)`
-  off), never under `--auto`, and at most once an hour: the time of the last
-  automatic check is the settings store's `updateCheckedAt` key (Unix
-  seconds, a time in the future counting as due), written before the check
-  runs, so a launch that fails offline is not retried at the next launch
-  within the hour either. It is a key in the store, not `self_update`'s
+- Rule: the launch check and the periodic check. Only in a release build
+  (`cfg!(debug_assertions)` off), never under `--auto`, and at most once an
+  hour: the time of the last automatic check is the settings store's
+  `updateCheckedAt` key (Unix seconds, a time in the future counting as
+  due), written before the check runs, so a launch that fails offline is not
+  retried at the next launch within the hour either. The launch asks the
+  rule (`update::auto_checks`) once, then a timer for the life of the window
+  asks it again every `CHECK_TICK` (a minute; the wall clock decides, so a
+  system sleep or a clock change needs nothing of its own), one rule and one
+  `updateCheckedAt` for both, so a launch that checked puts the next check
+  an hour later. The rule also wants the flow at rest
+  (`Updates::rests`): `Idle`, or `Failed`, retried hourly so an offline
+  window recovers by itself, with nothing installed; never while a check or
+  an install runs, a release is `Available` or one waits for the restart.
+  A skipped tick writes and logs nothing. A debug build, and so every UI
+  test, runs no timer. It is a key in the store, not `self_update`'s
   `UpdateCheckGuard` stamp file: the store already keeps the session's
   state (`lastFolder`, `windowBounds`) and its path follows `--settings`.
   `Check for Updates` always checks and writes nothing.
