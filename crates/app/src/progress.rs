@@ -291,6 +291,13 @@ pub fn failures(
         .collect()
 }
 
+/// Drop the first note equal to `text`; none equal, nothing.
+pub fn remove_note(notes: &mut Vec<String>, text: &str) {
+    if let Some(at) = notes.iter().position(|note| note == text) {
+        notes.remove(at);
+    }
+}
+
 /// The failure slot's tooltip.
 pub fn failure_tip(count: usize) -> String {
     match count {
@@ -625,6 +632,18 @@ mod tests {
         let failed = Ended::of(rename::LABEL, None, true, at).unwrap();
         assert!(failed.failed);
         assert_eq!(failed.text, "");
+    }
+
+    #[test]
+    fn a_note_dismiss_follows_the_text_when_the_list_shifted() {
+        let mut notes = vec!["a.xmp: bad".to_owned(), "b.xmp: bad".to_owned()];
+        let clicked = failures(&notes, None, None, Vec::new())[1].clone();
+        notes.remove(0);
+        remove_note(&mut notes, &clicked.text);
+        assert!(notes.is_empty());
+        notes = vec!["c.xmp: bad".to_owned()];
+        remove_note(&mut notes, &clicked.text);
+        assert_eq!(notes, ["c.xmp: bad"]);
     }
 
     #[test]

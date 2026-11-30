@@ -5501,18 +5501,30 @@ impl Handpic {
         )
     }
 
-    /// The popover's dismiss of the failure from `source`, or of every one
-    /// with none: its source is cleared, so `get_status` drops it too.
-    fn dismiss_failure(&mut self, source: Option<progress::Source>, cx: &mut Context<Self>) {
-        match source {
-            Some(progress::Source::Note(at)) => {
-                if at < self.notes.len() {
-                    self.notes.remove(at);
-                }
-            }
-            Some(progress::Source::Outputs) => self.outputs_failure = None,
-            Some(progress::Source::Tree) => self.tree_note = None,
-            Some(progress::Source::Write(at)) => self.write_errors.remove(at),
+    /// The popover's dismiss of `failure`, or of every one with none: its
+    /// source is cleared, so `get_status` drops it too. A note or write line
+    /// is matched by its text, not its position, so a list that changed since
+    /// the click's frame was drawn never loses a different line.
+    fn dismiss_failure(&mut self, failure: Option<progress::Failure>, cx: &mut Context<Self>) {
+        match failure {
+            Some(progress::Failure {
+                source: progress::Source::Note(_),
+                text,
+            }) => progress::remove_note(&mut self.notes, &text),
+            Some(progress::Failure {
+                source: progress::Source::Outputs,
+                ..
+            }) => self.outputs_failure = None,
+            Some(progress::Failure {
+                source: progress::Source::Tree,
+                ..
+            }) => self.tree_note = None,
+            Some(progress::Failure {
+                source: progress::Source::Write(_),
+                text,
+            }) => self.write_errors.remove_matching(|path, message| {
+                text == format!("{}: {message}", file_name(Path::new(path)))
+            }),
             None => {
                 self.notes.clear();
                 self.outputs_failure = None;
@@ -6230,7 +6242,7 @@ impl Handpic {
                     .into_any_element(),
             );
             for (at, failure) in failures.into_iter().enumerate() {
-                let source = failure.source;
+                let shown = failure.clone();
                 rows.push(
                     h_flex()
                         .px_2()
@@ -6251,7 +6263,7 @@ impl Handpic {
                                 .icon(Icon::default().path(icons::X))
                                 .tooltip("Dismiss")
                                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                    this.dismiss_failure(Some(source), cx);
+                                    this.dismiss_failure(Some(shown.clone()), cx);
                                 })),
                         )
                         .into_any_element(),

@@ -590,10 +590,10 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
     date folders leave the strip alone.
   - **Progress and cancel**: the dialog steps aside once the run starts, and
     the status line shows `importing N / M`. Choosing `Import…` again, on any
-    folder, brings the dialog back rather than starting another import. Only
-    its `Cancel` stops the run at once, dropping the file in flight (the next
+    folder, brings the dialog back rather than starting another import. The
+    dialog's `Cancel` or the task list's `Cancel` stops the run at once, dropping the file in flight (the next
     import copies it): the files copied so far stay, and the next import skips
-    them. `Escape` just closes the dialog and
+    them. `Escape` just steps the dialog aside and
     the run goes on. At the end the status line shows
     `Imported N files (X MB)` (`X GB` from 1 GB up), or `Import canceled, N files copied`, followed
     by `, K already there` and `, J failed` when there are any. When the run

@@ -52,9 +52,10 @@
   `menu::Which` is matched in several places and adding a variant would have
   touched them all for no gain.
 - Failure lines carry a positional `Source` (`Note(i)`, `Outputs`, `Tree`,
-  `Write(i)`) rebuilt on every render; a dismiss clicked against a list that
-  changed between the render and the click could drop a neighbour, but any
-  change notifies and redraws first, so this was left as is.
+  `Write(i)`) rebuilt on every render, but a dismiss matches by content
+  (`progress::remove_note`, `trash::Failures::remove_matching`): GPUI
+  dispatches a click to the last painted frame's listeners, so a list that
+  shifted before the redraw would otherwise drop a neighbour (review round 1).
 - The finished task's linger is a view field (`ended`) set in `record_op`,
   `record_finished` and `record_failed`; the redraw at its end is one timer
   per ended task, set from `render` only while the popover is open.

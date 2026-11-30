@@ -1120,7 +1120,7 @@ fn a_dismissed_failure_leaves_the_popover_and_get_status() {
     let failures = ui.read(|view| view.failures());
     assert_eq!(failures[1].source, progress::Source::Write(0));
     let errors = ui.update(|view, cx| {
-        view.dismiss_failure(Some(failures[1].source), cx);
+        view.dismiss_failure(Some(failures[1].clone()), cx);
         view.status_of().errors
     });
     assert_eq!(
@@ -1128,7 +1128,13 @@ fn a_dismissed_failure_leaves_the_popover_and_get_status() {
         ["could not list /gone", "b.arw: could not delete: z"]
     );
     let errors = ui.update(|view, cx| {
-        view.dismiss_failure(Some(progress::Source::Tree), cx);
+        view.dismiss_failure(
+            Some(progress::Failure {
+                source: progress::Source::Tree,
+                text: String::new(),
+            }),
+            cx,
+        );
         view.status_of().errors
     });
     assert_eq!(errors, ["b.arw: could not delete: z"]);

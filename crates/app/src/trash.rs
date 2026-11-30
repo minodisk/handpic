@@ -390,9 +390,10 @@ impl Failures {
         self.0.clear();
     }
 
-    /// Drop the `at`th line, as `iter` gives them; past the end, nothing.
-    pub fn remove(&mut self, at: usize) {
-        if at < self.0.len() {
+    /// Drop the first line whose path and message `matches`; none matching,
+    /// nothing.
+    pub fn remove_matching(&mut self, matches: impl Fn(&str, &str) -> bool) {
+        if let Some(at) = self.0.iter().position(|(_, p, m)| matches(p, m)) {
             self.0.remove(at);
         }
     }
@@ -909,17 +910,18 @@ mod tests {
     }
 
     #[test]
-    fn a_removed_line_leaves_the_others_in_order() {
+    fn a_removed_line_is_found_by_content_and_leaves_the_others_in_order() {
         let mut failures = Failures::default();
         failures.push(Origin::Other, "/a".into(), "store failed".into());
         failures.push(Origin::Trash, "/b".into(), "could not delete: z".into());
         failures.push(Origin::Other, "/c".into(), "sidecar failed".into());
-        failures.remove(1);
+        failures.remove_matching(|path, message| path == "/b" && message == "could not delete: z");
         assert_eq!(
             lines(&failures),
             [("/a", "store failed"), ("/c", "sidecar failed")]
         );
-        failures.remove(5);
+        // The list changed since the click's frame: nothing matches, nothing goes.
+        failures.remove_matching(|path, _| path == "/b");
         assert_eq!(lines(&failures).len(), 2);
     }
 
