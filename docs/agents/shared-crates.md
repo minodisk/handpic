@@ -919,9 +919,10 @@ and the no-AF DNG folder `2026-02-01`).
 ### Pass 3's candidates from 0.6: no false closed, but non-faces on AF frames (Measured)
 
 `allfaces::candidates` takes faces from `GATE_LOW_RES_CONFIDENCE` (0.6), the
-gate's floor, since `ALLFACES_VERSION` 2. Before raising it again or adding
-a filter, know what the 0.6 floor brought (`2026-02-01`, 146 no-AF DNG; the
-first 300 AF ARW of `2026-11-07`).
+gate's floor, since `ALLFACES_VERSION` 2; since 3 only on a frame without
+an AF point (next item). Before raising it again or
+adding a filter, know what the 0.6 floor brought (`2026-02-01`, 146 no-AF
+DNG; the first 300 AF ARW of `2026-11-07`).
 
 - 23 faces were added to the judged ones. None was a false closed reading:
   the 3 read closed were closed.
@@ -935,6 +936,29 @@ first 300 AF ARW of `2026-11-07`).
   a mesh, `measured` turned down 99. `L1005161` went from 3 judged to 4,
   not to its gate count of 7.
 - Source: `docs/plans/_archived/20261128-candidates-floor/measurement.md`.
+
+### AF frames take their candidates from 0.8 again: a size band and a 0.70 floor both fell short (Measured)
+
+Since `ALLFACES_VERSION` 3, `allfaces::candidate_floor` gives the candidates
+of a frame with a trusted AF point `sharpness::FACE_CONFIDENCE` (0.8), the
+floor before `ALLFACES_VERSION` 2; a frame without one keeps 0.6. Before
+trying a band or another floor on the AF path again, know how the two
+options did on its 13 added faces (6 non-faces, 1 undecidable, 6 real):
+
+- The gate's size band (`GATE_MIN_SIZE` to `GATE_MAX_SIZE` of the judged
+  face's long side) dropped 1 non-face: the jersey numbers, the ear, the
+  ball and the hand are 0.69 to 1.06 of the judged face, face-sized. It lost
+  no real face.
+- A 0.70 floor dropped 5 of the 6 non-faces but lost a real face at 0.692;
+  0.76 dropped all 6 and lost 3. The scores of the two kinds overlap, so no
+  floor separates them.
+- Neither dropped more non-faces while losing fewer real ones, so the plan's
+  fallback was taken. It loses the 6 real added faces (1 on a frame at gate
+  5 or more) and spares the 84 meshes of the 0.6 to 0.8 candidates on those
+  300 frames. The no-AF path keeps 0.6: all its added faces were real.
+- The confirming run gave the predicted counts frame by frame (351 judged,
+  63 closed, 113 soft over the 300, the counts before `ALLFACES_VERSION` 2).
+- Source: `docs/plans/_archived/20261128-core-analysis-closeouts/measurement.md`.
 
 ### A no-AF frame with no judged face counts zero faces, not unknown (Hit)
 

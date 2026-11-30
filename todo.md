@@ -793,18 +793,6 @@ The develop-decide-by-recommendation work (plan: `docs/plans/_archived/20261128-
 
 - [ ] On Windows, in herdr, let one real develop run reach the final `MERGED` with nothing else pending. Check that the "Decisions taken without asking" list is written, that the background `/exit` call is the last tool call, and that `/exit` lands once the turn is idle and the session closes with the worktree left for `wrangle`'s reap. Note whether the command's completion re-invokes the agent before `/exit` is submitted. Done when one real develop run in herdr, with the `MSYS_NO_PATHCONV=1` fix, ends with `/exit` submitted once the turn is idle and the session closed, and SKILL.md § Finishing the run is corrected if it was not. Not runnable here: it needs a real develop run inside herdr to its final `MERGED` with the fix in place, and whether `/exit` landed and the session closed is the user's to observe.
 
-### Core: non-faces among pass 3's candidates on AF frames (candidates-floor)
-
-#### Background
-
-The candidates-floor plan lowered `allfaces::candidates`' floor to `GATE_LOW_RES_CONFIDENCE` (0.6). At that floor the 640x448 whole-image search of an AF frame counts a jersey number, a ball, a hand or an ear as a face: 6 of the 13 added faces on the first 300 ARW of `2026-11-07`, plus one face behind both hands. They read open, so no closed count moved, but they raise `Faces judged` and, for three of them, the soft count (`Anyone soft`). All were on frames under the default gate of 5, so they show only under a lowered `Faces in a group photo`. Measurement: `docs/plans/_archived/20261128-candidates-floor/measurement.md`; plan: `docs/plans/_archived/20261128-candidates-floor/plan.md`.
-
-Files: `crates/core/src/allfaces.rs` (`candidates`), `crates/core/src/scan.rs` (`other_faces`).
-
-#### TODO
-
-- [ ] Decide between a size band relative to the judged face (as the gate has) and a higher floor on the AF path, to drop these non-faces. Either changes the counts, so it needs an `ALLFACES_VERSION` bump. Measure it on the same `2026-11-07` set first.
-
 ### Docs: `docs/humans/performance.md` still says "Quitting with `q`" though the GPUI app has no `q` key
 
 #### Background

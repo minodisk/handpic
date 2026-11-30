@@ -421,7 +421,9 @@ fn extract_face_counts_unless(
         Ok(preview) => preview,
         Err(e) => return Some(Err(e.to_string())),
     };
-    let (cue, whole, rgb) = match trusted_focus(&arw.shot) {
+    let focus = trusted_focus(&arw.shot);
+    let floor = allfaces::candidate_floor(focus.is_some());
+    let (cue, whole, rgb) = match focus {
         Some(at) => {
             let (cue, rgb) = af_cue(&preview, arw.orientation, at, cancel)?;
             let whole = rgb
@@ -452,6 +454,7 @@ fn extract_face_counts_unless(
     let others = other_faces(
         &cue,
         whole.as_deref(),
+        floor,
         rgb.as_ref(),
         arw.orientation,
         cancel,
@@ -532,8 +535,8 @@ fn decoded(preview: &[u8]) -> Option<Rgb> {
 }
 
 /// The other faces of the frame the all-faces check counts
-/// (`allfaces::candidates` of the whole-image faces `whole` beside the face
-/// `cue` judged), measured on `rgb`. An empty `whole`, which
+/// (`allfaces::candidates` from `floor` of the whole-image faces `whole`
+/// beside the face `cue` judged), measured on `rgb`. An empty `whole`, which
 /// `counted_whole` gives a frame without an AF point whose search judged no
 /// face, is no other face. `None` inside when `whole` is unknown, or a face
 /// is to be measured and `rgb` is unknown (its decode failed); `None` outside
@@ -541,6 +544,7 @@ fn decoded(preview: &[u8]) -> Option<Rgb> {
 fn other_faces(
     cue: &Cue,
     whole: Option<&[Face]>,
+    floor: f32,
     rgb: Option<&Rgb>,
     orientation: u16,
     cancel: &AtomicBool,
@@ -549,7 +553,7 @@ fn other_faces(
         return Some(None);
     };
     let limit = MAX_FACES - usize::from(cue.eyes_ear.is_some());
-    let faces = allfaces::candidates(whole, cue.face.as_ref(), limit);
+    let faces = allfaces::candidates(whole, cue.face.as_ref(), floor, limit);
     if faces.is_empty() {
         return Some(Some(Vec::new()));
     }
@@ -1926,27 +1930,49 @@ mod tests {
     fn the_other_faces_need_a_detection_and_a_decode_only_when_there_is_one() {
         let never = AtomicBool::new(false);
         let cue = Cue::default();
-        assert_eq!(other_faces(&cue, None, None, 1, &never), Some(None));
+        let (no_af, af) = (
+            allfaces::candidate_floor(false),
+            allfaces::candidate_floor(true),
+        );
+        assert_eq!(other_faces(&cue, None, no_af, None, 1, &never), Some(None));
         let shy = scored(allfaces::GATE_LOW_RES_CONFIDENCE.next_down(), 100.0);
         assert_eq!(
-            other_faces(&cue, Some(&[shy]), None, 1, &never),
+            other_faces(&cue, Some(&[shy]), no_af, None, 1, &never),
             Some(Some(Vec::new())),
             "no candidate needs no pixels"
         );
         let large = scored(0.9, 100.0);
         assert_eq!(
-            other_faces(&cue, Some(&[large]), None, 1, &never),
+            other_faces(&cue, Some(&[large]), no_af, None, 1, &never),
             Some(None)
+        );
+        let low = scored(FACE_CONFIDENCE.next_down(), 100.0);
+        assert_eq!(
+            other_faces(&cue, Some(&[low]), no_af, None, 1, &never),
+            Some(None),
+            "without an AF point a face under the cue's floor is to be measured"
+        );
+        assert_eq!(
+            other_faces(&cue, Some(&[low]), af, None, 1, &never),
+            Some(Some(Vec::new())),
+            "on an AF frame it is no candidate and needs no pixels"
         );
         // Outside the image: no mesh, no model run.
         let away = Face { x: 500.0, ..large };
         let rgb = (vec![128u8; 64 * 48 * 3], 64, 48);
         assert_eq!(
-            other_faces(&cue, Some(&[away]), Some(&rgb), 1, &never),
+            other_faces(&cue, Some(&[away]), no_af, Some(&rgb), 1, &never),
             Some(Some(Vec::new()))
         );
         assert_eq!(
-            other_faces(&cue, Some(&[away]), Some(&rgb), 1, &AtomicBool::new(true)),
+            other_faces(
+                &cue,
+                Some(&[away]),
+                no_af,
+                Some(&rgb),
+                1,
+                &AtomicBool::new(true)
+            ),
             None
         );
     }
@@ -2807,18 +2833,25 @@ mod tests {
         let counts = |detection: Option<Detection>, preview: &[u8]| {
             let whole = counted_whole(detection.as_ref());
             let (cue, rgb) = whole_image_cue_rgb(preview, 1, detection, &never).unwrap();
-            other_faces(&cue, whole.as_deref(), rgb.as_ref(), 1, &never)
-                .unwrap()
-                .map(|others| {
-                    let readings: Vec<_> = others
-                        .iter()
-                        .map(|m| Reading {
-                            ear: m.ear,
-                            full_eye_sharp: None,
-                        })
-                        .collect();
-                    allfaces::counts(&readings, true)
-                })
+            other_faces(
+                &cue,
+                whole.as_deref(),
+                allfaces::GATE_LOW_RES_CONFIDENCE,
+                rgb.as_ref(),
+                1,
+                &never,
+            )
+            .unwrap()
+            .map(|others| {
+                let readings: Vec<_> = others
+                    .iter()
+                    .map(|m| Reading {
+                        ear: m.ear,
+                        full_eye_sharp: None,
+                    })
+                    .collect();
+                allfaces::counts(&readings, true)
+            })
         };
         let zero = FaceCounts {
             judged: 0,
@@ -2827,7 +2860,12 @@ mod tests {
         };
         let unjudged = scored(FACE_CONFIDENCE.next_down(), 80.0);
         assert_eq!(
-            allfaces::candidates(&[unjudged], None, MAX_FACES),
+            allfaces::candidates(
+                &[unjudged],
+                None,
+                allfaces::GATE_LOW_RES_CONFIDENCE,
+                MAX_FACES
+            ),
             vec![unjudged],
             "a candidate, though no judged face"
         );

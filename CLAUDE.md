@@ -31,8 +31,10 @@ all-faces check of group photos (`gate_count`, the gate count pass 2 stores in
 whose box long side is within `GATE_MIN_SIZE` to `GATE_MAX_SIZE` of its,
 counted from `GATE_LOW_RES_CONFIDENCE` on both searches, at
 `faces::GATE_INPUT` on an AF frame and over the cue's own whole-image
-search without one; `candidates`: the other whole-image faces at
-`GATE_LOW_RES_CONFIDENCE` and `EYES_MIN_FACE` or more, not the judged face found
+search without one; `candidates`: the other whole-image faces from
+`candidate_floor` (`sharpness::FACE_CONFIDENCE` on a frame with a trusted AF
+point, `GATE_LOW_RES_CONFIDENCE` without one) and at `EYES_MIN_FACE` or
+more, not the judged face found
 again (`same_face`: an IoU above `NMS_THRESHOLD` or an overlap over the
 smaller box above `SAME_FACE_OVERLAP`; the gate count drops it the same
 way), the largest first, `MAX_FACES` with the judged one; `measured`, a mesh

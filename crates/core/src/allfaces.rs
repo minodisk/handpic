@@ -14,8 +14,9 @@
 //! 640x448 one of a frame without an AF point and the low-resolution one of
 //! a frame with one.
 //!
-//! A candidate scores at least `GATE_LOW_RES_CONFIDENCE`, the gate's floor,
-//! has a box long side of at least `eyes::EYES_MIN_FACE`
+//! A candidate scores at least its floor (`candidate_floor`): on a frame
+//! with a trusted AF point `sharpness::FACE_CONFIDENCE`, without one
+//! `GATE_LOW_RES_CONFIDENCE`, the gate's floor. It has a box long side of at least `eyes::EYES_MIN_FACE`
 //! (`candidate::meshes_face`) and is not the judged face found again
 //! (`same_face`: an IoU above `faces::NMS_THRESHOLD`, or an overlap over the
 //! smaller box above `SAME_FACE_OVERLAP`), which is counted from the cue's
@@ -40,6 +41,7 @@ use crate::eyes::{
 };
 use crate::faces::{iou, Face, NMS_THRESHOLD};
 use crate::fullsharp::LOW_BELOW;
+use crate::sharpness::FACE_CONFIDENCE;
 
 /// The most faces judged per frame, the judged face included. No frame of
 /// the measured folders had more than 6 candidates at the 0.6 floor (4 at
@@ -64,9 +66,10 @@ pub const GATE_MAX_SIZE: f32 = 2.0;
 /// `FACE_CONFIDENCE` (see the all-faces-check plan's `measurement.md`). On
 /// the 640x448 search of a frame without one, members of a posed group score
 /// 0.64 to 0.75 too, so the gate counts from this floor there as well (the
-/// gate-floor-no-af plan's `measurement.md`). Pass 3's candidates take the
-/// same floor, so a face the gate counts is no longer left out on its score
-/// alone (the candidates-floor plan's `measurement.md`).
+/// gate-floor-no-af plan's `measurement.md`). Pass 3's candidates of a frame
+/// without an AF point take the same floor, so a face the gate counts is no
+/// longer left out on its score alone (the candidates-floor plan's
+/// `measurement.md`); on a frame with one they do not (`candidate_floor`).
 pub const GATE_LOW_RES_CONFIDENCE: f32 = 0.6;
 
 /// The intersection over the smaller of the two boxes' areas above which a
@@ -146,13 +149,31 @@ fn same_face(face: &Face, judged: &Face) -> bool {
     w > 0.0 && h > 0.0 && w * h > SAME_FACE_OVERLAP * smaller
 }
 
+/// The score floor of the candidates of a frame (`candidates`): on a frame
+/// with a trusted AF point (`af`) `FACE_CONFIDENCE`, without one
+/// `GATE_LOW_RES_CONFIDENCE`. On the 640x448 search of an AF frame the faces
+/// scoring 0.6 to 0.8 that `measured` accepted were 6 real faces, 6
+/// non-faces (a jersey number, the ear and back of a head, a ball, a raised
+/// hand) and 1 undecidable one, and neither a size band (it kept the
+/// face-sized non-faces) nor a higher floor that drops most of them (it lost
+/// a real face) did better, so that path keeps the cue's floor (the
+/// core-analysis-closeouts plan's `measurement.md`). Without an AF point
+/// every added face was real.
+pub fn candidate_floor(af: bool) -> f32 {
+    if af {
+        FACE_CONFIDENCE
+    } else {
+        GATE_LOW_RES_CONFIDENCE
+    }
+}
+
 /// The candidates among a whole-image detection's `faces`: at or above
-/// `GATE_LOW_RES_CONFIDENCE`, accepted by `meshes_face`, not `judged` found
-/// again (`same_face`), the largest box first, at most `limit`.
-pub fn candidates(faces: &[Face], judged: Option<&Face>, limit: usize) -> Vec<Face> {
+/// `floor` (`candidate_floor`), accepted by `meshes_face`, not `judged`
+/// found again (`same_face`), the largest box first, at most `limit`.
+pub fn candidates(faces: &[Face], judged: Option<&Face>, floor: f32, limit: usize) -> Vec<Face> {
     let mut found: Vec<Face> = faces
         .iter()
-        .filter(|f| f.score >= GATE_LOW_RES_CONFIDENCE && meshes_face(f))
+        .filter(|f| f.score >= floor && meshes_face(f))
         .filter(|f| judged.is_none_or(|j| !same_face(f, j)))
         .copied()
         .collect();
@@ -223,7 +244,6 @@ mod tests {
         EYES_CLOSED_EAR, EYES_MIN_FACE, EYES_MIN_PRESENCE, LANDMARKS, LEFT_EYE_CONTOUR,
         RIGHT_EYE_CONTOUR, SIDE_FACE_EYE_DISTANCE, SIDE_FACE_PRESENCE,
     };
-    use crate::sharpness::FACE_CONFIDENCE;
 
     fn face(x: f32, side: f32, score: f32) -> Face {
         Face {
@@ -253,17 +273,42 @@ mod tests {
         let low = face(900.0, 80.0, 0.7);
         assert!(low.score < FACE_CONFIDENCE);
         let all = [shy, small, floor, judged, near, low];
-        assert_eq!(candidates(&all, Some(&crop), MAX_FACES), [near, low, floor]);
         assert_eq!(
-            candidates(&all, Some(&judged), MAX_FACES),
+            candidates(&all, Some(&crop), GATE_LOW_RES_CONFIDENCE, MAX_FACES),
             [near, low, floor]
         );
         assert_eq!(
-            candidates(&all, None, MAX_FACES),
+            candidates(&all, Some(&judged), GATE_LOW_RES_CONFIDENCE, MAX_FACES),
+            [near, low, floor]
+        );
+        assert_eq!(
+            candidates(&all, None, GATE_LOW_RES_CONFIDENCE, MAX_FACES),
             [judged, near, low, floor],
             "without a judged face every confident large face is a candidate"
         );
         assert!(iou(&near, &judged) <= NMS_THRESHOLD);
+    }
+
+    #[test]
+    fn an_af_frame_takes_its_candidates_from_the_cue_floor() {
+        assert_eq!(candidate_floor(true), FACE_CONFIDENCE);
+        assert_eq!(candidate_floor(false), GATE_LOW_RES_CONFIDENCE);
+        let judged = face(0.0, 100.0, 0.9);
+        let sure = face(200.0, 100.0, FACE_CONFIDENCE);
+        let low = face(400.0, 100.0, FACE_CONFIDENCE.next_down());
+        let floor = face(600.0, 100.0, GATE_LOW_RES_CONFIDENCE);
+        let all = [sure, low, floor];
+        for judged in [Some(&judged), None] {
+            assert_eq!(
+                candidates(&all, judged, candidate_floor(true), MAX_FACES),
+                [sure],
+                "under the cue's floor no face is a candidate on an AF frame"
+            );
+            assert_eq!(
+                candidates(&all, judged, candidate_floor(false), MAX_FACES),
+                [sure, low, floor]
+            );
+        }
     }
 
     #[test]
@@ -326,7 +371,7 @@ mod tests {
         assert!(iou(&larger, &judged) <= NMS_THRESHOLD);
         assert!(same_face(&larger, &judged));
         assert_eq!(gate_count(&[larger], Some(&judged), FACE_CONFIDENCE), 1);
-        assert!(candidates(&[larger], Some(&judged), MAX_FACES).is_empty());
+        assert!(candidates(&[larger], Some(&judged), FACE_CONFIDENCE, MAX_FACES).is_empty());
         // A neighbour overlapping by 0.2 of the smaller box is still counted.
         let near = face(180.0, 100.0, 0.9);
         assert!(!same_face(&near, &judged));
@@ -335,7 +380,7 @@ mod tests {
             2
         );
         assert_eq!(
-            candidates(&[larger, near], Some(&judged), MAX_FACES),
+            candidates(&[larger, near], Some(&judged), FACE_CONFIDENCE, MAX_FACES),
             [near]
         );
     }
@@ -345,11 +390,11 @@ mod tests {
         let faces: Vec<Face> = (0..10)
             .map(|i| face(i as f32 * 300.0, 60.0 + i as f32 * 10.0, 0.9))
             .collect();
-        let got = candidates(&faces, None, MAX_FACES - 1);
+        let got = candidates(&faces, None, FACE_CONFIDENCE, MAX_FACES - 1);
         assert_eq!(got.len(), MAX_FACES - 1);
         let sides: Vec<f32> = got.iter().map(|f| f.width).collect();
         assert_eq!(sides, [150.0, 140.0, 130.0, 120.0, 110.0, 100.0, 90.0]);
-        assert!(candidates(&faces, None, 0).is_empty());
+        assert!(candidates(&faces, None, FACE_CONFIDENCE, 0).is_empty());
     }
 
     /// A mesh whose eye contours are centered on `left` and `right`: the EAR

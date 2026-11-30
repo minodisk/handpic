@@ -235,8 +235,13 @@ pub const FACES_VERSION: i64 = 17;
 /// instead of `sharpness::FACE_CONFIDENCE` (0.8), the floor the gate counts
 /// from, so a posed group's faces scoring 0.64 to 0.75 become candidates too, no
 /// longer left out on their score alone
-/// (`docs/plans/_archived/20261128-candidates-floor/`).
-pub const ALLFACES_VERSION: i64 = 2;
+/// (`docs/plans/_archived/20261128-candidates-floor/`). `3` takes them from
+/// `sharpness::FACE_CONFIDENCE` again on a frame with a trusted AF point
+/// (`allfaces::candidate_floor`), where the 0.6 to 0.8 faces were as often a
+/// jersey number, an ear, a ball or a hand as a face; a frame without one
+/// keeps the 0.6 floor
+/// (`docs/plans/_archived/20261128-core-analysis-closeouts/measurement.md`).
+pub const ALLFACES_VERSION: i64 = 3;
 
 /// Files per transaction while scanning. `thumbnail` / `folder_entries` read
 /// through their own connection (`Index::open_reader`) and do not wait on
