@@ -175,3 +175,19 @@
   the one-off messages that are now toasts (Move to Trash, undo, folder
   operations, refusals), a Tauri-era wording; Step 3 added one sentence
   explaining it instead of rewording each passage.
+
+### Linux UI test hung in the quit drain on PR #1397
+
+- Background: on PR #1397 (Step 3), `app (ubuntu-latest)` run 46423252420
+  aborted from the UI test watchdog: the `quitting` phase of
+  `uitest::the_meta_pane_shows_no_index_rows_of_the_previous_file_across_a_folder_open`
+  ran over `PHASE_MAX` (60 s). That test pushes no toast and the diff did
+  not touch it; Windows and macOS passed, and a rerun of the failed job
+  passed. Not reproduced or diagnosed.
+- Suspects: what `Ui::drop` (`cx.quit()`) waits on in
+  `crates/app/src/uitest.rs`; Step 3's in-window toasts (`toast`,
+  `toast_restart`, `set_step_note` in `crates/app/src/main.rs`), whose
+  gpui-component notification runs a 50 ms timer while shown, in case a
+  toast from an earlier test on the same thread keeps the executor busy.
+- Done when: the hang recurs and its cause is found and fixed, or a stretch
+  of Linux CI runs shows no recurrence and the item is closed.
