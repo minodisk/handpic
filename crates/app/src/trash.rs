@@ -129,7 +129,7 @@ pub fn progress_status(mode: Mode, done: usize, total: usize) -> String {
     format!("{label} {done} / {total}")
 }
 
-/// What the pane says once a run came back.
+/// What the toast says once a run came back.
 pub fn trashed_status(mode: Mode, what: What, summary: &Summary) -> String {
     let count = summary.moved.len();
     let went = match mode {

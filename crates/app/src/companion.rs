@@ -722,8 +722,8 @@ pub struct Operation {
     pub dialog: Option<Map<String, Value>>,
 }
 
-/// What `get_status` reads of the view: what the status row and the pane's
-/// notes tell the user.
+/// What `get_status` reads of the view: what the status row, its task popover,
+/// the toasts and the view-only badge tell the user.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Status {
     /// The open folder, as `get_view` reports it.
