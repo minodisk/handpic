@@ -275,7 +275,7 @@ impl Handpic {
     fn request_sidecars(&mut self, target: Target, cx: &mut Context<Self>) {
         let busy = self.resync.busy() || self.gate.in_flight();
         let label = target.kind.label();
-        match self.gate_request(label, HeldOp::Sidecars(target), busy) {
+        match self.gate_request(label, HeldOp::Sidecars(target), busy, cx) {
             Some(HeldOp::Sidecars(target)) => self.start_sidecars(target, cx),
             Some(_) => {}
             None => log::info!("sidecars: {label} held for the scan's end"),
@@ -388,7 +388,7 @@ impl Handpic {
                     self.record_failed(target.kind.label(), e.clone());
                 }
                 self.folderops.sidecars.end();
-                self.step_note = Some(e);
+                self.set_step_note(Some(e), cx);
             }
         }
         cx.notify();
@@ -482,7 +482,7 @@ impl Handpic {
             self.folderops.sidecars.end();
             self.folderops.dialog = None;
             self.follow_folder_dialog(cx);
-            self.step_note = Some(SCAN_RUNNING.to_owned());
+            self.set_step_note(Some(SCAN_RUNNING.to_owned()), cx);
             self.record_failed(kind.label(), SCAN_RUNNING.to_owned());
             cx.notify();
             return;
@@ -584,7 +584,7 @@ impl Handpic {
         };
         self.gate.leave_in_flight();
         let ok = result.is_ok();
-        self.step_note = Some(match result {
+        let note = match result {
             Ok(summary) => {
                 log::info!("sidecars: rewrote {dir}: {summary:?}");
                 sidecars::rewritten_status(&summary, name)
@@ -593,7 +593,8 @@ impl Handpic {
                 log::error!("sidecars: rewrite of {dir} failed: {e}");
                 e
             }
-        });
+        };
+        self.set_step_note(Some(note), cx);
         if let Some(name) = self.running_op.take() {
             self.record_op(name, ok);
         }
@@ -794,7 +795,7 @@ impl Handpic {
                 failure.message.clone(),
             );
         }
-        self.step_note = sequence::done_status(&ran);
+        self.set_step_note(sequence::done_status(&ran), cx);
         // The slot may name a trash run that overlapped; that run's end owns it.
         if self.running_op == Some(sequence::LABEL) {
             self.running_op = None;
@@ -1054,9 +1055,9 @@ impl Handpic {
     }
 
     /// The run `run` ended: the dialog closes, the failures go to the notes,
-    /// the result stays in them, and the open folder is re-listed when it is
-    /// one of the run's, so a file that landed before its watch was set
-    /// shows.
+    /// the result stays in them and shows as a toast, and the open folder is
+    /// re-listed when it is one of the run's, so a file that landed before
+    /// its watch was set shows.
     fn import_ran(&mut self, run: u64, ran: Imported, cx: &mut Context<Self>) {
         if !self.folderops.import.done(run) {
             return;
@@ -1076,6 +1077,7 @@ impl Handpic {
             );
         }
         self.folderops.imported = Some(import::done_status(&ran));
+        self.toast(import::done_status(&ran), cx);
         // The slot may name a trash run that overlapped; that run's end owns it.
         if self.running_op == Some(import::LABEL) {
             self.running_op = None;
@@ -1121,7 +1123,7 @@ impl Handpic {
             return;
         }
         if self.resync.busy() || self.gate.in_flight() {
-            self.step_note = Some(SCAN_RUNNING.to_owned());
+            self.set_step_note(Some(SCAN_RUNNING.to_owned()), cx);
             cx.notify();
             return;
         }
@@ -1186,7 +1188,7 @@ impl Handpic {
             Err(e) => {
                 self.folderops.date.end();
                 self.record_failed(datefolder::LABEL, e.clone());
-                self.step_note = Some(e);
+                self.set_step_note(Some(e), cx);
             }
         }
         cx.notify();
@@ -1208,7 +1210,7 @@ impl Handpic {
             self.folderops.date.end();
             self.folderops.dialog = None;
             self.follow_folder_dialog(cx);
-            self.step_note = Some(SCAN_RUNNING.to_owned());
+            self.set_step_note(Some(SCAN_RUNNING.to_owned()), cx);
             self.record_failed(datefolder::LABEL, SCAN_RUNNING.to_owned());
             cx.notify();
             return;
@@ -1315,7 +1317,7 @@ impl Handpic {
             Ok(DateRan::Split(split, canonical)) => (split, canonical),
             Err(e) => {
                 self.record_failed(datefolder::LABEL, e.clone());
-                self.step_note = Some(e);
+                self.set_step_note(Some(e), cx);
                 self.settle_folder_run(cx);
                 cx.notify();
                 return;
@@ -1346,16 +1348,16 @@ impl Handpic {
                 })
                 .is_some();
         if !gone && (self.deferred_open.is_some() || !opens) {
-            self.step_note = Some(status);
+            self.set_step_note(Some(status), cx);
             self.settle_folder_run(cx);
         } else if !split.removed {
-            self.step_note = Some(status);
+            self.set_step_note(Some(status), cx);
             self.resync.open();
             self.relist(cx);
         } else if let Some(first) = first {
             self.open_with_note(PathBuf::from(&first.path), Some(status), cx);
         } else {
-            self.step_note = Some(status);
+            self.set_step_note(Some(status), cx);
             self.settle_folder_run(cx);
         }
         self.tree_refresh(datefolder::parent_of(&dir), cx);
@@ -1409,7 +1411,7 @@ impl Handpic {
             Some(folder) => self.open_with_note(folder, warning, cx),
             None => {
                 if warning.is_some() {
-                    self.step_note = warning;
+                    self.set_step_note(warning, cx);
                 }
                 self.settle_folder_run(cx);
             }
@@ -1425,7 +1427,7 @@ impl Handpic {
             opening.await;
             let Some(note) = note else { return };
             this.update(cx, |this, cx| {
-                this.step_note = Some(note);
+                this.set_step_note(Some(note), cx);
                 cx.notify();
             })
             .ok();
@@ -1987,7 +1989,7 @@ impl Handpic {
             .map_or(original, |row| row.name.clone());
         match edit_outcome(self.folderops.pending.current(), &path, &real, &typed) {
             Outcome::Keep => {}
-            Outcome::Cancel => self.cancel_pending_rename(&path),
+            Outcome::Cancel => self.cancel_pending_rename(&path, cx),
             Outcome::Rename(name) => self.request_rename(path, name, cx),
         }
     }
@@ -2013,7 +2015,7 @@ impl Handpic {
     /// The real name typed back on the row whose rename is held: the held
     /// rename is dropped, the row shows its real name and the status says
     /// so. Only while that rename is still the one held.
-    fn cancel_pending_rename(&mut self, path: &str) {
+    fn cancel_pending_rename(&mut self, path: &str, cx: &mut Context<Self>) {
         let held = self.gate.waiting() == Some(rename::LABEL)
             && self
                 .folderops
@@ -2023,7 +2025,7 @@ impl Handpic {
         if let Some(op) = held.then(|| self.gate.discard()).flatten()
             && let Some(note) = self.held_dropped(op, None)
         {
-            self.step_note = Some(note.to_owned());
+            self.set_step_note(Some(note.to_owned()), cx);
         }
     }
 
@@ -2033,7 +2035,7 @@ impl Handpic {
     /// an import runs.
     pub(crate) fn request_rename(&mut self, path: String, name: String, cx: &mut Context<Self>) {
         if self.folderops.import_busy() {
-            self.step_note = Some(RENAME_REFUSED.to_owned());
+            self.set_step_note(Some(RENAME_REFUSED.to_owned()), cx);
             return;
         }
         let busy = self.resync.busy() || self.gate.in_flight();
@@ -2042,6 +2044,7 @@ impl Handpic {
             rename::LABEL,
             HeldOp::Rename(Held { path, name, mark }),
             busy,
+            cx,
         ) {
             Some(HeldOp::Rename(held)) => {
                 self.run_rename(held, cx);
@@ -2061,6 +2064,7 @@ impl Handpic {
         label: &'static str,
         op: HeldOp,
         busy: bool,
+        cx: &mut Context<Self>,
     ) -> Option<HeldOp> {
         if let Some(old) = self.gate.discard() {
             if let Some(name) = Self::held_name(&old) {
@@ -2071,7 +2075,7 @@ impl Handpic {
                 _ => None,
             };
             if let Some(note) = self.held_dropped(old, by) {
-                self.step_note = Some(note.to_owned());
+                self.set_step_note(Some(note.to_owned()), cx);
             }
         }
         self.gate.request(label, op, busy)
@@ -2101,7 +2105,7 @@ impl Handpic {
         cx.spawn(async move |this, cx| {
             task.await;
             this.update(cx, |this, cx| {
-                this.step_note = Some(note.to_owned());
+                this.set_step_note(Some(note.to_owned()), cx);
                 cx.notify();
             })
             .ok();
@@ -2120,7 +2124,7 @@ impl Handpic {
             if let Some(mark) = &mark {
                 self.folderops.pending.clear(mark);
             }
-            self.step_note = Some(RENAME_REFUSED.to_owned());
+            self.set_step_note(Some(RENAME_REFUSED.to_owned()), cx);
             self.record_failed(rename::LABEL, RENAME_REFUSED.to_owned());
             cx.notify();
             return false;
@@ -2203,7 +2207,7 @@ impl Handpic {
             }
             Err(e) => {
                 self.record_failed(rename::LABEL, e.clone());
-                self.step_note = Some(e);
+                self.set_step_note(Some(e), cx);
                 self.settle_folder_run(cx);
                 self.request_prefetch(cx);
                 cx.notify();

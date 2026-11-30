@@ -98,13 +98,14 @@ use futures::{
 use gpui_kit::application;
 use gpui_kit::component::{
     ActiveTheme, ColorName, Disableable, Icon, IconName, Selectable, Sizable, TITLE_BAR_HEIGHT,
-    TitleBar,
+    TitleBar, WindowExt,
     button::{Button, ButtonRounded, ButtonVariants},
     dialog::{Dialog, DialogFooter},
     h_flex,
     kbd::Kbd,
     list::ListItem,
     menu::{PopupMenu, PopupMenuItem},
+    notification::Notification,
     progress::{Progress, ProgressCircle},
     resizable::{HandleEdge, ResizeHandle, resize_handle},
     scroll::ScrollableElement,
@@ -419,6 +420,12 @@ struct DragPress {
     start: f32,
 }
 
+/// The id the step note's toast goes under, so the next one replaces it.
+struct StepNote;
+
+/// The id the update's restart toast goes under.
+struct RestartNotice;
+
 struct Handpic {
     focus: FocusHandle,
     /// The listing in natural order, narrowed by `--size` / `--max`: the
@@ -679,8 +686,11 @@ struct Handpic {
     /// The strip's multi-selection; the current file is always a member.
     selection: Selection,
     /// `Undid <name>` / `Redid <name>`, or a run's `trash::trashed_status`,
-    /// until the view moves on.
+    /// until the view moves on, which `get_status` reports; shown as a toast
+    /// when set (`set_step_note`).
     step_note: Option<String>,
+    /// The restart notice's toast was pushed.
+    restart_toasted: bool,
     /// The sidecars the open could not read, as `<name>: <message>`.
     notes: Vec<String>,
     /// The judgments that failed to be stored or written, the folder
@@ -1167,6 +1177,7 @@ impl Handpic {
             undo: Undo::new(),
             selection: Selection::default(),
             step_note: None,
+            restart_toasted: false,
             notes: Vec::new(),
             write_errors: trash::Failures::default(),
             marks: overlay::Marks::default(),
@@ -1809,7 +1820,7 @@ impl Handpic {
     fn request_run(&mut self, target: trash::Target, own: bool, cx: &mut Context<Self>) {
         let busy = self.resync.busy() || self.gate.in_flight();
         let label = target.mode.label();
-        match self.gate_request(label, HeldOp::Run(target), busy) {
+        match self.gate_request(label, HeldOp::Run(target), busy, cx) {
             Some(HeldOp::Run(target)) => self.run_trash(target, own, cx),
             Some(_) => {}
             None => {
@@ -1993,11 +2004,11 @@ impl Handpic {
                         format!("{}: {}", mode.failure(), failure.message),
                     );
                 }
-                self.step_note = Some(trash::trashed_status(mode, what, &summary));
+                self.set_step_note(Some(trash::trashed_status(mode, what, &summary)), cx);
             }
             Err(e) => {
                 log::error!("trash: {} in {dirs:?} failed: {e}", mode.label());
-                self.step_note = Some(e);
+                self.set_step_note(Some(e), cx);
             }
         }
         if let Some(name) = self.running_op.take() {
@@ -2099,7 +2110,7 @@ impl Handpic {
             (undo, HeldOp::Undo(entry))
         };
         let busy = self.resync.busy() || self.gate.in_flight();
-        match self.gate_request(label, held, busy) {
+        match self.gate_request(label, held, busy, cx) {
             Some(HeldOp::Undo(entry)) => {
                 self.undo_trash(entry, cx);
             }
@@ -2174,7 +2185,10 @@ impl Handpic {
                         format!("could not restore from the Trash: {}", failure.message),
                     );
                 }
-                self.step_note = Some(trash::restored_status(&restored, entry.what, entry.count));
+                self.set_step_note(
+                    Some(trash::restored_status(&restored, entry.what, entry.count)),
+                    cx,
+                );
                 let opens = self
                     .dir
                     .as_deref()
@@ -2209,7 +2223,7 @@ impl Handpic {
                 if !trash::still_held(&e) {
                     self.undo.remove_trash(entry.id);
                 }
-                self.step_note = Some(e);
+                self.set_step_note(Some(e), cx);
             }
         }
         if let Some(name) = self.running_op.take() {
@@ -2823,8 +2837,67 @@ impl Handpic {
         if let update::Next::Install(offer) = self.updates.apply(message) {
             self.install_update(offer);
         }
+        self.toast_restart(cx);
         self.sync_updates(cx);
         cx.notify();
+    }
+
+    /// The restart notice as a sticky toast with `Restart Now`, which runs
+    /// `restart_now` as the Updates page's button does; pushed once, as an
+    /// installed update stays ready until the restart.
+    fn toast_restart(&mut self, cx: &mut Context<Self>) {
+        if self.restart_toasted {
+            return;
+        }
+        let Some(text) = self.updates.restart_toast() else {
+            return;
+        };
+        self.restart_toasted = true;
+        let (window, view) = (self.window, cx.entity().downgrade());
+        cx.defer(move |cx| {
+            window
+                .update(cx, |_, window, cx| {
+                    window.push_notification(
+                        Notification::new()
+                            .id::<RestartNotice>()
+                            .message(text)
+                            .action(move |_, _, _| {
+                                let view = view.clone();
+                                Button::new("restart-now")
+                                    .label(update::RESTART_LABEL)
+                                    .primary()
+                                    .on_click(move |_, _, cx| {
+                                        view.update(cx, |this, cx| this.restart_now(cx)).ok();
+                                    })
+                            }),
+                        cx,
+                    );
+                })
+                .ok();
+        });
+    }
+
+    /// The last step's note, which `get_status` reports, shown as a toast
+    /// when there is one; the clears assign the field.
+    fn set_step_note(&mut self, note: Option<String>, cx: &mut Context<Self>) {
+        if let Some(text) = &note {
+            self.toast(text.clone(), cx);
+        }
+        self.step_note = note;
+    }
+
+    /// A one-off result as a transient toast in the window, after the
+    /// current update; the next one replaces it. It takes no focus.
+    fn toast(&self, text: String, cx: &mut Context<Self>) {
+        let window = self.window;
+        cx.defer(move |cx| {
+            window
+                .update(cx, |_, window, cx| {
+                    window
+                        .push_notification(Notification::new().id::<StepNote>().message(text), cx);
+                })
+                .ok();
+        });
     }
 
     fn install_update(&mut self, offer: handpic_engine::update::Offer) {
@@ -4270,7 +4343,7 @@ impl Handpic {
             }
             None => format!("{verb} {count} files"),
         };
-        self.step_note = Some(note);
+        self.set_step_note(Some(note), cx);
         cx.notify();
     }
 
@@ -5461,20 +5534,13 @@ impl Handpic {
             .bg(theme.popover)
             .text_size(px(13.))
             .child(body.pr(px(theme::SCROLLBAR_TRACK)).overflow_y_scrollbar())
-            .children(
-                self.view_only
-                    .then(|| viewonly::VIEW_ONLY_NOTE.to_owned())
-                    .into_iter()
-                    .chain(self.step_note.clone())
-                    .chain(self.updates.notice())
-                    .map(|note| div().pr_3().text_color(muted).child(note)),
-            )
     }
 
     /// The notes `get_status` reports: the view-only note, the last step's,
     /// the run under way's or the held operation's, the import's and the
-    /// update's restart notice. The meta pane draws the first, the second
-    /// and the last; the task indicators and popover tell the others.
+    /// update's restart notice. The strip header's badge tells the first,
+    /// toasts the last step's, the import's and the restart notice, and the
+    /// task indicators and popover the others.
     fn pane_notes(&self) -> Vec<String> {
         self.view_only
             .then(|| viewonly::VIEW_ONLY_NOTE.to_owned())
@@ -5595,7 +5661,7 @@ impl Handpic {
         .detach();
     }
 
-    /// What the status row and the pane's notes tell the user, for
+    /// What the status row, the toasts and the view-only badge tell the user, for
     /// `get_status`. A listing is `Resync`'s busy time less the scan's and
     /// a run's.
     fn status_of(&self) -> companion::Status {
@@ -5998,8 +6064,9 @@ impl Handpic {
         row.right(self.task_indicators(cx))
     }
 
-    /// The strip's header row: the sort and filter buttons at its right end,
-    /// below the resize handle's band, their menus capped at `max_menu_height`.
+    /// The strip's header row: a view-only folder's badge at its left end,
+    /// the sort and filter buttons at its right end, below the resize
+    /// handle's band, their menus capped at `max_menu_height`.
     fn strip_header(&self, max_menu_height: Pixels, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .w_full()
@@ -6012,6 +6079,11 @@ impl Handpic {
             .pt(px(6.))
             .px_2()
             .bg(theme::roles(cx).surface)
+            .children(self.view_only_badge().map(|text| {
+                div()
+                    .mr_auto()
+                    .child(Tag::secondary().outline().small().child(text))
+            }))
             .child(self.menu_button(
                 Which::Sort,
                 "Sort \u{25be}",
@@ -6028,6 +6100,11 @@ impl Handpic {
                 max_menu_height,
                 cx,
             ))
+    }
+
+    /// The strip header's badge of a view-only folder.
+    fn view_only_badge(&self) -> Option<&'static str> {
+        self.view_only.then_some(viewonly::VIEW_ONLY_NOTE)
     }
 
     /// Every running task (`progress::tasks`): the scan's pass, a trash run,

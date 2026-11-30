@@ -3,8 +3,9 @@
 //! moves, Select All, Reject Rest, undo and redo, each the `Key` its keymap
 //! action runs, and the sort, the filter, the panes and the overlays, each
 //! set to a given state rather than toggled, and the folder tree's opens,
-//! expansions and reveals. `get_status` reports what the status row and the
-//! pane's notes tell the user (`Status`), which `wait_for_idle` waits on.
+//! expansions and reveals. `get_status` reports what the status row, its
+//! task popover, the toasts and the view-only badge tell the user
+//! (`Status`), which `wait_for_idle` waits on.
 //! `get_settings` reports what the settings modal shows, and `set_settings`
 //! turns a call into the modal's own `settingsview::Change`s, by its rules,
 //! never `mcpAllowDestructive`, which only the user grants. `trash_photos`
@@ -271,6 +272,14 @@ pub mod coverage {
             Coverage::Excluded(
                 "the failures are the user's to acknowledge; get_status reports them",
             ),
+        ),
+        (
+            "the restart toast's Restart Now",
+            Coverage::Excluded(UPDATES),
+        ),
+        (
+            "a toast's close",
+            Coverage::Excluded("get_status reports the note a toast shows"),
         ),
         (
             "opening the settings modal",
@@ -731,7 +740,7 @@ pub struct Status {
     pub running: bool,
     /// The status line's text.
     pub line: String,
-    /// The pane's notes, then its error lines.
+    /// The notes (`pane_notes`), then the error lines (`pane_errors`).
     pub notes: Vec<String>,
     pub errors: Vec<String>,
     /// The operation under way, else the last one to come back.

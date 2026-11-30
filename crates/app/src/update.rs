@@ -310,7 +310,8 @@ impl Updates {
         }
     }
 
-    /// The pane's note while an installed update waits for the restart.
+    /// The note `get_status` reports while an installed update waits for the
+    /// restart.
     pub fn notice(&self) -> Option<String> {
         match &self.phase {
             Phase::ReadyToRestart(version) if self.kind == InstallKind::Inno => Some(format!(
@@ -323,6 +324,11 @@ impl Updates {
             )),
             _ => None,
         }
+    }
+
+    /// The restart toast's text, which its own `Restart Now` follows.
+    pub fn restart_toast(&self) -> Option<String> {
+        self.shows_restart().then(|| self.status_text())
     }
 
     /// `Restart Now` is shown.
@@ -484,10 +490,12 @@ mod tests {
             updates.apply(Message::Progress(100, Some(100)));
             assert_eq!(updates.phase(), &Phase::Verifying("2.0.0".into()));
             assert!(updates.busy() && !updates.can_check());
+            assert_eq!(updates.restart_toast(), None);
             updates.apply(Message::Installed(Ok(())));
             assert_eq!(updates.phase(), &Phase::ReadyToRestart("2.0.0".into()));
             assert!(updates.shows_restart());
             assert!(updates.notice().is_some());
+            assert_eq!(updates.restart_toast(), Some(updates.status_text()));
             assert_eq!(updates.release_page(), None);
         }
     }
@@ -505,6 +513,10 @@ mod tests {
             "Handpic 2.0.0 is installed. Restart to finish."
         );
         let inno = ready(InstallKind::Inno);
+        assert_eq!(
+            inno.restart_toast().unwrap(),
+            "Handpic 2.0.0 is downloaded and installs when Handpic quits. Restart to finish now."
+        );
         assert_eq!(
             inno.status_text(),
             "Handpic 2.0.0 is downloaded and installs when Handpic quits. Restart to finish now."

@@ -27,7 +27,7 @@ use crate::{
     panewidths::PaneWidths,
     progress,
     scan::{Priorities, Running},
-    settings, trash,
+    settings, trash, viewonly,
 };
 
 /// How long `wait_until` waits on the app's own threads before failing.
@@ -469,6 +469,7 @@ fn opening_a_folder_lists_its_files() {
     assert_eq!(ui.current(), "a.dng");
     ui.read(|view| {
         assert!(!view.view_only);
+        assert_eq!(view.view_only_badge(), None);
         assert_eq!(view.status().as_ref(), "");
         assert_eq!(view.failed, 0);
         let cells = view.strip_cells();
@@ -476,6 +477,28 @@ fn opening_a_folder_lists_its_files() {
         assert_eq!(names, ["a.dng", "b.dng", "c.dng"]);
         let current: Vec<bool> = cells.iter().map(|c| c.current).collect();
         assert_eq!(current, [true, false, false]);
+    });
+}
+
+#[test]
+fn a_jpeg_folder_shows_the_view_only_badge_and_reports_its_note() {
+    let mut ui = Ui::open();
+    let folder = ui.dir().join("jpegs");
+    fs::create_dir(&folder).unwrap();
+    for name in ["a.jpg", "b.jpg"] {
+        fs::write(folder.join(name), jpeg(64, 48)).unwrap();
+    }
+    let path = folder.to_string_lossy().into_owned();
+    ui.update(|view, cx| view.open_from_tree(path, cx).detach());
+    ui.wait_idle("the JPEG folder's listing, scan and preview", 2);
+    ui.read(|view| {
+        assert!(view.view_only);
+        assert_eq!(view.view_only_badge(), Some(viewonly::VIEW_ONLY_NOTE));
+        assert!(
+            view.status_of()
+                .notes
+                .contains(&viewonly::VIEW_ONLY_NOTE.to_owned())
+        );
     });
 }
 
@@ -1160,7 +1183,10 @@ fn a_refused_folder_rename_fills_the_ring_again() {
     });
     assert!(!started);
     ui.wait_until("the refused rename's end", |view| !view.renaming());
-    ui.read(|view| assert!(view.step_note.is_some()));
+    ui.read(|view| {
+        let note = view.step_note.clone().expect("the refusal's step note");
+        assert!(view.status_of().notes.contains(&note));
+    });
     ui.wait_until("the ring's neighbour", |view| {
         let next = view.files[1].to_string_lossy();
         view.prefetch.as_ref().unwrap().holds(&next)
