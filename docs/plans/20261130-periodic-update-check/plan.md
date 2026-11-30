@@ -122,3 +122,5 @@ the same way a fresh launch is.
   addressed here.
 
 ## Progress
+
+- (2026-11-30) Step 1 complete (release-build check pending, see learnings.md)
