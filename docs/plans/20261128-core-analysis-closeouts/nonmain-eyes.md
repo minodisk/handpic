@@ -220,7 +220,7 @@ set. 40 were read closed (33 ARW, 7 DNG), 200 open.
 | 60 to 80 px | 155 | 26 | 14 / 2 / 10 | 14 / 16 (0.88) | 63 of 129 | 0 / 46 / 17 | 14 of about 14 (1.00) |
 | 80 to 120 px | 73 | 10 | 8 / 0 / 2 | 8 / 8 (1.00) | 34 of 63 | 1 / 30 / 3 | 8 of about 10 (0.81) |
 | 120 px and more | 12 | 4 | 4 / 0 / 0 | 4 / 4 (1.00) | 3 of 8 | 2 / 1 / 0 | 4 of about 9 (0.43) |
-| All | 240 | 40 | 26 / 2 / 12 | 26 / 28 (0.93) | 100 of 200 | 3 / 77 / 20 | 26 of about 32 (0.81) |
+| All | 240 | 40 | 26 / 2 / 12 | 26 / 28 (0.93) | 100 of 200 | 3 / 77 / 20 | 26 of about 33 (0.78) |
 
 - Precision of a `closed` reading: 26 of the 28 decidable faces read closed
   were closed (0.93); counting the 12 undecidable ones as wrong, 26 of 40
@@ -229,9 +229,9 @@ set. 40 were read closed (33 ARW, 7 DNG), 200 open.
   call. The two open faces read closed are on `_DSC1594` (a boy facing the
   camera, EAR 0.116) and `_DSC1513` (EAR 0.123), both 60 to 80 px.
 - Share of labeled-closed faces read closed: the 100 labeled open readings
-  hold 3 closed faces, so the 200 open readings hold about 6 (scaled per
+  hold 3 closed faces, so the 200 open readings hold about 7 (scaled per
   size band by how many of the band's open readings were drawn); 26 of
-  about 32 closed faces were read closed (0.81). Two of the three misses
+  about 33 closed faces were read closed (0.78). Two of the three misses
   are the DNG set's largest (178 and 204 px, a child in a hat looking down
   and a laugh with the eyes shut, EAR 0.152 and 0.141, just over the cut); the third is a 101 px
   ARW face looking down (EAR 0.174). The samples are small: read the

@@ -997,7 +997,7 @@ default again, know why it came down.
 - The faces it adds are accurate enough to show. On 240 accepted
   non-judged faces of the first 300 ARW of `2026-11-07` and the DNG of
   `2026-02-01`, 26 of the 28 decidable closed readings were closed (12 more
-  were blurred 60 to 120 px faces no one can call), about 26 of 32 closed
+  were blurred 60 to 120 px faces no one can call), about 26 of 33 closed
   faces were read closed, and none of the 140 looked at was a non-face
   (Step 3's 0.8 floor on AF frames keeps those out). Of the 25 frames at gate
   2 to 4 whose closed count came from a non-judged face alone, 20 were
