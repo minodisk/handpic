@@ -1,6 +1,38 @@
 # todo
 
 ## Cross-cutting / other
+### Core: the time of pass 3 at the new default (group threshold 2) and at the 0.6 floor is unmeasured (core-analysis-closeouts)
+
+#### Background
+
+`core-analysis-closeouts` Step 4 lowered `group::DEFAULT` from 5 to 2, so pass 3 (`checking faces`) now runs on every frame at gate count 2 or more. On the 300-file `D:\photos\2026\2026-11-07` slice that is 252 frames instead of 37. On `D:\photos\2026\2026-02-01` it is 37 instead of 3. No timing was taken, because the host was shared and the rules forbid generated load. The cost of the 0.6 floor for the no-AF path (`candidates-floor`) is likewise unmeasured on an idle host. Needs a run on an idle host with the user's go-ahead. Plan: `docs/plans/_archived/20261128-core-analysis-closeouts/plan.md`. Files: `crates/app/src/group.rs` (`DEFAULT`), `docs/humans/performance.md`.
+
+#### TODO
+
+- [ ] On an idle host, with the user's go-ahead, time pass 3 over the two slices above at the default 2 and record the per-frame cost in `docs/humans/performance.md`. If it is too long, consider raising `DEFAULT` or folding the all-faces check into pass 2's decode.
+
+### Core: tuning ideas for pass 3's candidates from core-analysis-closeouts
+
+#### Background
+
+Step 3 put AF frames' candidates back at 0.8, which dropped 6 non-faces and the undecidable one but also 6 real faces. Step 4's `nonmain-eyes.md` (agent labels) found 12 of 40 non-judged closed readings undecidable. Details are in `docs/plans/_archived/20261128-core-analysis-closeouts/measurement.md` and `nonmain-eyes.md`. Dump patches: `candidates-dump.patch` and `nonmain-eyes-dump.patch` in that folder. Files: `crates/core/src/allfaces.rs` (`candidate_floor`, `candidates`, `measured`, `counts`), `crates/core/src/scan.rs` (`other_faces`, `extract_face_counts_unless`), `crates/core/src/eyes.rs` (`EYES_CLOSED_EAR`).
+
+#### TODO
+
+- [ ] A mesh presence floor of about 10 on the AF path's 0.6 to 0.8 candidates would have kept 4 of the 6 real faces (presence logits 20.1 to 24.3) and dropped every non-face (-6.7 to 6.7). It is fitted on 13 faces of one folder: needs a second AF folder before adoption and an `ALLFACES_VERSION` bump to 4.
+- [ ] Closed readings of blurred 60 to 120 px non-judged faces are undecidable as often as they are right (10 of the 12 undecidable were 60 to 80 px; all 5 undecidable frames at gate 2 to 4 owe their mark to one). A floor on a candidate's closed reading (its full-size eye sharpness or a larger size) might drop them. Needs the user's review of the closed labels first, and an `ALLFACES_VERSION` bump.
+- [ ] Large faces with shut eyes read open just over `EYES_CLOSED_EAR` (two of three sampled: 178 and 204 px, EAR 0.152 and 0.141 against the 0.137 cut). Three faces are not enough to move the cut. Look again when the closed-eyes cut is next re-checked.
+
+### Core: the review of the non-judged faces' closed labels is still open (core-analysis-closeouts)
+
+#### Background
+
+`core-analysis-closeouts` Step 4 measured the accuracy of pass 3's readings on faces that are not the judged face. CI and the tests cover the default change. The 26 faces read closed and labeled closed, and the 3 labeled closed among the sampled open readings, are the agent's labels. The user's review of them is still open. Plan: `docs/plans/_archived/20261128-core-analysis-closeouts/plan.md`. Files: `docs/plans/_archived/20261128-core-analysis-closeouts/nonmain-eyes.md`, `crates/core/src/eyes.rs`.
+
+#### TODO
+
+- [ ] Open the sheets `D:\Photos\tests\2026-11-30-nonmain-eyes\sheets\s000.png` to `s034.png` (four blind crops each, numbered) and compare each with its row in `nonmain-eyes.md`'s table (the `Crop` column); `key.tsv` beside them maps the numbers to files. Note any closed label to change. If labels change, re-count the per-frame table (`analyze.py` there) and update `nonmain-eyes.md`. Not runnable here: needs the user's by-eye judgment.
+
 ### App: real-device check of the periodic update check on a release build (periodic-update-check)
 
 #### Background
@@ -717,12 +749,12 @@ Files: `install.ps1`.
 
 ### App: real-device check of the group threshold setting (all-faces-check Step 4)
 
-`all-faces-check` Step 4 added the `groupMinFaces` setting (2 to 20, default 5) to the GPUI app's (`crates/app`) settings modal, Culling page, as `Faces in a group photo` under the auto-advance switch. Pass 3 takes its threshold from it, and lowering it re-lists the open folder so pass 3 runs on the rows that now qualify. Unit and scan-level tests plus CI cover the parse, the range, the visibility rule and the lowering trigger. Nobody has driven the number field in the running app. The step was ticked on the automated criteria only. gpui-component's own number field was not used, because it commits on every keystroke. This is a custom `NumberInput` committed on Enter, blur or a step. Plan: `docs/plans/_archived/20261123-all-faces-check/plan.md`. Files: `crates/app/src/settingsview.rs`, `crates/app/src/main.rs` (`set_group_min_faces`). Seen on Windows 11 on 2026-11-27 (results in `docs/plans/_archived/20261127-windows-device-checks-c7/results.md`): through the MCP tools, `group_min_faces` was 5 on a fresh store, `set_settings` with 3 started `checking faces 0/4` at once and pass 3 filled exactly the four rows whose `faces_group` was 3 or 4, 25, 1 and a string were refused with the value in force kept, and 3 survived a restart; the field itself was not driven. Seen on Windows 11 on 2026-11-28 (results in `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`): typing `3` and Enter applied it (`group threshold: 5 -> 3`); `25` and `1` with Enter showed `Faces in a group photo must be a whole number from 2 to 20.` with the field back to 3; `4` and Escape committed and closed the settings; typed digits rated nothing. The `-` / `+` buttons changed only the field's text and applied nothing, because gpui-base 0.9.1's `InputState::new` sets a step of 1, which steps the text silently and never emits the step event.
+`all-faces-check` Step 4 added the `groupMinFaces` setting (2 to 20, default 5 when it was added, 2 since `core-analysis-closeouts`) to the GPUI app's (`crates/app`) settings modal, Culling page, as `Faces in a group photo` under the auto-advance switch. Pass 3 takes its threshold from it, and lowering it re-lists the open folder so pass 3 runs on the rows that now qualify. Unit and scan-level tests plus CI cover the parse, the range, the visibility rule and the lowering trigger. Nobody has driven the number field in the running app. The step was ticked on the automated criteria only. gpui-component's own number field was not used, because it commits on every keystroke. This is a custom `NumberInput` committed on Enter, blur or a step. Plan: `docs/plans/_archived/20261123-all-faces-check/plan.md`. Files: `crates/app/src/settingsview.rs`, `crates/app/src/main.rs` (`set_group_min_faces`). Seen on Windows 11 on 2026-11-27 (results in `docs/plans/_archived/20261127-windows-device-checks-c7/results.md`): through the MCP tools, `group_min_faces` was 5 on a fresh store, `set_settings` with 3 started `checking faces 0/4` at once and pass 3 filled exactly the four rows whose `faces_group` was 3 or 4, 25, 1 and a string were refused with the value in force kept, and 3 survived a restart; the field itself was not driven. Seen on Windows 11 on 2026-11-28 (results in `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`): typing `3` and Enter applied it (`group threshold: 5 -> 3`); `25` and `1` with Enter showed `Faces in a group photo must be a whole number from 2 to 20.` with the field back to 3; `4` and Escape committed and closed the settings; typed digits rated nothing. The `-` / `+` buttons changed only the field's text and applied nothing, because gpui-base 0.9.1's `InputState::new` sets a step of 1, which steps the text silently and never emits the step event.
 
 #### TODO
 
 - [ ] On Windows, open the settings (`ctrl+,`), Culling page, and press `Faces in a group photo`'s `-` / `+`. Expected: each steps by one within 2 to 20 and applies at once (a `group threshold:` log line per step). (On 2026-11-28 they changed only the text; re-check after the fix in `docs/plans/_archived/20261129-windows-device-checks-fixes/plan.md`. Typing, Enter, the refusals, Escape and the digits passed.)
-- [ ] On macOS and Linux, open the settings (`meta+,` on macOS, `ctrl+,` on Linux), Culling page. Expected: `Faces in a group photo` under the auto-advance switch shows 5 on a fresh store; typing `3` and Enter (or Tab away) applies it and, with a folder open, the status line shows `checking faces` only when some frame's `faces_group` is 3 or 4; `-` / `+` step by one within 2 to 20 and apply at once; typing `25` or `1` and Enter shows the refusal in the status line and the field goes back to the value in force; Escape in the field commits it and closes; typed digits are not taken as shortcuts; the value survives a restart.
+- [ ] On macOS and Linux, open the settings (`meta+,` on macOS, `ctrl+,` on Linux), Culling page. Expected: `Faces in a group photo` under the auto-advance switch shows 2 on a fresh store; typing `3` and Enter (or Tab away) applies it and, with a folder open, the status line shows `checking faces` only when some frame's `faces_group` is 3 or 4; `-` / `+` step by one within 2 to 20 and apply at once; typing `25` or `1` and Enter shows the refusal in the status line and the field goes back to the value in force; Escape in the field commits it and closes; typed digits are not taken as shortcuts; the value survives a restart.
 
 ### App: real-device check of the all-faces meta rows and the strip's closed-eyes mark (all-faces-check Step 5)
 
