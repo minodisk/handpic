@@ -11,6 +11,9 @@ The gpui-pre-* crates 0.3.12 (except gpui-pre-reqwest), a snapshot of Zed's GPUI
 
 Copyright 2022 - 2025 Zed Industries, Inc.
 
+gpui-pre-windows 0.3.12 is built from a copy of the crates.io package
+vendored in Handpic's repository (crates/app/vendor/gpui-pre-windows).
+
 gpui-pre-reqwest 0.12.15, a fork of reqwest
 (https://github.com/seanmonstar/reqwest):
 

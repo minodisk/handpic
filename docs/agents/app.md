@@ -59,7 +59,7 @@ CI runner (see the UI test rules below).
   app's views, and `[patch]` cannot swap `gpui-pre` for Zed's `gpui` because
   the package names differ.
 
-### Only two of Zed's patches are needed (Inferred)
+### Only two of Zed's patches are needed, beside the vendored `gpui-pre-windows` (Inferred)
 
 `[patch.crates-io]` carries Zed's `async-task` and `async-process` forks, which
 now apply to the crates.io `gpui-pre` crates' dependencies on them (Zed at
@@ -72,6 +72,29 @@ now apply to the crates.io `gpui-pre` crates' dependencies on them (Zed at
   workspace patch would have swapped them for Zed's forks in the shipped
   app); moving them belongs to the workspace merge, which re-checks the root
   lock's users of both crates first.
+
+A third entry is no Zed patch: `gpui-pre-windows` points at the copy under
+`crates/app/vendor/gpui-pre-windows/`, today the crates.io 0.3.12 package
+unmodified, vendored so Handpic can carry the Windows file drag-out of
+zed-industries/zed#66635 that the package lacks (see the drag-files-out
+plan, `docs/plans/20261130-drag-files-out/`).
+The copy is the crates.io package's normalized `Cargo.toml`, `build.rs`,
+`LICENSE-APACHE` and `src/`, without its `Cargo.toml.orig` (Zed's workspace
+manifest) and `Cargo.lock` (ignored for a dependency). Measured on
+2026-12-01 with the app's toolchain (1.98.1): the patch path is not a member
+of the app's workspace (`cargo metadata` lists only `handpic-app`), so the
+app's `cargo test` and `cargo clippy` do not run or lint it; the app's
+`cargo fmt --all` does not visit it (`--all` formats path *dependencies*,
+not `[patch]` entries); the root workspace already excludes `crates/app`;
+`Cargo.lock` loses only the entry's `source` and `checksum`.
+
+- Rule: a `gpui-kit` bump that moves `gpui-pre` re-vendors the copy from
+  the new `gpui-pre-windows` package (and re-applies the drag-out change)
+  or drops it if the new version ships the change.
+- Rule: the copy leaves (the folder and its patch line) once upstream ships
+  zed#66635 in a `gpui-pre` release `gpui-kit` pins.
+- Rule: a vendored file Handpic changes says so at its top, with the reason
+  (Apache-2.0 section 4(b)), and `NOTICE-gpui` names the change.
 
 ### gpui-component is initialized; the app's controls draw from it (Inferred)
 

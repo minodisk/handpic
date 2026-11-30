@@ -136,7 +136,7 @@ Taken at planning time (2026-11-30), each the recommended option:
       rule: `can_start_external_drag` is false there, so the drag stays an
       in-window drag that ends on release.
 
-- [ ] Step 2: Vendor `gpui-pre-windows` 0.3.12 unmodified and patch it in
+- [x] Step 2: Vendor `gpui-pre-windows` 0.3.12 unmodified and patch it in
   - Done when:
     - The repository holds an unmodified copy of the crates.io
       `gpui-pre-windows` 0.3.12 package (its normalized `Cargo.toml`,
@@ -312,3 +312,4 @@ Taken at planning time (2026-11-30), each the recommended option:
 
 ## Progress
 - (2026-12-01) Step 1 complete (macOS / Wayland hand check not run, see learnings.md). The UI test reads the hand-off from the view's `drag_offers`, not the test window's `external_drag_files()`, because the app cannot reach the latter (learnings.md).
+- (2026-12-01) Step 2 complete
