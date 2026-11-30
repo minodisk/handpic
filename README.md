@@ -7,11 +7,18 @@
 A culling app for going through the RAW files you shot, fast, and deciding what
 to keep and what to throw away.
 
+- It reads Sony ARW, Canon CR3, Nikon NEF, Fujifilm RAF, OM System / Olympus
+  ORF and DNG files; a folder that holds only JPEGs opens view-only.
+- It judges the face nearest the AF point, else the largest face: whether
+  its eyes are open, whether it faces the camera and, when the file holds a
+  full-size JPEG, whether the eyes are sharp. A mark shows the likely keepers
+  and the clear misses, and the frames of a burst are grouped together. The
+  face and eye detection runs locally with no network access.
+- Stars, picks / rejects and color labels are written to sidecar files that
+  Lightroom, Lightroom Classic and DxO PhotoLab read. The RAW files
+  themselves are never written.
 - It reads only the JPEG previews embedded in the RAW files, so paging through a
   folder of thousands of shots never keeps you waiting.
-- Stars, picks / rejects and color labels are written to sidecar files that
-  tools that read XMP sidecars, such as Lightroom, and DxO PhotoLab can read.
-  The RAW files themselves are never written.
 - There is no developing and no editing. It does one thing: choosing.
 
 For the supported formats, see [Compatibility](#compatibility); for the
@@ -102,171 +109,44 @@ DxO PhotoLab.
 ## Key features
 
 - **Folder tree**: the left pane browses home and the mounted volumes; click
-  a folder to open it. The click also gives the tree the keyboard:
-  `ArrowUp` / `ArrowDown`, `Home` / `End`, `Space`, `Enter` and typing a
-  name move through, expand and open folders, with the culling keys off
-  until `Escape` (`←` / `→` still page the strip). Right-click a folder
-  to reveal it in Finder / File Explorer / the file manager, copy its
-  path or name, rename it with `Rename…` or after its photos' capture date
-  with `Rename by Capture Date…` (one `YYYY-MM-DD` folder, or one sibling
-  folder per date when they span several), rewrite its sidecars from
-  Handpic's index with `Rewrite Sidecars from Index…` (patching only the
-  judgments, so Lightroom's and PhotoLab's edits stay) or move them to the
-  Trash with `Delete Sidecars…`; a slow second click on the
-  open folder's name renames it too. The name is edited in place: `Enter`
-  or a click away renames, `Escape` cancels, and the index, the ratings
-  and the remembered position follow the folder, which reopens under its
-  new name when it was the open one.
-- **Import from a card**: right-click a memory card, or any folder, in the
-  folder tree and choose `Import…` to copy its RAW files, its JPEGs and the
-  sidecars next to the RAW files into one folder per capture date, under the
-  root and the pattern set on the settings' `Import` page (`%Y/%F` by default,
-  so `2026/2026-10-24`). Videos stay behind and the card is never modified.
-  A preview lists what will be copied; what is already there is skipped,
-  a same-named file of another size is listed and never overwritten, and
-  files without a capture date are listed and skipped. The first date folder
-  opens as the run starts and fills as files land, so culling starts while
-  the copy runs ([details](./docs/humans/usage.md#features)).
-- **Filmstrip**: thumbnails run along the bottom; click one to show it.
-  `Cmd+click` / `Ctrl+click` adds or removes one, `Shift+click` and
-  `Shift+←` / `Shift+→` select a range, `Cmd+A` / `Ctrl+A` selects every
-  file the filter shows, and every judgment applies to the whole selection.
-  Right-click and choose `Move to Trash…` to move the
-  file, or the whole selection, to the Trash with its sidecars after a
-  count-only confirmation (filter to the rejects and select all to clear
-  them out). Nothing is deleted: one `Cmd+Z` / `Ctrl+Z` brings the whole move
-  back with the judgments, and `Cmd+Shift+Z` / `Ctrl+Shift+Z` moves it to the
-  Trash again.
-  When the disk is full, `Delete Permanently…` removes them with their sidecars
-  instead of moving them: there is no Undo, and only a mouse click on its
-  confirmation goes ahead.
-  The right-click menu also reveals the file in Finder / File Explorer,
-  copies its path or file name (every selected file's, one per line) and
-  sets the flag, the stars or the color label, checked from the shown file.
-  `Ctrl+Alt+ArrowDown` (`Alt+Cmd+ArrowDown` on macOS) hides the filmstrip,
-  `…ArrowLeft` the folder tree, `…ArrowRight` the meta pane and `Tab` both
-  side panes, to give the viewer more room; dragging a pane's edge resizes
-  it. The meta
-  pane's `Maker note` group shows the Sony AF, drive, stabilization and
-  picture settings.
+  a folder to open it, or move through it from the keyboard. Right-click a
+  folder to reveal it, rename it, name it after its photos' capture date, or
+  rewrite or delete its sidecars ([details](./docs/humans/usage.md#features)).
+- **Import from a card**: right-click a memory card in the folder tree and
+  choose `Import…` to copy its photos into one folder per capture date. The
+  card is never modified and nothing is overwritten, and the first date folder
+  opens so culling starts while the copy runs ([details](./docs/humans/usage.md#features)).
+- **Filmstrip**: thumbnails run along the bottom; select several and every
+  judgment applies to all of them. Move the rejects to the Trash with their
+  sidecars, one undo bringing them back, and hide or resize the panes to give
+  the viewer more room ([details](./docs/humans/usage.md#features)).
 - **1:1 focus check**: `z` shows the image at 1:1, centered on the focus point.
   Paging keeps the zoom.
 - **Focus peaking**: `e` lights the image's strong edges in red over the
   preview and the 1:1 view, so the in-focus plane stands out at a glance.
-- **Focus mark**: `f` draws the AF frame the camera used around a crosshair on
-  its focus point when the camera records the frame, the crosshair alone when
-  it records only a point, and nothing without an AF point or on manual-focus
-  shots (see [What the camera records](./docs/humans/cameras.md)). The mark's
-  color judges the face nearest the AF point, or, without an AF point or on
-  manual focus, the largest face Handpic finds anywhere on the preview, so
-  such a frame can be bright green or gray although it shows no crosshair. The mark is
-  bright green for a good photo, one likely not a miss: the eyes sharp on the
-  file's full-size embedded JPEG, which shows softness the smaller preview
-  hides (a sharpness of 0.162 or more), the eyes open (an openness of 41 or
-  more) and the face toward the camera (turned no more than 35° and tilted no
-  more than 45°), with a face mesh that sits on the face and a face the
-  frame's edge does not cut. The mark is gray when a face was judged and its
-  eyes are clearly soft at full size (a sharpness under 0.110); and white for
-  everything else (a judged face between the two or one that misses a good
-  cut, a file with no JPEG larger than the preview to measure on (RAF, ORF,
-  an HDR PQ CR3, and the Sony bodies whose largest embedded JPEG is the
-  preview, such as the α7R IV and the α6400), no face found near the AF
-  point, or anywhere without one, or not computed yet). Both thresholds come
-  from one body (ILCE-7M5). The good one was checked on three folders and on
-  a separate hand-labeled set, where the author judged 5 of the 145 good
-  frames sharp under it (a few sharp frames can leave good), and it misses
-  soft frames at high ISO. The gray one was set on 281 frames the author
-  rated for whether the focus plane is on the eyes: 3 of the 154 in-focus
-  frames and 13 of the 88 clearly missed ones fall under it, so gray means
-  clearly soft, not every miss. On those frames the full-size sharpness told
-  the in-focus frames from the rest better than the preview-based in-focus
-  probability it replaced (AUC 0.69 against 0.62). Bright green is selective
-  by design (29 of those 154 in-focus frames are under its sharpness cut
-  alone) and means good only. A frame with no face stays white, since on the author's folders the
-  sharpness score barely told picks from the rest on such frames.
-  The camera's face tracking no longer colors the mark. The cue is computed
-  in a second pass right after the thumbnails, so the marks turn from white
-  as it runs, the files on screen first (the passes run below normal
-  priority, so the viewer comes first when they compete for the CPU; a third
-  pass, `checking faces` on the status line, then checks the eyes of every
-  face of the frames where the second counted at least two confident faces
-  of about the judged face's size, the judged face and one more, a number
-  the settings' `Culling` page sets from 2 to 20, lowering it checking the
-  open folder's frames that now qualify); the strip marks each bright green or gray file
-  with an icon at the cell's bottom-left in the mark's color (a smiling face
-  on a good photo, a frowning face on gray, none on white), the meta pane
-  shows the full-size sharpness of those eyes as `Eye focus`, whether that
-  face's eyes are open and how open (0 to 100) as `Eyes` and the face's
-  yaw, pitch and roll as `Yaw`, `Pitch` and `Roll`, all stored by the same second pass
-  for the judged face, and the filter menu's `Face focus` section (`Good` / `Neutral` /
-  `Low`) narrows the strip by the state, its `Eyes` section (`Open` / `Closed` / `Unknown`) by the stored eye
-  state (a file without one, such as a shot with no face found, is
-  `Unknown`), and by its `Anyone closed` / `Anyone soft` items, the frames
-  where the third pass found at least one face with closed or soft eyes
-  (never a frame under the group number). A frame whose judged face (the one nearest the AF point, else
-  the largest confident face) the same pass stored as `Closed` gets an
-  amber eye-off icon at the cell's bottom-left, right of the face icon's
-  place, filling in as the pass runs; on a frame that reached the group
-  number, the same icon also marks a blink the third pass found on any
-  face, and the meta pane shows `Faces judged`, `Faces with closed eyes`
-  and `Faces with soft eyes` (faces of 60 px or more and a detection score
-  of 0.6 or more, 0.8 on a frame with an AF point, at most eight, so a frame without the mark can still hold
-  an unjudged blink), next to `Similar faces`, the second pass's count of
-  same-size faces, shown on every frame to help choose the number; on a
-  frame under the number (by default one with no second face of that size)
-  the icon judges the one face only, and a face under 60 px is not judged. The mark also draws the faces
-  Handpic detects near the AF point as a cyan box with a cyan dot on each eye,
-  the nose tip and the mouth corners and a label beside it (the detection
-  score, the box size and the distance between the eyes, in preview pixels),
-  a moment after `f`, since the detection runs when the frame is shown, and
-  the face the `Eyes` row judged also gets the outline of its face parts (face
-  oval, eyes, brows, nose, lips) and, when the eyes are judged open, the
-  irises, in magenta, a moment after that row.
-- **Offline face detection**: faces and eyes are found by the bundled
-  [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
-  model (MIT license); whether the eyes of the shown file's subject are
-  closed is judged by the bundled
-  [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker)
-  face mesh (Apache-2.0, converted to ONNX from Google's TFLite). Both run
-  locally with no network access. The strip's
-  focus mark icons, also on the filter menu's `Good` and `Low` items, are
-  [Lucide](https://lucide.dev)'s `scan-face` and the same with its mouth
-  turned down, and its closed-eyes mark Lucide's `eye-off` (ISC license).
-- **HDR PQ (HEIF) CR3 previews**: the HEVC previews of Canon CR3 files shot
-  with HDR PQ on are decoded by the bundled
-  [hpvcd](https://github.com/awxkee/hpvcd) (BSD-3-Clause OR Apache-2.0).
-- **Bursts**: frames shot within 1 s of each other share a band and a
-  count badge on the strip; `ArrowUp` / `ArrowDown` jump between bursts,
-  `Alt+ArrowLeft` / `Alt+ArrowRight` step through the frames of one and stop at
-  its ends, and `Shift+x` rejects the rest of one. Cameras that record no
-  sub-second capture time are grouped by whole seconds (see
-  [What the camera records](./docs/humans/cameras.md)).
-- **Sequence JPEG Timestamps**: after culling in Handpic and exporting the keepers
-  as JPEGs from your RAW developer, right-click the export folder in the
-  folder tree and choose `Sequence JPEG Timestamps…` to space the capture
-  times of a burst one second apart, so Google
-  Photos, which ignores sub-second times, keeps the frames in shooting order.
-  Files are ordered by capture time, then sub-second time, then file name, so a
-  folder exported from two bodies interleaves correctly. A preview shows the
-  new times first. The result is a complete copy in `<folder>-sequenced/` next
-  to the export folder, which is shown in your file manager when the run ends;
-  the originals are never touched, and running it again rebuilds the copy from
-  the original times.
+- **Focus mark**: `f` shows the AF point. The mark is bright green for a likely
+  keeper (eyes sharp, open, facing the camera), gray when the eyes are clearly
+  soft at full size, else white (no face, or not computed yet); the strip's
+  face and closed-eyes icons and the filter follow it. The face and eye
+  detection runs locally with no network access ([rules](./docs/humans/usage.md#features)).
+- **Bursts**: frames shot within 1 s of each other share a band and a badge
+  on the strip; keys jump between bursts, step through the frames of one and
+  reject the rest of one ([details](./docs/humans/usage.md#features)).
+- **Sequence JPEG Timestamps**: right-click a folder of exported JPEGs and
+  choose `Sequence JPEG Timestamps…` to space a burst's capture times one
+  second apart in a copy, `<folder>-sequenced/`, so Google Photos keeps the
+  frames in shooting order ([details](./docs/humans/usage.md#features)).
 - **JPEG-only folders**: a folder that holds only JPEGs, such as a
-  `<folder>-sequenced/` output, opens view-only, so its order and capture
-  times can be checked in Handpic: thumbnails, the preview and the EXIF rows,
-  in capture-time order. Stars, flags, color labels, sidecars and the focus
-  cue do not apply there.
+  `<folder>-sequenced/` output, opens view-only in capture-time order, so the
+  order can be checked in Handpic ([details](./docs/humans/usage.md#features)).
 - **Appearance**: the settings' `Appearance` page follows the system's light
   or dark mode or keeps one, with a theme of its own for each. The window
   reopens where it was, with the last folder open and the panes as they were.
 - **MCP companion**: an MCP client, such as an AI assistant, can follow along
-  while you cull: read what Handpic shows, look at a preview, move the view,
-  record stars, picks / rejects and labels the way the keys do, and start the
-  menus' operations. It is off by default and listens on this computer only;
-  a move to the Trash or a folder operation it asks for opens Handpic's
-  dialog for you to confirm, unless you allow it on the settings' `MCP` page,
-  and a permanent delete always asks you (see [MCP companion](#mcp-companion)).
+  while you cull and record judgments the way the keys do. It is off by
+  default and listens on this computer only; a move to the Trash or a folder
+  operation waits for your confirmation unless you allow it
+  ([details](./docs/humans/usage.md#mcp-companion)).
 
 Every feature, and the full key reference, is described in
 [docs/humans/usage.md](./docs/humans/usage.md) ([Keys](./docs/humans/usage.md#keys)).
@@ -461,12 +341,14 @@ Handpic is licensed under either of
 
 at your option.
 
-The third-party material bundled in the repository follows its own license:
+The third-party material bundled in the repository or in the app follows its
+own license:
 
 - The YuNet face detection model: MIT, [crates/core/models/LICENSE](./crates/core/models/LICENSE)
-- The MediaPipe Face Landmarker model and the ported face geometry data: Apache-2.0, [crates/core/models/LICENSE-mediapipe](./crates/core/models/LICENSE-mediapipe)
+- The MediaPipe Face Landmarker model, converted to ONNX from Google's TFLite, and the ported face geometry data: Apache-2.0, [crates/core/models/LICENSE-mediapipe](./crates/core/models/LICENSE-mediapipe)
 - The resampling ported from Pillow: MIT-CMU, [crates/core/LICENSE-pillow](./crates/core/LICENSE-pillow)
 - The Nikon AF point maps taken from the Focus Points plugin: Apache-2.0, [crates/core/LICENSE-focuspoints](./crates/core/LICENSE-focuspoints)
 - The themes vendored from gpui-kit: Apache-2.0, except Harper and Fahrenheit, CC BY-SA 4.0, [crates/app/themes/LICENSE](./crates/app/themes/LICENSE)
 - The GPUI crates: Apache-2.0, [crates/app/packaging/NOTICE-gpui](./crates/app/packaging/NOTICE-gpui)
-- The Lucide icons and the two icons derived from them: ISC, [crates/app/LICENSE-lucide](./crates/app/LICENSE-lucide)
+- The Lucide icons and the three icons derived from them: ISC, [crates/app/LICENSE-lucide](./crates/app/LICENSE-lucide)
+- The HEVC decoder of HDR PQ CR3 previews, [hpvcd](https://github.com/awxkee/hpvcd): BSD-3-Clause OR Apache-2.0
