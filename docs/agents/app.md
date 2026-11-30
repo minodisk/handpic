@@ -4554,8 +4554,10 @@ not a modal: it drops no key and does not join `companion::Busy`.
   `progress::failures` joins the four sources in `get_status`'s order (the
   folder's sidecar read errors in `notes`, `outputs_failure`, `tree_note`,
   then `write_errors`), each `Failure` naming its `Source`;
-  `dismiss_failure` clears that source (the note or the write line by its
-  index, `trash::Failures::remove`; the others set to `None`), and
+  `dismiss_failure` clears that source (the note matched by its text,
+  `progress::remove_note`, and the write line by its shown `name: message`
+  text, `trash::Failures::remove_matching`, so a list that shifted before the
+  redraw never loses a different line; the others set to `None`), and
   `Clear All` clears all four, so `get_status.errors` drops what the user
   dismissed. A source that fails again comes back.
 - The meta pane no longer draws the trash run's progress, a folder
