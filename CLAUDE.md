@@ -352,7 +352,7 @@ each frame's 1-based rank in capture order: the frames with a
 `full_eye_sharp` by it, then the others by `sharpness`, each higher first,
 ties in capture order, none with neither score),
 `src/group.rs` the group threshold (the gate count a frame needs for pass
-3, `DEFAULT` 5 within `MIN` 2 and `MAX` 20; `from_setting`, the
+3, `DEFAULT` 2 within `MIN` 2 and `MAX` 20; `from_setting`, the
 `groupMinFaces` value; `parse` and `valid`, the modal's and
 `set_settings`' rule, `FIELD_REFUSAL` and `RANGE_REFUSAL`) and `shown`, a frame's all-faces
 `Counts` as the app shows them: the stored counts when the stored gate

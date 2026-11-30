@@ -3,8 +3,9 @@
 //! meshed and measured the same way, and the frame gets the counts of the
 //! faces judged, of those whose eyes are closed and of those whose eyes are
 //! clearly soft on the full JPEG. `scan::extract_face_counts` runs it on one
-//! file, outside pass 2; the caller runs it only on group photos, the frames
-//! whose gate count (`gate_count`, which pass 2 stores) reaches its threshold.
+//! file, outside pass 2; the caller runs it only on the frames whose gate
+//! count (`gate_count`, which pass 2 stores) reaches its threshold, the app's
+//! by default every frame with a second face of the judged face's size.
 //!
 //! The gate count is the judged face and every confident face of a whole
 //! preview detection whose box is of a similar size (`GATE_MIN_SIZE` to
