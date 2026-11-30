@@ -417,9 +417,17 @@ port of `undo.ts`'s bounded stack, its `Entry` a judgment `Batch` or a
 `TrashEntry`, `step`, the Tauri `step` rule, `undone_trash`, and `Undo`, the
 two histories, whose judgment batches go when another folder opens and whose
 trash runs stay), `src/selection.rs` the strip's
-multi-selection (`Selection`, a port of `selection.ts`: `click`, `extend`,
+multi-selection (`Selection`, a port of `selection.ts`: `click`, `press`,
+a left press in the strip, which keeps a multi-selection a plain press lands
+inside for a drag and collapses it on a release with no drag, `extend`,
 `all`, `prune`, `settle`, `restore`, `targets` and `judgments`, a command's
-changes over the targets, its value decided from the current file), `src/scan.rs` lists a folder with its sidecars and reads which of its files have an export (`outputs`, for the filter's `Output` section), reconciles the
+changes over the targets, its value decided from the current file),
+`src/dragout.rs` a strip cell dragged out of the window (`FileDrag`, the
+drag value of each on-screen cell's box, drawn as nothing; `entries`, the
+selection's targets in strip order without the verbatim prefix, which the
+drag offers the platform through GPUI's `external_drag_payload` as it leaves
+the window, a native file drag on macOS and Wayland, none on Windows and
+X11), `src/scan.rs` lists a folder with its sidecars and reads which of its files have an export (`outputs`, for the filter's `Output` section), reconciles the
 index with the whole listing once the launch's eviction is over (`Eviction`,
 which every listing waits on), reads back the changed sidecars
 (`sidecar::reconcile_of`, skipped in a view-only folder, its dirty rows handed

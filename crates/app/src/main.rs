@@ -8,6 +8,7 @@ mod context;
 mod datadir;
 mod datefolder;
 mod dialog;
+mod dragout;
 mod dropped;
 mod empty;
 mod exif;
@@ -115,14 +116,15 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     Anchor, AnyElement, AnyWindowHandle, App, Axis, Bounds, ClickEvent, ClipboardItem, ContentMask,
-    Context, Corners, DismissEvent, DispatchPhase, Div, DragMoveEvent, Entity, ExternalPaths,
-    FocusHandle, Focusable, FontWeight, Hsla, KeyBinding, KeyDownEvent, KeyUpEvent, Keystroke,
-    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseUpEvent, NoAction, PathPromptOptions,
-    Pixels, Point, RenderImage, ScrollEvent, ScrollHandle, ScrollStrategy, SharedString,
-    Subscription, Task, TextAlign, TitlebarOptions, TransformationMatrix, TruncateFrom,
-    UniformListScrollHandle, WeakEntity, Window, WindowAppearance, WindowBounds, WindowDecorations,
-    WindowOptions, anchored, base::POPUP_PRIORITY, canvas, deferred, div, fill, img, outline,
-    point, prelude::*, px, rgb, rgba, size, svg, uniform_list,
+    Context, Corners, DismissEvent, DispatchPhase, Div, DragMoveEvent, Entity, ExternalDragPayload,
+    ExternalPaths, FileDragPaths, FocusHandle, Focusable, FontWeight, Hsla, KeyBinding,
+    KeyDownEvent, KeyUpEvent, Keystroke, ModifiersChangedEvent, MouseButton, MouseDownEvent,
+    MouseUpEvent, NoAction, PathPromptOptions, Pixels, Point, RenderImage, ScrollEvent,
+    ScrollHandle, ScrollStrategy, SharedString, Subscription, Task, TextAlign, TitlebarOptions,
+    TransformationMatrix, TruncateFrom, UniformListScrollHandle, WeakEntity, Window,
+    WindowAppearance, WindowBounds, WindowDecorations, WindowOptions, anchored,
+    base::POPUP_PRIORITY, canvas, deferred, div, fill, img, outline, point, prelude::*, px, rgb,
+    rgba, size, svg, uniform_list,
 };
 use handpic_core::{
     Flag,
@@ -685,6 +687,12 @@ struct Handpic {
     undo: Undo,
     /// The strip's multi-selection; the current file is always a member.
     selection: Selection,
+    /// The file a left press inside a multi-selection collapses the
+    /// selection to on a release with no drag (`selection::press`).
+    press_held: Option<String>,
+    /// The entries each strip drag offered the platform, for the UI tests.
+    #[cfg(test)]
+    drag_offers: Vec<Vec<(PathBuf, bool)>>,
     /// `Undid <name>` / `Redid <name>`, or a run's `trash::trashed_status`,
     /// until the view moves on, which `get_status` reports; shown as a toast
     /// when set (`set_step_note`).
@@ -1176,6 +1184,9 @@ impl Handpic {
             format_switch: Arc::default(),
             undo: Undo::new(),
             selection: Selection::default(),
+            press_held: None,
+            #[cfg(test)]
+            drag_offers: Vec::new(),
             step_note: None,
             restart_toasted: false,
             notes: Vec::new(),
@@ -4714,19 +4725,48 @@ impl Handpic {
         cx.notify();
     }
 
-    /// A click on a cell, as `main.ts`'s strip click handler: a toggle only
+    /// A press on a cell, as `main.ts`'s strip click handler: a toggle only
     /// changes the selection; a range or a plain click also moves the focus
-    /// to the clicked file.
+    /// to the clicked file. A plain press inside a multi-selection keeps it
+    /// for a drag, until `strip_released`.
     fn strip_clicked(&mut self, x: f32, modifiers: selection::Modifiers, cx: &mut Context<Self>) {
+        self.press_held = None;
         let Some(at) = self.strip.hit_test(x) else {
             return;
         };
         let files = path_strings(&self.files);
         let focused = self.pager.current();
-        let clicked = selection::click(&self.selection, &files, focused, at, modifiers);
-        self.set_selection(clicked);
+        let (pressed, held) = selection::press(&self.selection, &files, focused, at, modifiers);
+        self.set_selection(pressed);
+        self.press_held = held;
         self.focus_on(Move::To(if modifiers.toggle { focused } else { at }), cx);
         cx.notify();
+    }
+
+    /// A left release over the strip with no drag started since the press:
+    /// a held press collapses the selection to its file, unless the focus
+    /// moved off that file since the press (a key, a re-listing): then the
+    /// selection stays as it is, holding the current file.
+    fn strip_released(&mut self, cx: &mut Context<Self>) {
+        if let Some(path) = self.press_held.take()
+            && self.current_path().as_deref() == Some(path.as_str())
+        {
+            self.set_selection(selection::single(Some(&path)));
+            cx.notify();
+        }
+    }
+
+    /// The entries a strip drag offers the platform as it leaves the window:
+    /// the selection's targets as they stand then.
+    fn drag_entries(&mut self) -> Vec<(PathBuf, bool)> {
+        let entries = dragout::entries(
+            &self.selection,
+            &path_strings(&self.files),
+            self.pager.current(),
+        );
+        #[cfg(test)]
+        self.drag_offers.push(entries.clone());
+        entries
     }
 
     /// A vertical wheel scrolls the strip sideways too, as the Tauri strip's.
@@ -6904,8 +6944,12 @@ impl Render for Handpic {
         let summary = self.summary.clone();
         let perf = self.perf.model();
         let cells = self.strip_cells();
-        let strip_tips: Vec<_> = cells.iter().flat_map(strip_tips).collect();
         let strip_geometry = self.strip.geometry();
+        let strip_drags: Vec<_> = cells
+            .iter()
+            .map(|cell| strip_drag(cell, strip_geometry, cx))
+            .collect();
+        let strip_tips: Vec<_> = cells.iter().flat_map(strip_tips).collect();
         let mark = self.marks.mark(self.current_path().as_deref());
         let zoom_paint = self.zoom_paint();
         let viewport = self.viewport.clone();
@@ -7180,6 +7224,18 @@ impl Render for Handpic {
                                     this.strip_clicked(x, modifiers, cx);
                                 }),
                             )
+                            .on_mouse_up(
+                                MouseButton::Left,
+                                cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                                    this.strip_released(cx);
+                                }),
+                            )
+                            .on_mouse_up_out(
+                                MouseButton::Left,
+                                cx.listener(|this, _: &MouseUpEvent, _, _| {
+                                    this.press_held = None;
+                                }),
+                            )
                             .on_scroll(cx.listener(|this, e: &ScrollEvent, window, cx| {
                                 this.strip_scrolled(e, window, cx);
                             }))
@@ -7192,6 +7248,7 @@ impl Render for Handpic {
                                 )
                                 .size_full(),
                             )
+                            .children(strip_drags)
                             .children(strip_tips)
                             .horizontal_scrollbar(&self.strip_bar);
                         div()
@@ -7758,6 +7815,32 @@ fn strip_tips(cell: &StripCell) -> impl Iterator<Item = AnyElement> + '_ {
             })
             .into_any_element()
     })
+}
+
+/// The cell's drag source, a transparent `div` over its box alone, so the
+/// gaps, the empty area and the scrollbar's gutter start no file drag. Its
+/// press goes on to the strip's own `div`; a drag started from it drops the
+/// held press and, leaving the window, offers the platform the selection's
+/// targets as they stand then.
+fn strip_drag(cell: &StripCell, geometry: strip::Geometry, cx: &Context<Handpic>) -> AnyElement {
+    let started = cx.entity().downgrade();
+    let offered = started.clone();
+    div()
+        .id(("strip-drag", cell.file_key))
+        .absolute()
+        .left(px(cell.x))
+        .top(px(strip::STRIP_PADDING))
+        .w(px(geometry.cell_width))
+        .h(px(geometry.cell_height))
+        .on_drag(dragout::FileDrag, move |drag, _, _, cx| {
+            started.update(cx, |this, _| this.press_held = None).ok();
+            cx.new(|_| *drag)
+        })
+        .external_drag_payload(move |_: &dragout::FileDrag, _, cx| {
+            let entries = offered.update(cx, |this, _| this.drag_entries()).ok()?;
+            (!entries.is_empty()).then(|| ExternalDragPayload::Files(FileDragPaths::new(entries)))
+        })
+        .into_any_element()
 }
 
 /// `#folders`' 0.8 rem text in a 1.4 line, and `.folder`'s 2 px padding.

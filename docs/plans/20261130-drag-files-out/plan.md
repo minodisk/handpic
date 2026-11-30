@@ -55,7 +55,7 @@ Taken at planning time (2026-11-30), each the recommended option:
 
 ## Steps
 
-- [ ] Step 1: The strip offers its targets as a native file drag (app side;
+- [x] Step 1: The strip offers its targets as a native file drag (app side;
       live on macOS and Wayland)
   - Done when:
     - Dragging a strip cell past GPUI's drag threshold and out of the window
@@ -311,3 +311,4 @@ Taken at planning time (2026-11-30), each the recommended option:
   real drag there needs the user at such a machine.
 
 ## Progress
+- (2026-12-01) Step 1 complete (macOS / Wayland hand check not run, see learnings.md). The UI test reads the hand-off from the view's `drag_offers`, not the test window's `external_drag_files()`, because the app cannot reach the latter (learnings.md).
