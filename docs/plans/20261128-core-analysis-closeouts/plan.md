@@ -500,3 +500,4 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
 ## Progress
 
 - (2026-11-28) Step 1 complete
+- (2026-11-30) Step 2 complete
