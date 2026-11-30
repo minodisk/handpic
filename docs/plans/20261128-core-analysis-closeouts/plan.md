@@ -517,3 +517,4 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
 - (2026-11-28) Step 1 complete
 - (2026-11-30) Step 2 complete
 - (2026-11-30) Step 3 complete
+- (2026-12-01) Step 4 complete
