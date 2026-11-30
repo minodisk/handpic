@@ -382,9 +382,12 @@ fn af_gate_count(preview: &[u8], orientation: u16, cue: &Cue) -> Option<u32> {
 /// AF frame too, meshes the other faces on the same decode and measures
 /// every eye of the frame on the full JPEG in one pass, a second read, when
 /// the file holds one larger than the preview. It takes no threshold: the
-/// caller picks the files, by their gate count. `Ok(None)` when the
-/// whole-image detection or a needed preview decode failed, and for a JPEG
-/// file, which is not read; only an unreadable file is `Err`.
+/// caller picks the files, by their gate count. A frame without an AF point
+/// whose whole-image search judged no face counts zero faces: its other
+/// faces are taken only beside a judged face, as the gate counts them.
+/// `Ok(None)` when the whole-image detection or a needed preview decode
+/// failed, and for a JPEG file, which is not read; only an unreadable file is
+/// `Err`.
 pub fn extract_face_counts(path: &Path) -> Result<Option<FaceCounts>, String> {
     extract_face_counts_unless(path, &AtomicBool::new(false), &ReadSlots::default())
         .expect("a never-set flag never abandons")
@@ -437,7 +440,7 @@ fn extract_face_counts_unless(
             if canceled(cancel) {
                 return None;
             }
-            let whole = detection.as_ref().map(|d| d.faces.clone());
+            let whole = counted_whole(detection.as_ref());
             let (cue, rgb) = whole_image_cue_rgb(&preview, arw.orientation, detection, cancel)?;
             (cue, whole, rgb)
         }
@@ -530,9 +533,11 @@ fn decoded(preview: &[u8]) -> Option<Rgb> {
 
 /// The other faces of the frame the all-faces check counts
 /// (`allfaces::candidates` of the whole-image faces `whole` beside the face
-/// `cue` judged), measured on `rgb`. `None` inside when `whole` is unknown, or
-/// a face is to be measured and `rgb` is unknown; `None` outside when
-/// `cancel` abandoned the file.
+/// `cue` judged), measured on `rgb`. An empty `whole`, which
+/// `counted_whole` gives a frame without an AF point whose search judged no
+/// face, is no other face. `None` inside when `whole` is unknown, or a face
+/// is to be measured and `rgb` is unknown (its decode failed); `None` outside
+/// when `cancel` abandoned the file.
 fn other_faces(
     cue: &Cue,
     whole: Option<&[Face]>,
@@ -679,7 +684,10 @@ fn whole_image_cue(
 }
 
 /// `whole_image_cue` with the full-size decode it took, none when it did not
-/// decode or the decode failed.
+/// decode or the decode failed. With no judged face it does not decode, so
+/// the all-faces check takes no other face there (`counted_whole`) rather
+/// than answer unknown for want of pixels; a failed decode of a judged face
+/// stays unknown.
 fn whole_image_cue_rgb(
     preview: &[u8],
     orientation: u16,
@@ -712,6 +720,17 @@ fn whole_image_cue_rgb(
         .map(Ok)
     })?;
     Some((cue, Some(rgb)))
+}
+
+/// The whole-image faces the all-faces check counts the other faces from on
+/// a frame without an AF point: none when the search failed, empty when
+/// `eyes::judged_face` picks no face from it (no judged face, no other face
+/// counted, as the gate count is 0), else every face found.
+fn counted_whole(detection: Option<&Detection>) -> Option<Vec<Face>> {
+    detection.map(|d| match judged_face(&d.faces, None) {
+        Some(_) => d.faces.clone(),
+        None => Vec::new(),
+    })
 }
 
 /// `score_preview` of `preview`, for a file whose cue made no RGB decode to
@@ -2779,6 +2798,58 @@ mod tests {
         assert_eq!(
             whole_image_cue(&jpeg(64, 48), 1, whole(vec![large]), &set),
             None
+        );
+    }
+
+    #[test]
+    fn a_frame_without_an_af_point_counts_other_faces_only_beside_a_judged_one() {
+        let never = AtomicBool::new(false);
+        let counts = |detection: Option<Detection>, preview: &[u8]| {
+            let whole = counted_whole(detection.as_ref());
+            let (cue, rgb) = whole_image_cue_rgb(preview, 1, detection, &never).unwrap();
+            other_faces(&cue, whole.as_deref(), rgb.as_ref(), 1, &never)
+                .unwrap()
+                .map(|others| {
+                    let readings: Vec<_> = others
+                        .iter()
+                        .map(|m| Reading {
+                            ear: m.ear,
+                            full_eye_sharp: None,
+                        })
+                        .collect();
+                    allfaces::counts(&readings, true)
+                })
+        };
+        let zero = FaceCounts {
+            judged: 0,
+            closed: 0,
+            soft: Some(0),
+        };
+        let unjudged = scored(FACE_CONFIDENCE.next_down(), 80.0);
+        assert_eq!(
+            allfaces::candidates(&[unjudged], None, MAX_FACES),
+            vec![unjudged],
+            "a candidate, though no judged face"
+        );
+        assert_eq!(
+            counts(whole(vec![unjudged]), &[0u8; 512]),
+            Some(zero),
+            "no judged face counts zero, with no decode"
+        );
+        assert_eq!(
+            counts(None, &jpeg(64, 48)),
+            None,
+            "a failed search is unknown"
+        );
+        let judged = scored(0.9, 80.0);
+        let other = Face {
+            x: 200.0,
+            ..scored(0.7, 80.0)
+        };
+        assert_eq!(
+            counts(whole(vec![judged, other]), &[0u8; 512]),
+            None,
+            "a failed decode a measurement needed is unknown"
         );
     }
 

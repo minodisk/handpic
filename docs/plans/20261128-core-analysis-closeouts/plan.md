@@ -160,7 +160,7 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
       is windowed since, do not rewrite the measured figures), and the
       matching paragraph of `docs/humans/performance.ja.md`. Keep the
       English and Japanese files in sync in the same PR.
-- [ ] Step 2: Decide and implement the all-faces answer on a frame with no judged face
+- [x] Step 2: Decide and implement the all-faces answer on a frame with no judged face
   - Done when:
     - `scan::extract_face_counts` gives counts of zero (`0 0 0` in
       `handpic-cli allfaces`) on a frame of a folder without AF points
@@ -500,3 +500,4 @@ Taken on 2026-11-28 with the recommended options (Trade-offs 1, 3 and 4):
 ## Progress
 
 - (2026-11-28) Step 1 complete
+- (2026-11-30) Step 2 complete

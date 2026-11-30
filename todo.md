@@ -805,18 +805,6 @@ Files: `crates/core/src/allfaces.rs` (`candidates`), `crates/core/src/scan.rs` (
 
 - [ ] Decide between a size band relative to the judged face (as the gate has) and a higher floor on the AF path, to drop these non-faces. Either changes the counts, so it needs an `ALLFACES_VERSION` bump. Measure it on the same `2026-11-07` set first.
 
-### Core / CLI: `allfaces` answers unknown on a frame with no judged face but a 0.6 to 0.8 face (candidates-floor)
-
-#### Background
-
-After the candidates-floor change, `whole_image_cue_rgb` gives no RGB without a judged face, and `other_faces` answers unknown when a candidate needs pixels. 14 frames of `2026-02-01` went from `0 0 0` to `- - -` in `handpic-cli allfaces`. The gate count of such a frame is 0, so the app never runs pass 3 on it; only the CLI shows it. Plan: `docs/plans/_archived/20261128-candidates-floor/plan.md`.
-
-Files: `crates/core/src/scan.rs` (`other_faces`, `whole_image_cue_rgb`).
-
-#### TODO
-
-- [ ] Decide whether the CLI's `allfaces` should answer `0 0 0` again on a frame with no judged face (for example by not treating a candidate as needing pixels there), or whether `- - -` is the intended answer, and document it.
-
 ### Docs: `docs/humans/performance.md` still says "Quitting with `q`" though the GPUI app has no `q` key
 
 #### Background
