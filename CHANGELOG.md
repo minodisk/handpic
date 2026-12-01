@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.5.0](https://github.com/minodisk/handpic/compare/v2.4.0...v2.5.0) (2026-12-01)
+
+
+### Features
+
+* **app:** check every face on frames with a second face by default ([#1403](https://github.com/minodisk/handpic/issues/1403)) ([eb74486](https://github.com/minodisk/handpic/commit/eb74486149809fa4948a64a1caad0da08b9fa831))
+* **app:** drag the strip's files out of the window on Windows ([#1407](https://github.com/minodisk/handpic/issues/1407)) ([2dddbe0](https://github.com/minodisk/handpic/commit/2dddbe08686e8e3c080075bdd97a8c53305c9dbd))
+* **app:** offer the strip's selection as a native file drag ([#1402](https://github.com/minodisk/handpic/issues/1402)) ([f40d130](https://github.com/minodisk/handpic/commit/f40d130cd64a88c3dcc76ec6f5e96ea517b31429))
+* **app:** show step notes and the restart notice as toasts and a view-only badge ([#1397](https://github.com/minodisk/handpic/issues/1397)) ([2e6abbe](https://github.com/minodisk/handpic/commit/2e6abbe8e7f9d3cd5e78ccae4520e62fe0064d1f))
+
+
+### Bug Fixes
+
+* **core:** take AF frames' pass 3 candidates from 0.8 again ([#1398](https://github.com/minodisk/handpic/issues/1398)) ([195c8ba](https://github.com/minodisk/handpic/commit/195c8ba8d299c28c16c2b2fe7425a12e663b9c65))
+
 ## [2.4.0](https://github.com/minodisk/handpic/compare/v2.3.0...v2.4.0) (2026-11-30)
 
 
