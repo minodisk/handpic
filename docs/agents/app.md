@@ -135,9 +135,34 @@ move the photos out of the folder.
 - Hit (Windows 11, 2026-12-01, a debug build of the Step 3 branch): the
   user dragged the strip's selection of a JPEG-only (view-only) folder
   out of the window and reported it working; the app's stderr held no
-  `start_external_drag` warning and no panic. The user did not report each sub-check (Esc, a stuck capture, a
-  drag back in, repainting during the drag) separately, so those stay
-  unobserved one by one.
+  `start_external_drag` warning and no panic. The user did not report each
+  sub-check (Esc, a stuck capture, a drag back in, repainting during the
+  drag) separately, so those stay unobserved one by one.
+- Rule: the drag source is one transparent `div` per on-screen cell
+  (`strip_drag`, id `("strip-drag", file_key)`), over the cell's box only
+  (`STRIP_PADDING` from the top, `cell_width` x `cell_height`). Its hitbox is
+  a normal one, so the strip's `on_mouse_down` / `on_mouse_up` / `on_scroll`
+  and the tip `div`s' tooltips still get their events; GPUI's drag listener
+  stops propagation only on the move that starts the drag.
+- Rule: the held press (`press_held`) is dropped by the drag's constructor
+  (the `on_drag` closure, run once past the threshold), by the next press and
+  by a release outside the strip (`on_mouse_up_out`). A release over the
+  strip with a press still held collapses the selection to it.
+- In the window the drag does nothing on release: no element has an
+  `on_drop::<FileDrag>`, GPUI clears `active_drag` on any mouse up, and
+  `drop_outline` lights on `drag_over::<ExternalPaths>` only. Esc is not
+  bound to `stop_active_drag` (decided); a judgment key pressed mid-drag acts
+  on the selection as it stands, which the payload (resolved only as the
+  pointer leaves) then reflects.
+- Test: `TestAppContext::test_window` and `Window::platform_window` are
+  `pub(crate)`, so the app cannot read `TestWindow`'s
+  `external_drag_files`. The UI tests read the `#[cfg(test)]` `drag_offers`
+  field, which `Handpic::drag_entries` (the `external_drag_payload`
+  resolver's body) pushes onto, as `bar_presses` does. The test window's
+  `start_external_drag` answers `false`, so the drag stays in the window
+  after the promotion.
+- No MCP tool and no `companion.rs` `Coverage` row: a drag is none of the
+  categories the table maps.
 
 ### gpui-component is initialized; the app's controls draw from it (Inferred)
 

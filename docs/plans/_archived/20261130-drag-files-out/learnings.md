@@ -137,9 +137,12 @@
   the platform, a pointer drag and an Esc press only the user can make
   (the user's hand and eye), a build and test photos. Record the findings
   (Hit / Measured) in `docs/agents/app.md`'s "The strip's file drag leaves
-  the window on Windows" section, replacing its pending line. Not run; the
-  step's checkbox was ticked on the automated criteria (the vendored
-  crate's unit tests, the docs, the local checks).
+  the window on Windows" section, replacing its pending line. Done on
+  2026-12-01: the user ran it on a debug build, dragging a JPEG-only
+  folder's selection, and reported it working; no `start_external_drag`
+  warning or panic in the stderr log. Recorded as a Hit in
+  `docs/agents/app.md`; the sub-checks (4) to (6) were not reported one by
+  one, and the user did not ask for them, so no todo item.
 - Wayland's drag-out offers a move as well as a copy (`gpui-pre-linux`
   0.3.12 `src/linux/wayland/client.rs`, `start_external_drag`:
   `source.set_actions(DndAction::Copy | DndAction::Move)`), so a Wayland
