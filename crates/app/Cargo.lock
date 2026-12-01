@@ -3097,7 +3097,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-pre-windows"
-version = "0.3.12"
+version = "2.5.0"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -3182,7 +3182,7 @@ dependencies = [
 
 [[package]]
 name = "handpic-app"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "dirs 6.0.0",
  "futures",
@@ -3203,7 +3203,7 @@ dependencies = [
 
 [[package]]
 name = "handpic-core"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3223,7 +3223,7 @@ dependencies = [
 
 [[package]]
 name = "handpic-engine"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
