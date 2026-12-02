@@ -90,6 +90,14 @@ app's `cargo test` and `cargo clippy` do not run or lint it; the app's
 not `[patch]` entries); the root workspace already excludes `crates/app`;
 `Cargo.lock` loses only the entry's `source` and `checksum`.
 
+- Rule: a vendored `[patch.crates-io]` crate is sourceless in `Cargo.lock`,
+  like Handpic's own crates, so `release-please-config.json`'s lockfile
+  paths name Handpic's crates (`@.name.value === 'handpic-app' || ...`)
+  rather than selecting every entry without a `source`; that selection
+  bumped `gpui-pre-windows` to the release version and broke `--locked`
+  (see "release-please: the `rust` strategy fails on a workspace root with
+  no `[package]`" in `shared-crates.md`).
+
 - Rule: a `gpui-kit` bump that moves `gpui-pre` re-vendors the copy from
   the new `gpui-pre-windows` package (and re-applies the drag-out change)
   or drops it if the new version ships the change.
