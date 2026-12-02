@@ -7,7 +7,9 @@
 use handpic_core::eyes::EyeState;
 use handpic_engine::{index::Focus, ondemand::FaceBox};
 
-use crate::{group, icons};
+use gpui_kit::Hsla;
+
+use crate::{group, icons, palette};
 
 /// `fullsharp::LOW_BELOW`: a frame under it on the full-size JPEG is low.
 pub const LOW_FULL_EYE_SHARP: f64 = 0.110;
@@ -21,23 +23,11 @@ pub enum MarkState {
 }
 
 impl MarkState {
-    /// Bright green for a good photo, gray when the judged face's eyes are
-    /// likely not in focus, white for everything else.
-    pub fn color(self) -> u32 {
-        match self {
-            MarkState::Good => 0x33ff33,
-            MarkState::Low => 0x999999,
-            MarkState::Neutral => 0xffffff,
-        }
-    }
-
-    /// The filter menu's color: `color` but for `Good` on a light surface,
-    /// Tailwind's green-700, about 5.0:1 on white where `#33ff33` is 1.4:1.
-    pub fn menu_color(self, light_surface: bool) -> u32 {
-        match self {
-            MarkState::Good if light_surface => 0x15803d,
-            _ => self.color(),
-        }
+    /// The palette's face color: green for a good photo, gray when the
+    /// judged face's eyes are likely not in focus, white for everything
+    /// else, `Good` darker on a light surface.
+    pub fn color(self, light_surface: bool) -> Hsla {
+        palette::face(self, light_surface)
     }
 
     /// The strip cell's icon, `focus.ts`'s `FOCUS_MARK_ICONS`: the smiling
@@ -411,19 +401,11 @@ mod tests {
     }
 
     #[test]
-    fn colors_are_bright_green_for_good_gray_for_low_white_for_neutral() {
-        assert_eq!(MarkState::Good.color(), 0x33ff33);
-        assert_eq!(MarkState::Low.color(), 0x999999);
-        assert_eq!(MarkState::Neutral.color(), 0xffffff);
-    }
-
-    #[test]
-    fn the_menu_darkens_only_good_and_only_on_a_light_surface() {
-        assert_eq!(MarkState::Good.menu_color(true), 0x15803d);
-        assert_eq!(MarkState::Good.menu_color(false), 0x33ff33);
-        for state in [MarkState::Low, MarkState::Neutral] {
-            assert_eq!(state.menu_color(true), state.color());
-            assert_eq!(state.menu_color(false), state.color());
+    fn colors_are_the_palette_face_colors() {
+        for state in [MarkState::Good, MarkState::Low, MarkState::Neutral] {
+            for light in [false, true] {
+                assert_eq!(state.color(light), palette::face(state, light));
+            }
         }
     }
 

@@ -560,8 +560,15 @@ landing where `filter::anchor_after_filter` puts it, the strip keeping the same 
 (`carried_indices`), `src/mark.rs` the port of `focus.ts`'s mark states
 (`af_eye_state`: Good / Neutral / Low, Good being the engine's
 `StoredEyes::photo_tier`, which holds the rule and its cuts, Low being
-`full_eye_sharp` under `LOW_FULL_EYE_SHARP`; `MarkState`'s `color` and the strip cell's `icon`), `closed_eyes_mark`, the strip cell's closed-eyes mark rule (the judged face's stored eye state closed, or a closed count of at least 1 as `group::shown` gives it at the threshold, so none from the counts under the gate), `focus_mark`, `upright_point` and the face boxes' `face_marks`,
-`face_label` and `face_label_at`, `src/faces.rs` the port of `faces.ts`'s
+`full_eye_sharp` under `LOW_FULL_EYE_SHARP`; `MarkState`'s `color`, the palette's, and the strip cell's `icon`), `closed_eyes_mark`, the strip cell's closed-eyes mark rule (the judged face's stored eye state closed, or a closed count of at least 1 as `group::shown` gives it at the threshold, so none from the counts under the gate), `focus_mark`, `upright_point` and the face boxes' `face_marks`,
+`face_label` and `face_label_at`, `src/palette.rs` the one place a mark
+color or a label color is defined, each a step of a gpui-component
+`ColorName` scale (`label`, a color label's background at step 600 and its
+`#fafafa` name, the strip's band and the menus' Tag alike; `mark`, a
+chromatic `Mark`, the stars, pick, reject, Good and the closed eyes, at
+step 400 over the photo and on a dark surface, at 700 on a light one;
+`face`, the face focus states; `badge`; `shadow`, the one black copy at
+`MARK_SHADOW` under every strip mark over the photo), `src/faces.rs` the port of `faces.ts`'s
 `FaceCache` (each path detected once, kept by path, a clear dropping the
 answers issued before it), `src/eyes.rs` the port of `eyes.ts`'s `EyesCache`
 (one judgment in flight, unknown eyes cached, a clear dropping the answers

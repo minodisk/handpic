@@ -277,20 +277,31 @@ outline `selection`, which Neutral maps to `accent`, `accent` and `ring`
 `list_hover` also light a `Select`'s list row (also a `ListItem`) in
 `accent`, so a change to either token reaches every `Select`),
 the menu
-buttons `button` with an `input` border. Fixed in every theme, as constants
-with their reason: the judgment colors (`STARS_COLOR`, `PICK_COLOR`,
-`REJECT_COLOR`), the strip's label band (the label's `ColorName` at
-`LABEL_BAND_SCALE`, a palette value no theme changes) with
-`LABELED_NAME_COLOR`, what is drawn
-over the photo (`mark.rs`, `overlay.rs`, `peaking.rs`, `perfgraph.rs`, the
-burst badge's `BADGE_COLOR`, the strip marks' dark copies and the face
-labels' halos). The strip's marks (stars, face focus icon, closed-eyes mark,
-burst badge) take one black copy at `(+1, +1)` (`MARK_SHADOW`, next to
-`MARK_SIZE`), not `overlay::HALO`'s eight offsets: over a bright photo area
-the eight copies merge into a dark box behind a small glyph and fill its
-inside, and over a dark area they do not show. The halo stays only for the
-`f` overlay's face labels (`paint_label`). Do not move the stars to the halo
-(`../plans/_archived/20261127-strip-marks-outline/learnings.md`).
+buttons `button` with an `input` border. Fixed in every theme: every mark
+color and label color, all defined in `palette.rs` and nowhere else, each a
+step of a gpui-component `ColorName` scale (`ColorName::scale` needs no
+`cx`): a color label is its `ColorName` (`palette::label_name`) at
+`LABEL_SCALE` 600 under the fixed `#fafafa` name, the one `palette::label`
+value the strip's name band and the menus' Tag both paint; a chromatic mark
+(`palette::Mark`: the stars `Amber`, pick and Good `Green`, reject `Red`,
+the closed eyes `Orange`) is its `ColorName` at `MARK_SCALE` 400 over the
+photo and on a dark surface and at `MARK_LIGHT_SCALE` 700 on a surface
+`theme::is_light` calls light; a low photo's face icon is `Neutral` 400 and
+a neutral one white (`palette::face`, which `MarkState::color` and the `f`
+overlay's AF mark read), the burst badge `#fafafa`. What else is drawn over
+the photo is fixed too (`overlay.rs`, `peaking.rs`, `perfgraph.rs`, the
+strip marks' dark copies and the face labels' halos). Every strip mark over
+the photo (stars, pick / reject dot, face focus icon, closed-eyes mark,
+burst badge) takes one black copy at `(+1, +1)` (`MARK_SHADOW`, the dot's a
+same-sized black quad painted first), not `overlay::HALO`'s eight offsets:
+over a bright photo area the eight copies merge into a dark box behind a
+small glyph and fill its inside, and over a dark area they do not show. The
+halo stays only for the `f` overlay's face labels (`paint_label`). Do not
+move the marks to the halo
+(`../plans/_archived/20261127-strip-marks-outline/learnings.md`). A mark is
+the same icon and size on the strip and in the menus: `MARK_ICON` 12 px
+(the stars are Lucide `star-filled`, `STAR_GAP` 2 px apart, on both),
+`MARK_DOT` 7 px.
 
 None of its optional features (`tree-sitter*`, `syntect`, `speech`,
 `inspector`, `decimal`, `gpui-fast`) is on. `gpui-kit` itself turns on
@@ -2267,7 +2278,7 @@ time a burst of its own. The view keeps the open folder's grouping in
   a 6 px radius at the band's first and last cell, the gap and the cell
   being the current `strip::Geometry`'s. `STRIP_PADDING` is 7 px at every
   strip height, the Tauri strip's, room for the band. The `position/size` badge is shaped
-  text at the image box's bottom-right, 2 px in, in the fixed `BADGE_COLOR` (`#fafafa`, the same in every theme as it sits over the photo) over
+  text at the image box's bottom-right, 2 px in, in the fixed `palette::badge()` (`#fafafa`, the same in every theme as it sits over the photo) over
   one black copy 1 px down and right, as the stars are, painted before the rejected dim so a
   rejected member's badge dims with its cell, and a rejected member's band
   is drawn at the dimmed alpha (`Roles::band_dimmed`, 0.08 x 0.45) as
@@ -2353,19 +2364,22 @@ dimmed, shows capture order and keeps the stored key.
   the first separator without one. Four headings are the app menu's own,
   as the Tauri `#filter-menu` had none there: `Flag`, `Rating`,
   `Color label` and `Orientation`. The sort menu has no heading.
-- Rule: the leads are drawn per kind in `main.rs`'s `menu_row`: the flags
-  keep their 7 px dots; a rating row is five 12 px Lucide stars, the `on`
-  filled ones in `STARS_COLOR` and the rest outlined in `muted_foreground` at
-  40 %; a color label no lead, its name drawn inside a small gpui-component
-  `Tag::color` of its `ColorName` (`main.rs`'s `label_color`, the strip
-  band's mapping too), `No label` inside a small outline secondary `Tag`,
-  the Tag's colors left to its own dark / light choice; `Portrait` and `Landscape` the Lucide `rectangle-vertical` and
-  `rectangle-horizontal`; `Face focus` the Tauri icons (`scan-face` for
-  `Good`, its frown derivative for `Low`, in `MarkState::menu_color()`:
-  `MarkState::color()`, but `Good` green-700 `#15803d` on a `popover`
-  `theme::is_light` calls light, the strip's icon and the `f` overlay
-  keeping `color()`) with an
-  empty 12 px slot for `Neutral`. `menu.rs` names the kind (`Lead`), never an
+- Rule: the leads are drawn per kind in `main.rs`'s `menu_row`, each mark
+  as the strip draws it (`MARK_ICON`, `MARK_DOT`, the palette's color, its
+  light-surface step on a `popover` `theme::is_light` calls light): the
+  flags their `MARK_DOT` dots (`Untagged`'s muted); a rating row is five
+  Lucide stars, the `on` filled ones in the stars' color and the rest
+  outlined in `muted_foreground` at 40 %; a color label no lead, its name
+  drawn inside a small gpui-component `Tag::custom` in the strip band's
+  background and name colors (`palette::label`, the same in dark and light
+  themes), `No label` inside a small outline secondary `Tag`; `Portrait` and
+  `Landscape` the Lucide `rectangle-vertical` and `rectangle-horizontal`;
+  `Face focus` the Tauri icons (`scan-face` for `Good`, its frown
+  derivative for `Low`, in `MarkState::color`) with an empty 12 px slot for
+  `Neutral`; `Eyes` the strip's `eye-off` in the closed-eyes color on
+  `Closed` and `Anyone closed` (`Lead::Eyes(true)`), the states the strip's
+  closed-eyes mark stands for, and an empty slot of its width on `Open`,
+  `Unknown` and `Anyone soft`. `menu.rs` names the kind (`Lead`), never an
   asset path.
 - Rule: the rating rows run 5, 4, 3, 2, 1, 0 stars from the top, the labels
   are Tags and the orientations have icons, all unlike the Tauri menu on
@@ -4010,7 +4024,8 @@ cx)` renders the path through the application's `AssetSource` (`Icons`, so
 monochrome sprite drawn in `color`; its `Err` is logged, not unwrapped. The
 strip's face focus icon is 12 x 12 px, 2 px inside the image box's
 bottom-left, over one black copy 1 px down and right (`MARK_SHADOW`), as
-the stars are, and painted before the rejected cell's
+the stars are (`paint_mark_icon`, which paints the strip's star icons
+too), and painted before the rejected cell's
 `Roles::rejected_dim` quad so the dimming covers it. Its state is computed in `strip_cells()` from
 `facts` as the filter's `passes` does, so it follows pass 2 with no
 bookkeeping. The closed-eyes mark (`icons::EYE_OFF`) is painted the same
@@ -5820,7 +5835,7 @@ it inside, as the Tauri `menuPosition`.
   Reject, the rating runs from 5 stars down to the unrated (`clear`), and the
   labels Red to Purple, then `No label`. An item's label is a `menu::Label`,
   and the rating rows are its `Stars`, drawn by the same `menu_label` helper
-  the filter menu's rows use (`on` lit `STAR_FILLED` in `STARS_COLOR`, then
+  the filter menu's rows use (`on` lit `STAR_FILLED` in the palette's stars color, then
   dim `STAR`, the unrated five dim stars; a `PopupMenuItem::element`), so the
   two menus cannot drift. A test in `context.rs` pins the order to
   `filter_rows`'. The filter menu's flag dots, label squares and section

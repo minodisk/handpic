@@ -27,7 +27,7 @@ use gpui_kit::component::{
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
     HighlightStyle, KeyDownEvent, MouseButton, ScrollStrategy, SharedString, StyledText,
-    Subscription, Task, WeakEntity, Window, div, prelude::*, px, rgb, transparent_black,
+    Subscription, Task, WeakEntity, Window, div, prelude::*, px, transparent_black,
 };
 use handpic_engine::{
     datefolder::{self as datefolders, Kind as DateKind, Split},
@@ -55,7 +55,7 @@ use crate::scan::Event;
 use crate::sequence::{self, SequenceFlow};
 use crate::sidecars::{self, Kind, SidecarFlow, Target};
 use crate::tree::{self, IGNORE_CASE};
-use crate::{Handpic, HeldOp, PICK_COLOR, TREE_ROW_HEIGHT, context, keys, trash};
+use crate::{Handpic, HeldOp, TREE_ROW_HEIGHT, context, keys, palette, trash};
 
 /// The folder operations' view state: the flows, the one dialog, laid out
 /// only while open, and the sequencing run under way.
@@ -1658,7 +1658,7 @@ fn folder_dialog(
                             StyledText::new(text + &row.accent).with_highlights([(
                                 accent,
                                 HighlightStyle {
-                                    color: Some(rgb(PICK_COLOR).into()),
+                                    color: Some(palette::mark(palette::Mark::Pick, false)),
                                     ..HighlightStyle::default()
                                 },
                             )]),

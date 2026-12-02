@@ -372,7 +372,7 @@ fn paint_focus(
     center: Point<Pixels>,
     window: &mut Window,
 ) {
-    let color: Hsla = rgb(focus_mark.state.color()).into();
+    let color = focus_mark.state.color(false);
     for (width, color) in [(OUTLINE_WIDTH, outline_color()), (LINE_WIDTH, color)] {
         let mut path = PathBuilder::stroke(px(width));
         for (from, to) in segments(focus_mark, width) {
