@@ -384,7 +384,7 @@ Files: `crates/app/src/main.rs` (`menu_row`), `crates/app/src/menu.rs`, `crates/
 
 #### TODO
 
-- [ ] On a HiDPI or fractional-scale display, if available, check that the 1 px stroke icons read cleanly at 12 px. If a shape reads badly, pick a size per kind (`MENU_ICON` in `main.rs`). (Not run on 2026-11-27: the Windows host has one display at 100 %.)
+- [ ] On a HiDPI or fractional-scale display, if available, check that the 1 px stroke icons read cleanly at 12 px. If a shape reads badly, pick a size per kind (the shared `MARK_ICON` in `main.rs` now covers the strip's icons and the menus' alike, so this means splitting it again). (Not run on 2026-11-27: the Windows host has one display at 100 %.)
 
 ### App: real-device checks of the tree's inline folder rename (gpui-folder-dialogs Step 7)
 

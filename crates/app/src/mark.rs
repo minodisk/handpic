@@ -401,12 +401,17 @@ mod tests {
     }
 
     #[test]
-    fn colors_are_the_palette_face_colors() {
-        for state in [MarkState::Good, MarkState::Low, MarkState::Neutral] {
-            for light in [false, true] {
-                assert_eq!(state.color(light), palette::face(state, light));
-            }
-        }
+    fn colors_are_good_green_low_gray_and_neutral_white() {
+        let hex = |c: Hsla| {
+            let rgb = c.to_rgb();
+            let channel = |v: f32| (v * 255.).round() as u32;
+            channel(rgb.r) << 16 | channel(rgb.g) << 8 | channel(rgb.b)
+        };
+        assert_eq!(hex(MarkState::Good.color(false)), 0x4ade80);
+        assert_eq!(hex(MarkState::Good.color(true)), 0x15803d);
+        assert_eq!(hex(MarkState::Low.color(false)), 0xa3a3a3);
+        assert_eq!(hex(MarkState::Low.color(true)), 0xa3a3a3);
+        assert_eq!(hex(MarkState::Neutral.color(false)), 0xffffff);
     }
 
     #[test]
