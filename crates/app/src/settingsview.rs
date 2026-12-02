@@ -36,6 +36,7 @@ use crate::{
     settingsmodal::{self, Edit, FORMATS, LABEL_COLORS, MODES, ModalKey, SettingsModal, TABS, Tab},
     theme::{self, Mode},
     update::{self, Updates},
+    wrap,
 };
 
 /// The key context of the box while a shortcut row waits for a key.
@@ -70,6 +71,8 @@ type Themes = SelectState<SearchableVec<SharedString>>;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
     AutoAdvance(bool),
+    /// A wrap rule chosen that is not the one in force.
+    WrapAtEnds(wrap::Mode),
     /// A committed group threshold within the range and not the one in force.
     GroupMinFaces(u32),
     SidecarFormat(SidecarFormat),
@@ -103,6 +106,7 @@ pub struct SettingsView {
     model: SettingsModal,
     /// The values shown, read from the main view on every open.
     auto_advance: bool,
+    wrap_at_ends: wrap::Mode,
     group_min_faces: u32,
     /// The Culling page's group threshold field, committed on Enter or blur
     /// and at once on a step.
@@ -236,6 +240,7 @@ impl SettingsView {
             focus: cx.focus_handle(),
             model: SettingsModal::default(),
             auto_advance: true,
+            wrap_at_ends: wrap::Mode::default(),
             group_min_faces: crate::group::DEFAULT,
             group_field,
             format: SidecarFormat::default(),
@@ -276,6 +281,7 @@ impl SettingsView {
             return;
         }
         self.auto_advance = settings.auto_advance;
+        self.wrap_at_ends = settings.wrap_at_ends;
         self.group_min_faces = settings.group_min_faces;
         let group = self.group_min_faces.to_string();
         show(&self.group_field, &group, window, cx);
@@ -555,6 +561,16 @@ impl SettingsView {
         cx.notify();
     }
 
+    fn choose_wrap(&mut self, chosen: wrap::Mode, cx: &mut Context<Self>) {
+        let Some(mode) = wrap::mode_change(self.wrap_at_ends, chosen) else {
+            return;
+        };
+        self.wrap_at_ends = mode;
+        self.status = None;
+        cx.emit(Change::WrapAtEnds(mode));
+        cx.notify();
+    }
+
     pub fn flip_mcp_enabled(&mut self, cx: &mut Context<Self>) {
         self.mcp_enabled = !self.mcp_enabled;
         self.mcp_state = None;
@@ -777,11 +793,13 @@ impl SettingsView {
         )
     }
 
-    /// The auto-advance switch and, under it, the group threshold as a
-    /// number field over the view's own state, so a value is applied only
-    /// when committed.
+    /// The auto-advance switch, the three wrap radios and, under them, the
+    /// group threshold as a number field over the view's own state, so a
+    /// value is applied only when committed.
     fn culling(&self, page: SettingPage, view: &Entity<Self>) -> SettingPage {
         let checked = self.auto_advance;
+        let wrap_at_ends = self.wrap_at_ends;
+        let radios = view.clone();
         let view = view.clone();
         let group_field = self.group_field.clone();
         page.group(
@@ -792,6 +810,33 @@ impl SettingsView {
                         move |_| checked,
                         move |_, cx| view.update(cx, |this, cx| this.flip_auto_advance(cx)),
                     ),
+                ))
+                .item(SettingItem::new(
+                    "Wrap at the ends",
+                    SettingField::render(move |_, window, _| {
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .children(wrap::MODES.iter().map(|&(choice, label)| {
+                                div()
+                                    .debug_selector(move || format!("wrap-{}", choice.setting()))
+                                    .child(
+                                        Radio::new(choice.setting())
+                                            .small()
+                                            .checked(choice == wrap_at_ends)
+                                            .label(label)
+                                            .text_size(px(13.))
+                                            .on_click(window.listener_for(
+                                                &radios,
+                                                move |this, _: &bool, window, cx| {
+                                                    this.leave_field(window, cx);
+                                                    this.choose_wrap(choice, cx);
+                                                },
+                                            )),
+                                    )
+                            }))
+                    }),
                 ))
                 .item(
                     SettingItem::new(

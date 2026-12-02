@@ -1357,10 +1357,11 @@ version in `user_version`. It is `--settings <path>`, else
 `settings.sqlite` in the `IDENTIFIER` folder under the config dir
 (`datadir::settings_path`), next to where the Tauri app kept its
 `settings.json`. The
-values (`sidecarFormat`, `labelNames`, `shortcuts`, `autoAdvance`,
+values (`sidecarFormat`, `labelNames`, `shortcuts`, `autoAdvance`, `wrapAtEnds`,
 `sortOrder`, `filter`, `lastFolder`, `windowBounds`) go through the one `from_values` with the engine's
 rules (`SidecarFormat::from_setting`, `sidecar::label_names_setting`,
 `Keymap::from_overrides`, `autoAdvance` on unless a boolean says off,
+`wrap::Mode::from_setting`, `hold` unless `always` or `never`,
 `SortKey::from_setting`, the Tauri `parse_sort_order` with `recommended` read
 as capture order and left stored as it is, `Stored::from_setting`, a string
 `lastFolder`, `session::Geometry::from_setting`).
@@ -2585,7 +2586,20 @@ A change is emitted as a `settingsview::Change`; the window applies it in its
 `subscribe_in` callback, the setting changes through `apply_setting`, which
 `set_settings` runs too (the main view stays the owner of the values):
 `AutoAdvance` sets `settings.auto_advance` and writes `autoAdvance`,
-`GroupMinFaces` (the Culling page's number field under it, `group::DEFAULT`
+`WrapAtEnds` (the Culling page's `Wrap at the ends` radios, `wrap::MODES`:
+`Hold to wrap`, the default, `Always` and `Never`) sets
+`settings.wrap_at_ends`, writes `wrapAtEnds` and clears the view's
+`wrap::Wrap`. The rule sits in front of the pager, which still wraps:
+`key_down` hands the `previous` / `next` actions with `KeyDownEvent::is_held`
+to `page`, which asks `Wrap::moves` whether a move at an end happens (always
+away from the ends; at an end `Always` moves, `Never` does not, and `Hold`
+moves on a fresh press and on a repeat only once the repeats have found that
+end for `wrap::HOLD`, 0.6 s); `perform`'s `Key::Previous` / `Key::Next`, so
+MCP `navigate`, are fresh presses. Any key-up, the window's deactivation and
+the view's blur clear the count, as they end the grayscale hold. `--auto`'s
+`go(Move::Next)`, the burst moves, `First` / `Last` and auto-advance do not
+go through it,
+`GroupMinFaces` (the Culling page's number field under them, `group::DEFAULT`
 2, so pass 3 runs by default on every frame at gate count 2 or more) sets
 `settings.group_min_faces`, writes `groupMinFaces`, refilters and, when
 lowered, re-lists the open folder through the watcher's path (`changed`), so

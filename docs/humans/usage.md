@@ -855,8 +855,16 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   drops out of the active filter already hands the cursor to the next file, so
   it is not skipped twice. A judgment on more than one selected
   file does not advance.
+- **Wrap at the ends**: `Wrap at the ends` on the settings' `Culling` page,
+  under the auto-advance switch, decides whether `ArrowLeft` / `ArrowRight`
+  go from the first file to the last and from the last to the first.
+  `Hold to wrap` (the default) stops a held arrow key on the end file, so
+  holding it does not fly past the end of the folder, and wraps once the key
+  is kept held there for about 0.6 s; a single press at the end wraps at
+  once. `Always` wraps on every press, held or not, and `Never` stays on the
+  end file. The choice applies at once and is kept across restarts.
 - **Group photos**: `Faces in a group photo` on the settings' `Culling`
-  page, under the auto-advance switch, is how many confident faces of about
+  page, under the auto-advance switch and the wrap choices, is how many confident faces of about
   the judged face's size, that face included, a frame needs for the third
   pass to check the eyes of every face on it: a whole number from 2 to 20,
   2 by default, so every frame with a second face of that size is checked
@@ -928,8 +936,8 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
 
 | Key | Action |
 |-----|--------|
-| `ArrowLeft` | previous file (from the first, the last) |
-| `ArrowRight` | next file (from the last, the first) |
+| `ArrowLeft` | previous file (from the first, the last, by `Wrap at the ends`) |
+| `ArrowRight` | next file (from the last, the first, by `Wrap at the ends`) |
 | `Shift+ArrowLeft` | extend the selection to the previous file (or shrink it back towards the anchor) |
 | `Shift+ArrowRight` | extend the selection to the next file (or shrink it back towards the anchor) |
 | `CmdOrCtrl+A` | select every file in the strip |
@@ -1124,7 +1132,7 @@ settings store takes its value over from an earlier install's (see
 | `get_preview` | A small upright JPEG of one photo, scaled from the embedded preview (never the RAW) to a long edge of 1024 pixels, or of the requested size from 256 to 1616 |
 | `show_photo` | Show one photo, as clicking it in the filmstrip does |
 | `select_photos` | Select a list of photos; the first one is shown |
-| `navigate` | Move to the previous / next, first / last photo, or by burst or burst frame, as the paging keys do |
+| `navigate` | Move to the previous / next, first / last photo, or by burst or burst frame, as the paging keys do (each `previous` / `next` a single press, so at the end it wraps unless `Wrap at the ends` is `Never`) |
 | `select_all` | Select every photo the filter shows |
 | `set_view` | Switch between the fitted view and the 1:1 focus check, as `z` does |
 | `set_judgment` | Set the stars (`0` clears them), the flag (`none`, `pick` or `reject`) and the color label (`Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Pink`, `Purple`, or null to clear) of the given photos, or of the selection when none are given |

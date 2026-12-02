@@ -72,6 +72,7 @@ mod uitest;
 mod update;
 mod viewed;
 mod viewonly;
+mod wrap;
 mod zoom;
 
 use std::{
@@ -736,6 +737,8 @@ struct Handpic {
     peaking: Peaking<Arc<RenderImage>, Arc<RenderImage>>,
     /// The photo grayed while the `grayscale` key is held.
     grayscale: grayscale::Hold,
+    /// Since when a held `previous` / `next` has been at an end.
+    wrap: wrap::Wrap,
     /// The performance overlay on `d`.
     perf: perfgraph::Overlay,
     /// The MCP companion's server, switched by `mcpEnabled`.
@@ -904,14 +907,18 @@ impl Handpic {
             if window.is_window_active() && this.roots_loaded {
                 Self::read_roots(cx);
             }
-            if !window.is_window_active() && this.grayscale.release() {
-                cx.notify();
+            if !window.is_window_active() {
+                this.wrap.release();
+                if this.grayscale.release() {
+                    cx.notify();
+                }
             }
         })
         .detach();
         // Key-up and modifiers-changed reach only the focus path, so the hold
         // ends when the settings, a dialog, a menu or an input takes the focus.
         cx.on_blur(&focus, window, |this, _, cx| {
+            this.wrap.release();
             if this.grayscale.release() {
                 cx.notify();
             }
@@ -1208,6 +1215,7 @@ impl Handpic {
             zoom_pending: Rc::default(),
             peaking: Peaking::default(),
             grayscale: grayscale::Hold::default(),
+            wrap: wrap::Wrap::default(),
             prefetch: prefetch.then(Ring::default),
             heading: Heading::default(),
             screen: None,
@@ -3052,6 +3060,13 @@ impl Handpic {
                 self.settings.auto_advance = on;
                 self.settings.writes.set("autoAdvance", on.into());
             }
+            Change::WrapAtEnds(mode) => {
+                self.settings.wrap_at_ends = mode;
+                self.settings
+                    .writes
+                    .set("wrapAtEnds", mode.setting().into());
+                self.wrap.release();
+            }
             Change::GroupMinFaces(n) => self.set_group_min_faces(n, cx),
             Change::SidecarFormat(format) => {
                 // A sidecar preview counted the sidecars of the format before.
@@ -4076,7 +4091,13 @@ impl Handpic {
     /// logged. Nothing gets through while the settings are open. While the
     /// tree has the keyboard the settings key still opens them; it takes
     /// every other key first, and of the rest only `tree_gate`'s actions run.
-    fn key_down(&mut self, keystroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(
+        &mut self,
+        keystroke: &Keystroke,
+        held: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.settings_view.read(cx).is_open() {
             return;
         }
@@ -4139,6 +4160,8 @@ impl Handpic {
             (_, Some("toggleRight")) => self.change_panels(self.panels.toggle(Panel::Right), cx),
             (_, Some("toggleStrip")) => self.change_panels(self.panels.toggle(Panel::Strip), cx),
             (_, Some("toggleSides")) => self.change_panels(self.panels.toggle_sides(), cx),
+            (_, Some("previous")) => self.page(wrap::Direction::Previous, held, cx),
+            (_, Some("next")) => self.page(wrap::Direction::Next, held, cx),
             (_, Some("extendPrevious")) => self.extend(-1, cx),
             (_, Some("extendNext")) => self.extend(1, cx),
             (_, Some(action)) => {
@@ -4158,8 +4181,8 @@ impl Handpic {
     fn perform(&mut self, key: companion::Key, cx: &mut Context<Self>) {
         use companion::Key;
         match key {
-            Key::Previous => self.go(Move::Previous, cx),
-            Key::Next => self.go(Move::Next, cx),
+            Key::Previous => self.page(wrap::Direction::Previous, false, cx),
+            Key::Next => self.page(wrap::Direction::Next, false, cx),
             Key::First => self.go(Move::First, cx),
             Key::Last => self.go(Move::Last, cx),
             Key::BurstPrevious => self.move_burst(burst::burst_step, -1, cx),
@@ -4465,6 +4488,23 @@ impl Handpic {
                 .await;
             this.update(cx, |this, _| this.focus_scan()).ok();
         }));
+    }
+
+    /// `previous` / `next`, a repeat when `held`, moving only when the
+    /// `wrapAtEnds` rule lets it at an end.
+    fn page(&mut self, direction: wrap::Direction, held: bool, cx: &mut Context<Self>) {
+        let at_end = wrap::at_end(direction, self.pager.current(), self.files.len());
+        let mode = self.settings.wrap_at_ends;
+        if self
+            .wrap
+            .moves(mode, direction, at_end, held, Instant::now())
+        {
+            let to = match direction {
+                wrap::Direction::Previous => Move::Previous,
+                wrap::Direction::Next => Move::Next,
+            };
+            self.go(to, cx);
+        }
     }
 
     /// Move to `to` and, when the current file changed, select it alone, as
@@ -7014,9 +7054,10 @@ impl Render for Handpic {
                 cx.listener(|this, _: &MouseUpEvent, _, _| this.end_pane_drag()),
             )
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
-                this.key_down(&e.keystroke, window, cx);
+                this.key_down(&e.keystroke, e.is_held, window, cx);
             }))
             .on_key_up(cx.listener(|this, e: &KeyUpEvent, _, cx| {
+                this.wrap.release();
                 if this.grayscale.key_up(&e.keystroke.key) {
                     cx.notify();
                 }
@@ -8384,9 +8425,10 @@ fn main() {
     let index = open_index(args.index.take()).inspect_err(|e| log::warn!("no index: {e}"));
     let settings = settings::load(args.settings.take(), args.import_settings.take().as_deref());
     log::info!(
-        "settings: sidecarFormat={} autoAdvance={} sortOrder={} filter={:?} theme={} store={}",
+        "settings: sidecarFormat={} autoAdvance={} wrapAtEnds={} sortOrder={} filter={:?} theme={} store={}",
         settings.format.setting(),
         settings.auto_advance,
+        settings.wrap_at_ends.setting(),
         settings.sort.setting(),
         settings.filter,
         settings.theme.mode.setting(),

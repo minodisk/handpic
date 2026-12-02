@@ -76,7 +76,7 @@ use crate::{
     theme,
     trash::{self, Mode, Target},
     tree::{self, IGNORE_CASE, Relation, Row},
-    viewonly,
+    viewonly, wrap,
 };
 
 /// The Tauri app's features Handpic does not have yet, each with its
@@ -2007,9 +2007,10 @@ fn reveal(view: &View, args: &Value) -> Result<Action, String> {
 }
 
 /// What the settings modal shows: the sidecar format, the label names with
-/// the Lightroom language whose preset they are, auto-advance, the group
-/// threshold, the keymap, the import root and pattern, the theme and the
-/// themes to choose from, and `mcpAllowDestructive`.
+/// the Lightroom language whose preset they are, auto-advance, the wrap at
+/// the ends with its choices, the group threshold, the keymap, the import
+/// root and pattern, the theme and the themes to choose from, and
+/// `mcpAllowDestructive`.
 pub fn get_settings(settings: &Settings) -> Value {
     let names: Map<String, Value> = LABEL_COLORS
         .iter()
@@ -2028,6 +2029,8 @@ pub fn get_settings(settings: &Settings) -> Value {
             .map(|preset| json!({ "code": preset.code, "name": preset.name }))
             .collect::<Vec<_>>(),
         "auto_advance": settings.auto_advance,
+        "wrap_at_ends": settings.wrap_at_ends.setting(),
+        "wrap_at_ends_choices": wrap::MODES.iter().map(|(mode, _)| mode.setting()).collect::<Vec<_>>(),
         "group_min_faces": settings.group_min_faces,
         "shortcuts": settings
             .keymap
@@ -2228,6 +2231,13 @@ fn set_settings(view: &View, args: &Value) -> Result<Option<Action>, String> {
         && on != settings.auto_advance
     {
         changes.push(SettingChange::AutoAdvance(on));
+    }
+    if let Some(name) = text(args, "wrap_at_ends")? {
+        let chosen = wrap::Mode::parse(name)
+            .ok_or_else(|| format!("{name:?} is not a wrap at the ends: hold, always or never"))?;
+        if let Some(chosen) = wrap::mode_change(settings.wrap_at_ends, chosen) {
+            changes.push(SettingChange::WrapAtEnds(chosen));
+        }
     }
     if let Some(n) = given_field(args, "group_min_faces") {
         let n = n
@@ -4926,6 +4936,39 @@ mod tests {
         assert_eq!(reply["label_language"], Value::Null);
         assert_eq!(reply["label_names"]["red"], "Custom");
         assert_eq!(reply["import_root"], "/photos");
+    }
+
+    #[test]
+    fn get_settings_reports_the_wrap_at_the_ends_and_its_choices() {
+        let reply = get_settings(&settings::defaults());
+        assert_eq!(reply["wrap_at_ends"], "hold");
+        assert_eq!(
+            reply["wrap_at_ends_choices"],
+            json!(["hold", "always", "never"])
+        );
+        let settings = Settings {
+            wrap_at_ends: crate::wrap::Mode::Never,
+            ..settings::defaults()
+        };
+        assert_eq!(get_settings(&settings)["wrap_at_ends"], "never");
+    }
+
+    #[test]
+    fn set_settings_changes_the_wrap_at_the_ends_and_refuses_an_unknown_one() {
+        let defaults = settings::defaults();
+        assert_eq!(
+            changes(json!({ "wrap_at_ends": "always" }), &defaults),
+            [SettingChange::WrapAtEnds(crate::wrap::Mode::Always)]
+        );
+        assert_eq!(set(json!({ "wrap_at_ends": "hold" }), &defaults), Ok(None));
+        assert_eq!(
+            set(json!({ "wrap_at_ends": "sometimes" }), &defaults),
+            Err("\"sometimes\" is not a wrap at the ends: hold, always or never".into())
+        );
+        assert_eq!(
+            set(json!({ "wrap_at_ends": 1 }), &defaults),
+            Err("wrap_at_ends must be a string".into())
+        );
     }
 
     #[test]
