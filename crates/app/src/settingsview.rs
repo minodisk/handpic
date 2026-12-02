@@ -18,8 +18,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     ClickEvent, Context, ElementId, Empty, Entity, EventEmitter, FocusHandle, Focusable,
-    FontWeight, KeyBinding, KeyDownEvent, MouseDownEvent, NoAction, PathPromptOptions, Pixels,
-    SharedString, Window, div, prelude::*, px, transparent_black,
+    FontWeight, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent, NoAction, PathPromptOptions,
+    Pixels, SharedString, Window, div, prelude::*, px, transparent_black,
 };
 
 use handpic_core::{i18n, xmp::LabelNames};
@@ -33,7 +33,9 @@ use handpic_engine::{
 use crate::{
     cache, keys,
     settings::Settings as Stored,
-    settingsmodal::{self, Edit, FORMATS, LABEL_COLORS, MODES, ModalKey, SettingsModal, TABS, Tab},
+    settingsmodal::{
+        self, Captured, Edit, FORMATS, LABEL_COLORS, MODES, ModalKey, SettingsModal, TABS, Tab,
+    },
     theme::{self, Mode},
     update::{self, Updates},
     wrap,
@@ -486,11 +488,11 @@ impl SettingsView {
     /// so a field is told by the `Input` key context on the focused path.
     fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let name = keys::key_name(&e.keystroke);
-        let key = self.model.key(name.as_deref());
         let typing = window
             .context_stack()
             .iter()
             .any(|context| context.contains(INPUT_CONTEXT));
+        let key = self.model.key_in(name.as_deref(), typing);
         if !settingsmodal::stops(&key, typing) {
             return;
         }
@@ -510,11 +512,13 @@ impl SettingsView {
             }
             ModalKey::Add(key) => {
                 if let Some(action) = self.model.capturing.take() {
-                    self.edit(Edit::Add(action, key), cx);
+                    self.captured(action, key, cx);
                 }
             }
+            ModalKey::Confirm => self.confirm_move(cx),
             ModalKey::Cancel => {
                 self.model.capturing = None;
+                self.model.moving = None;
                 cx.notify();
             }
             ModalKey::Native => {}
@@ -522,10 +526,15 @@ impl SettingsView {
     }
 
     /// The component's sidebar switches pages in its own state, which the
-    /// view cannot observe, so any pointer press inside the box cancels a
-    /// capture, before the pressed control's own click runs.
+    /// view cannot observe, so any pointer press inside the box drops a
+    /// capture and a pending move, before the pressed control's own click
+    /// runs. The move's `Move` and `Cancel` buttons act on their own mouse
+    /// down, which bubbles after this capture-phase handler in the same
+    /// dispatch and carries its own copy of the move, so the re-render this
+    /// press causes cannot remove them first.
     fn cancel_capture(&mut self, cx: &mut Context<Self>) {
-        if self.model.capturing.take().is_some() {
+        if self.model.capturing.is_some() || self.model.moving.is_some() {
+            self.model.press();
             cx.notify();
         }
     }
@@ -535,9 +544,35 @@ impl SettingsView {
     /// node no longer drawn would send the key to the window's root.
     fn capture(&mut self, action: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         self.model.capturing = Some(action);
+        self.model.moving = None;
         self.status = None;
         window.focus(&self.focus, cx);
         cx.notify();
+    }
+
+    /// A key captured for `action`: refused on the view's own line, asked
+    /// about in the row when another action holds it, else added. The box
+    /// keeps the focus, so Enter and Escape answer the question.
+    fn captured(&mut self, action: &'static str, key: String, cx: &mut Context<Self>) {
+        match settingsmodal::captured(&self.keymap, action, key) {
+            Captured::Refused(refusal) => {
+                self.status = Some(refusal.into());
+                cx.notify();
+            }
+            Captured::Move(pending) => {
+                self.model.moving = Some(pending);
+                self.status = None;
+                cx.notify();
+            }
+            Captured::Edit(edit) => self.edit(edit, cx),
+        }
+    }
+
+    /// The pending move's `Move`, or Enter.
+    fn confirm_move(&mut self, cx: &mut Context<Self>) {
+        if let Some(pending) = self.model.moving.take() {
+            self.edit(Edit::Move(pending.action, pending.key), cx);
+        }
     }
 
     /// Applies `edit` to the shown keymap and hands the result to the main
@@ -545,6 +580,7 @@ impl SettingsView {
     /// changes nothing.
     fn edit(&mut self, edit: Edit, cx: &mut Context<Self>) {
         self.model.capturing = None;
+        self.model.moving = None;
         match settingsmodal::edit(&mut self.keymap, edit) {
             Ok(()) => {
                 self.status = None;
@@ -857,14 +893,22 @@ impl SettingsView {
 
     /// One titled group per `SHORTCUT_GROUPS` entry, each holding one item per
     /// action of that group in `shortcut_rows`' order, titled with its label so the
-    /// search finds it: a `Kbd` per key with its remove button, `+` or the
-    /// capture prompt, and `Reset`; then `Reset all` in a final untitled group.
+    /// search finds it: a `Kbd` per key with its remove button, or
+    /// `Unassigned` without a key, `+`, the capture prompt or the pending
+    /// move's question with `Move` and `Cancel`, and `Reset`; then `Reset all`
+    /// in a final untitled group.
     fn shortcuts(&self, page: SettingPage, view: &Entity<Self>) -> SettingPage {
         let bindings = self.keymap.bindings();
         let row = |b: &Binding| {
             let action = b.action;
             let keys = b.keys.clone();
             let capturing = self.model.capturing == Some(action);
+            let pending = self
+                .model
+                .moving
+                .clone()
+                .filter(|pending| pending.action == action);
+            let question = pending.as_ref().map(settingsmodal::move_prompt);
             let view = view.clone();
             SettingItem::new(
                 settingsmodal::shortcut_label(action),
@@ -894,7 +938,53 @@ impl SettingsView {
                                 ),
                             )
                         }))
-                        .child(if capturing {
+                        .children(
+                            settingsmodal::unassigned(&keys)
+                                .map(|text| div().text_size(px(13.)).text_color(muted).child(text)),
+                        )
+                        .child(if let Some(question) = question.clone() {
+                            let pending = pending.clone();
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(4.))
+                                .child(div().text_size(px(13.)).child(SharedString::from(question)))
+                                .child(
+                                    div()
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            window.listener_for(
+                                                &view,
+                                                move |this, _: &MouseDownEvent, window, cx| {
+                                                    if let Some(pending) = pending.clone() {
+                                                        this.edit(
+                                                            Edit::Move(pending.action, pending.key),
+                                                            cx,
+                                                        );
+                                                    }
+                                                    window.focus(&this.focus, cx);
+                                                },
+                                            ),
+                                        )
+                                        .child(small_button("move", "Move")),
+                                )
+                                .child(
+                                    div()
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            window.listener_for(
+                                                &view,
+                                                |this, _: &MouseDownEvent, window, cx| {
+                                                    this.model.moving = None;
+                                                    window.focus(&this.focus, cx);
+                                                    cx.notify();
+                                                },
+                                            ),
+                                        )
+                                        .child(small_button("move-cancel", "Cancel")),
+                                )
+                                .into_any_element()
+                        } else if capturing {
                             div()
                                 .text_size(px(13.))
                                 .text_color(muted)
@@ -1201,9 +1291,10 @@ impl SettingsView {
         div()
             .id("settings-box")
             .debug_selector(|| "settings-box".to_owned())
-            .when(self.model.capturing.is_some(), |d| {
-                d.key_context(CAPTURE_CONTEXT)
-            })
+            .when(
+                self.model.capturing.is_some() || self.model.moving.is_some(),
+                |d| d.key_context(CAPTURE_CONTEXT),
+            )
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
                 this.key_down(e, window, cx);

@@ -2140,23 +2140,27 @@ fn edited_keymap(settings: &Settings, shortcuts: &Value) -> Result<Keymap, Strin
             ("reset_all", None, None) => Edit::ResetAll,
             ("reset", Some(action), None) => Edit::Reset(action),
             ("remove", Some(action), Some(key)) => Edit::Remove(action, key.to_owned()),
-            ("add", Some(action), Some(key)) => {
+            ("add" | "move", Some(action), Some(key)) => {
                 if !named_key(key) {
                     return Err(format!(
                         "{key:?} is not a key as Handpic names it, such as k, shift+x, ctrl+z \
                          or arrowright"
                     ));
                 }
-                Edit::Add(action, key.to_owned())
+                if op == "add" {
+                    Edit::Add(action, key.to_owned())
+                } else {
+                    Edit::Move(action, key.to_owned())
+                }
             }
-            ("add" | "remove", ..) => {
+            ("add" | "move" | "remove", ..) => {
                 return Err(format!("a shortcut {op} needs an action and a key"));
             }
             ("reset", ..) => return Err("a shortcut reset needs an action and no key".into()),
             ("reset_all", ..) => return Err("a shortcut reset_all takes no action or key".into()),
             _ => {
                 return Err(format!(
-                    "{op:?} is not a shortcut op: add, remove, reset or reset_all"
+                    "{op:?} is not a shortcut op: add, move, remove, reset or reset_all"
                 ));
             }
         };
@@ -5139,8 +5143,20 @@ mod tests {
                 "\"x\" is bound to reject",
             ),
             (
-                json!([{ "op": "remove", "action": "pick", "key": "p" }]),
-                "\"p\" is the only key for pick; use Reset",
+                json!([{ "op": "move", "action": "pick", "key": "q" }]),
+                "\"q\" is taken by this app",
+            ),
+            (
+                json!([{ "op": "move", "action": "pick" }]),
+                "a shortcut move needs an action and a key",
+            ),
+            (
+                json!([{ "op": "move", "key": "x" }]),
+                "a shortcut move needs an action and a key",
+            ),
+            (
+                json!([{ "op": "swap", "action": "pick", "key": "x" }]),
+                "\"swap\" is not a shortcut op: add, move, remove, reset or reset_all",
             ),
             (
                 json!([{ "op": "add", "action": "nothing", "key": "k" }]),
@@ -5161,16 +5177,18 @@ mod tests {
                 "{edits}"
             );
         }
-        for key in ["K", "Ctrl+K", "shift", "alt+ctrl+k", "", "ctrl+"] {
-            assert!(
-                set(
-                    json!({ "shortcuts": [{ "op": "add", "action": "pick", "key": key }] }),
-                    &defaults
-                )
-                .unwrap_err()
-                .contains("is not a key as Handpic names it"),
-                "{key}"
-            );
+        for op in ["add", "move"] {
+            for key in ["K", "Ctrl+K", "shift", "alt+ctrl+k", "", "ctrl+"] {
+                assert!(
+                    set(
+                        json!({ "shortcuts": [{ "op": op, "action": "pick", "key": key }] }),
+                        &defaults
+                    )
+                    .unwrap_err()
+                    .contains("is not a key as Handpic names it"),
+                    "{op} {key}"
+                );
+            }
         }
         assert!(
             set(
@@ -5182,6 +5200,50 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn set_settings_moves_a_bound_key_and_leaves_an_action_unassigned() {
+        let defaults = settings::defaults();
+        let mut moved = Keymap::defaults();
+        edit(&mut moved, Edit::Move("pick", "x".into())).unwrap();
+        assert_eq!(
+            changes(
+                json!({ "shortcuts": [{ "op": "move", "action": "pick", "key": "x" }] }),
+                &defaults
+            ),
+            [SettingChange::Keymap(moved.clone())]
+        );
+        let reply = get_settings(&Settings {
+            keymap: moved,
+            ..settings::defaults()
+        });
+        let shortcut = |reply: &Value, action: &str| {
+            reply["shortcuts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| s["action"] == action)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(shortcut(&reply, "pick")["keys"], json!(["p", "x"]));
+        assert_eq!(shortcut(&reply, "reject")["keys"], json!([]));
+
+        let mut emptied = Keymap::defaults();
+        edit(&mut emptied, Edit::Remove("pick", "p".into())).unwrap();
+        assert_eq!(
+            changes(
+                json!({ "shortcuts": [{ "op": "remove", "action": "pick", "key": "p" }] }),
+                &defaults
+            ),
+            [SettingChange::Keymap(emptied.clone())]
+        );
+        let reply = get_settings(&Settings {
+            keymap: emptied,
+            ..settings::defaults()
+        });
+        assert_eq!(shortcut(&reply, "pick")["keys"], json!([]));
     }
 
     #[test]

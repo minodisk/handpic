@@ -172,6 +172,12 @@ fn forbidden(key: &str, macos: bool) -> Option<&'static str> {
     }
 }
 
+/// Why `key` cannot be bound on this platform, if it cannot: a menu
+/// accelerator or a system-reserved key, whatever action holds it.
+pub fn refusal(key: &str) -> Option<String> {
+    forbidden(key, MACOS).map(|reason| format!("{key:?} {reason}"))
+}
+
 /// The muda accelerator string for a Handpic key name, or `None` when muda
 /// has no accelerator for it. A key held with no `ctrl`, `alt` or `meta` is
 /// `None` too: a modifier-less key equivalent would fire on every such key
@@ -266,7 +272,8 @@ impl Keymap {
     }
 
     /// Merge the stored `shortcuts` value over the defaults. Every entry that
-    /// cannot be used is logged and the action keeps its default. A key of a
+    /// cannot be used is logged and the action keeps its default. An empty
+    /// list leaves the action with no key. A key of a
     /// usable override first leaves any action with no usable override of
     /// its own (logged), which keeps its other default keys or is left with
     /// none, so a key a later version makes a default stays the user's.
@@ -302,7 +309,7 @@ impl Keymap {
                 continue;
             };
             let Some(keys) = parse_keys(value) else {
-                log::warn!("ignoring the shortcut for {action}: not a non-empty list of keys");
+                log::warn!("ignoring the shortcut for {action}: not a list of keys");
                 continue;
             };
             if let Some((key, reason)) = keys
@@ -431,7 +438,7 @@ impl Keymap {
     }
 
     /// Add `key` to `action`'s keys, or explain why it cannot be: a key
-    /// bound to another action is refused rather than moved, and a key the action holds is an error.
+    /// bound to another action is refused (`move_key` takes it), and a key the action holds is an error.
     pub fn add(&mut self, action: &str, key: &str) -> Result<(), String> {
         let i = self.check_bindable(action, key)?;
         if self.bindings[i].keys.iter().any(|k| k == key) {
@@ -442,26 +449,58 @@ impl Keymap {
         Ok(())
     }
 
-    /// Remove `key` from `action`'s keys. The last key cannot be removed, as an empty list does not load back.
+    /// Move `key` to `action`: taken from the action that holds it, if any,
+    /// and added to `action`'s keys, or explain why it cannot be. A key no
+    /// other action holds is a plain add.
+    pub fn move_key(&mut self, action: &str, key: &str) -> Result<(), String> {
+        let i = self.index(action)?;
+        if let Some(refusal) = refusal(key) {
+            return Err(refusal);
+        }
+        if self.bindings[i].keys.iter().any(|k| k == key) {
+            return Err(format!("{key:?} is already bound to {action}"));
+        }
+        let before = self.overrides();
+        let holder = self.holder(i, key);
+        if let Some(other) = holder {
+            let j = self.index(other)?;
+            self.bindings[j].keys.retain(|k| k != key);
+            self.inactive.remove(other);
+        }
+        self.bindings[i].keys.push(key.to_string());
+        self.inactive.remove(action);
+        let edited = [Some(self.bindings[i].action), holder];
+        self.refill(&before, &edited);
+        Ok(())
+    }
+
+    /// The action that holds `key`, if any.
+    pub fn holder_of(&self, key: &str) -> Option<&'static str> {
+        self.bindings
+            .iter()
+            .find(|b| b.keys.iter().any(|k| k == key))
+            .map(|b| b.action)
+    }
+
+    /// Remove `key` from `action`'s keys. Removing the last key leaves the
+    /// action with none, stored as an empty list.
     pub fn remove(&mut self, action: &str, key: &str) -> Result<(), String> {
         let i = self.index(action)?;
-        let keys = &mut self.bindings[i].keys;
+        let keys = &self.bindings[i].keys;
         let Some(at) = keys.iter().position(|k| k == key) else {
             return Err(format!("{key:?} is not bound to {action}"));
         };
-        if keys.len() == 1 {
-            return Err(format!("{key:?} is the only key for {action}; use Reset"));
-        }
-        keys.remove(at);
+        let before = self.overrides();
+        self.bindings[i].keys.remove(at);
         self.inactive.remove(action);
-        self.refill();
+        self.refill(&before, &[Some(self.bindings[i].action)]);
         Ok(())
     }
 
     fn check_bindable(&self, action: &str, key: &str) -> Result<usize, String> {
         let i = self.index(action)?;
-        if let Some(reason) = forbidden(key, MACOS) {
-            return Err(format!("{key:?} {reason}"));
+        if let Some(refusal) = refusal(key) {
+            return Err(refusal);
         }
         if let Some(other) = self
             .bindings
@@ -486,17 +525,29 @@ impl Keymap {
         }) {
             return Err(format!("{key:?} is bound to {other}"));
         }
+        let before = self.overrides();
         self.bindings[i].keys = defaults;
         self.inactive.remove(action);
-        self.refill();
+        self.refill(&before, &[Some(self.bindings[i].action)]);
         Ok(())
     }
 
     /// Give an action left keyless by a stored override back the default keys
     /// an edit has freed, as a reload would: re-derive the keymap from its own
-    /// overrides.
-    fn refill(&mut self) {
-        *self = Keymap::from_overrides(Some(&self.overrides()));
+    /// overrides. `before` is the overrides ahead of the edit and `edited`
+    /// the actions it changed: an action the edit did not change that was
+    /// not stored before (a robbed one) is not stored as an empty list now,
+    /// so it takes its freed default back rather than staying unassigned.
+    fn refill(&mut self, before: &Value, edited: &[Option<&'static str>]) {
+        let mut overrides = self.overrides();
+        if let Value::Object(map) = &mut overrides {
+            map.retain(|action, value| {
+                edited.contains(&Some(action.as_str()))
+                    || before.get(action).is_some()
+                    || value.as_array().is_none_or(|keys| !keys.is_empty())
+            });
+        }
+        *self = Keymap::from_overrides(Some(&overrides));
     }
 
     /// Restore every action's default keys.
@@ -508,7 +559,8 @@ impl Keymap {
     /// `shortcuts` settings key. A stored override skipped for a key
     /// conflict is kept as it was, minus any modifier-only keys. An action
     /// whose keys are its defaults minus those another action holds is not
-    /// stored (so an empty list never is): the override that took those keys
+    /// stored (so an action robbed of every key is not, while one the user
+    /// emptied is stored as an empty list): the override that took those keys
     /// takes them again on load, and the action stays un-overridden.
     pub fn overrides(&self) -> Value {
         self.overrides_over(&Keymap::defaults())
@@ -542,10 +594,12 @@ impl Keymap {
     }
 }
 
+/// The keys of a stored override: a literally empty list is no key, while
+/// a list left empty by dropping its modifier-only keys is unusable.
 fn parse_keys(value: &Value) -> Option<Vec<String>> {
     let keys = value.as_array()?;
     if keys.is_empty() {
-        return None;
+        return Some(Vec::new());
     }
     let mut keys: Vec<String> = keys
         .iter()
@@ -619,7 +673,6 @@ mod tests {
             json!("r"),
             json!({"nope": ["r"]}),
             json!({"reject": "r"}),
-            json!({"reject": []}),
             json!({"reject": [""]}),
             json!({"reject": ["r", 1]}),
             json!({"reject": null}),
@@ -1078,17 +1131,98 @@ mod tests {
     }
 
     #[test]
-    fn remove_refuses_the_last_key() {
+    fn removing_the_last_key_leaves_the_action_unassigned() {
         let mut keymap = Keymap::defaults();
+        keymap.remove("pick", "p").unwrap();
+        assert_eq!(keys_of(&keymap, "pick"), Vec::<String>::new());
+        assert_eq!(keymap.overrides(), json!({"pick": []}));
+        assert_eq!(Keymap::from_overrides(Some(&keymap.overrides())), keymap);
+        keymap.add("reject", "p").unwrap();
+        assert_eq!(keys_of(&keymap, "reject"), vec!["x", "p"]);
+        keymap.reset("reject").unwrap();
+        keymap.reset("pick").unwrap();
+        assert_eq!(keymap, Keymap::defaults());
+
+        let mut keymap = Keymap::from_overrides(Some(&json!({"pick": ["q"]})));
+        keymap.remove("pick", "q").unwrap();
+        assert_eq!(keys_of(&keymap, "pick"), Vec::<String>::new());
+        assert_eq!(keymap.overrides(), json!({"pick": []}));
+        assert_eq!(Keymap::from_overrides(Some(&keymap.overrides())), keymap);
+    }
+
+    #[test]
+    fn a_stored_empty_list_loads_as_no_key() {
+        let keymap = Keymap::from_overrides(Some(&json!({"reject": []})));
+        assert_eq!(keys_of(&keymap, "reject"), Vec::<String>::new());
+        assert_eq!(keys_of(&keymap, "pick"), vec!["p"]);
+        assert_eq!(keymap.overrides(), json!({"reject": []}));
+        assert_eq!(Keymap::from_overrides(Some(&keymap.overrides())), keymap);
+    }
+
+    #[test]
+    fn a_move_takes_the_key_from_its_holder() {
+        let mut keymap = Keymap::defaults();
+        keymap.move_key("reject", "p").unwrap();
+        assert_eq!(keys_of(&keymap, "reject"), vec!["x", "p"]);
+        assert_eq!(keys_of(&keymap, "pick"), Vec::<String>::new());
+        assert_eq!(keymap.holder_of("p"), Some("reject"));
+        assert_eq!(keymap.overrides(), json!({"reject": ["x", "p"]}));
+        assert_eq!(Keymap::from_overrides(Some(&keymap.overrides())), keymap);
+    }
+
+    #[test]
+    fn a_move_of_a_non_default_key_keeps_the_holder_s_defaults() {
+        let mut keymap = Keymap::defaults();
+        keymap.add("pick", "q").unwrap();
+        keymap.move_key("reject", "q").unwrap();
+        assert_eq!(keys_of(&keymap, "pick"), vec!["p"]);
+        assert_eq!(keys_of(&keymap, "reject"), vec!["x", "q"]);
+        assert_eq!(keymap.overrides(), json!({"reject": ["x", "q"]}));
+        assert_eq!(Keymap::from_overrides(Some(&keymap.overrides())), keymap);
+    }
+
+    #[test]
+    fn a_move_off_an_override_with_a_free_default_leaves_it_unassigned() {
+        let mut keymap = Keymap::from_overrides(Some(&json!({"pick": ["q"]})));
+        keymap.move_key("reject", "q").unwrap();
+        assert_eq!(keys_of(&keymap, "pick"), Vec::<String>::new());
+        assert_eq!(keys_of(&keymap, "reject"), vec!["x", "q"]);
         assert_eq!(
-            keymap.remove("reject", "x"),
-            Err("\"x\" is the only key for reject; use Reset".to_string())
+            keymap.overrides(),
+            json!({"pick": [], "reject": ["x", "q"]})
         );
+        assert_eq!(Keymap::from_overrides(Some(&keymap.overrides())), keymap);
+    }
+
+    #[test]
+    fn a_move_of_a_free_key_is_an_add() {
+        let mut keymap = Keymap::defaults();
+        keymap.move_key("reject", "r").unwrap();
+        let mut added = Keymap::defaults();
+        added.add("reject", "r").unwrap();
+        assert_eq!(keymap, added);
         assert_eq!(
-            keymap.remove("pick", "p"),
-            Err("\"p\" is the only key for pick; use Reset".to_string())
+            keymap.move_key("reject", "r"),
+            Err("\"r\" is already bound to reject".to_string())
+        );
+        assert!(keymap.move_key("nope", "k").is_err());
+    }
+
+    #[test]
+    fn a_move_refuses_a_forbidden_key() {
+        let mut keymap = Keymap::defaults();
+        let key = if MACOS { "meta+," } else { "ctrl+," };
+        assert_eq!(
+            keymap.move_key("reject", key),
+            Err(format!("{key:?} is a menu accelerator"))
+        );
+        let key = if MACOS { "meta+tab" } else { "alt+tab" };
+        assert_eq!(
+            keymap.move_key("reject", key),
+            Err(format!("{key:?} is reserved by the system"))
         );
         assert_eq!(keymap, Keymap::defaults());
+        assert_eq!(refusal("p"), None);
     }
 
     #[test]
