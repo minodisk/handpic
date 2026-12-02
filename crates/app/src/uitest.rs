@@ -897,6 +897,59 @@ fn a_step_up_on_the_group_threshold_field_applies_it() {
     assert_eq!(ui.read(|view| view.settings.group_min_faces), 3);
 }
 
+#[test]
+fn a_wrap_choice_on_the_culling_page_applies_and_persists_it() {
+    let mut ui = Ui::open();
+    ui.open_folder(&[("a.dng", 1), ("b.dng", 1)]);
+    let open = if cfg!(target_os = "macos") {
+        "cmd-,"
+    } else {
+        "ctrl-,"
+    };
+    ui.cx.simulate_keystrokes(open);
+    let page = ui
+        .cx
+        .debug_bounds("settings-box")
+        .expect("the settings box is not drawn");
+    let mut y = page.top() + px(8.);
+    while ui.cx.debug_bounds("wrap-never").is_none() {
+        assert!(y < page.bottom(), "the Culling page never showed");
+        ui.cx.simulate_click(
+            gpui_kit::point(page.left() + px(80.), y),
+            gpui_kit::Modifiers::default(),
+        );
+        ui.cx.run_until_parked();
+        y += px(6.);
+    }
+    let radio = ui.cx.debug_bounds("wrap-never").unwrap();
+    ui.cx.simulate_click(
+        gpui_kit::point(radio.left() + px(6.), radio.center().y),
+        gpui_kit::Modifiers::default(),
+    );
+    ui.cx.run_until_parked();
+    assert_eq!(
+        ui.read(|view| view.settings.wrap_at_ends),
+        crate::wrap::Mode::Never
+    );
+    assert!(ui.read(|view| view.settings.writes.drain(settings::DRAIN_TIMEOUT)));
+    let store = Store::open(&ui.dir().join("settings.sqlite"), Default::default).unwrap();
+    assert_eq!(
+        store.values().unwrap().get("wrapAtEnds"),
+        Some(&serde_json::json!("never"))
+    );
+    let settings = ui.read(|view| view.settings_view.clone());
+    ui.cx.simulate_keystrokes("escape");
+    ui.cx.run_until_parked();
+    assert!(!settings.read_with(&ui.cx, |settings, _| settings.is_open()));
+    // At the first file a press of `left` no longer wraps.
+    assert_eq!(ui.current(), "a.dng");
+    ui.cx.simulate_keystrokes("left");
+    assert_eq!(ui.current(), "a.dng");
+    ui.cx.simulate_keystrokes("right right");
+    assert_eq!(ui.current(), "b.dng");
+    ui.wait_idle("the last file's preview", 2);
+}
+
 /// Flips the MCP page's server switch as a click does.
 fn flip_mcp(ui: &mut Ui) {
     let settings = ui.read(|view| view.settings_view.clone());

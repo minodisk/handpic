@@ -29,7 +29,7 @@ use crate::{
     panewidths::PaneWidths,
     session::Geometry,
     sort::SortKey,
-    stripheight, theme,
+    stripheight, theme, wrap,
 };
 
 pub struct Settings {
@@ -37,6 +37,9 @@ pub struct Settings {
     pub names: LabelNames,
     pub keymap: Keymap,
     pub auto_advance: bool,
+    /// Whether `previous` / `next` wrap at the ends of the strip
+    /// (`wrapAtEnds`).
+    pub wrap_at_ends: wrap::Mode,
     /// The gate count a frame needs for pass 3 to check all its faces
     /// (`groupMinFaces`, by `group::from_setting`).
     pub group_min_faces: u32,
@@ -293,6 +296,7 @@ fn from_values(values: &Map<String, Value>) -> Settings {
             .get("autoAdvance")
             .and_then(Value::as_bool)
             .unwrap_or(true),
+        wrap_at_ends: wrap::Mode::from_setting(values.get("wrapAtEnds").and_then(Value::as_str)),
         group_min_faces: group::from_setting(values.get("groupMinFaces")),
         sort: SortKey::from_setting(values.get("sortOrder").and_then(Value::as_str)),
         filter: Stored::from_setting(values.get("filter")),
@@ -337,6 +341,7 @@ mod tests {
         sort::SortKey,
         stripheight,
         theme::{self, Mode},
+        wrap,
     };
     use handpic_core::xmp::LabelNames;
     use handpic_engine::{shortcuts::Keymap, sidecar::SidecarFormat, store::Store};
@@ -609,6 +614,37 @@ mod tests {
     fn a_non_boolean_auto_advance_is_on() {
         let dir = tempfile::tempdir().unwrap();
         assert!(seeded(dir.path(), "s", r#"{"autoAdvance":"no"}"#).auto_advance);
+    }
+
+    #[test]
+    fn the_wrap_at_the_ends_is_read_and_a_missing_or_invalid_one_is_hold() {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, value, mode) in [
+            ("hold", "\"hold\"", wrap::Mode::Hold),
+            ("always", "\"always\"", wrap::Mode::Always),
+            ("never", "\"never\"", wrap::Mode::Never),
+            ("odd", "\"sometimes\"", wrap::Mode::Hold),
+            ("number", "1", wrap::Mode::Hold),
+        ] {
+            let text = format!(r#"{{"wrapAtEnds":{value}}}"#);
+            assert_eq!(seeded(dir.path(), name, &text).wrap_at_ends, mode);
+        }
+        assert_eq!(
+            seeded(dir.path(), "none", "{}").wrap_at_ends,
+            wrap::Mode::Hold
+        );
+    }
+
+    #[test]
+    fn the_wrap_at_the_ends_is_written_and_read_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = seeded(dir.path(), "s", "{}");
+        s.writes
+            .set("wrapAtEnds", wrap::Mode::Never.setting().into());
+        assert!(s.writes.drain(Duration::from_secs(5)));
+        drop(s);
+        let s = load_from(Some(dir.path().join("s.sqlite")), None, None);
+        assert_eq!(s.wrap_at_ends, wrap::Mode::Never);
     }
 
     #[test]
