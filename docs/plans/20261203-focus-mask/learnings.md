@@ -34,16 +34,16 @@
   drop to a reduced size if it is clearly above peaking's 25-60 ms.
 - Local `mise run ci:local` and cargo builds were skipped by the user's
   standing instruction; GitHub Actions verifies. Only `mise run fmt` ran.
+- A later `mise run ci:local` failed on clippy's `manual_is_multiple_of`
+  (`-D warnings`) at the test helper `focusmask::tests::stripes`'s
+  `(x / 2) % 2 == 0`; it is `(x / 2).is_multiple_of(2)` now. Clippy runs on
+  the test targets too, so a skipped local run lets a test-only lint through.
+- The stale usage sentence ("Holding `g` grays the red too." in
+  `docs/humans/usage.md` and its `usage.ja.md` line), first deferred here,
+  was fixed in the local review round instead, so it left the deferred list.
 
 ## Deferred issues (todo candidates)
 
-- Stale sentence in the usage docs: `docs/humans/usage.md` ("Holding `g`
-  grays the red too.") and `docs/humans/usage.ja.md` ("`g` を押している間は赤もグレーになります。")
-  say a held `g` grays peaking's red, but the code paints every overlay with
-  the grayscale flag off (`peaking::Paint::paint` passes `false`;
-  `docs/agents/app.md` "A held `g` grays only the photo"). Basis: the plan's
-  Trade-offs ("Stale sentence in the usage docs"), out of scope for the mask
-  step. Fix the peaking bullet in both files.
 - Pending manual check (the step's checkbox was ticked on the automated
   criteria; this one is not done):
   - What: the focus mask on real photos, and tuning of its constants.

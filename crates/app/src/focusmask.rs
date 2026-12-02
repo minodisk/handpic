@@ -154,7 +154,11 @@ mod tests {
     /// Two-pixel vertical stripes of `low` and `low + step`, whose Sobel is
     /// `4 * step` at every pixel off the border.
     fn stripes(x: usize, low: u8, step: u8) -> u8 {
-        if (x / 2) % 2 == 0 { low } else { low + step }
+        if (x / 2).is_multiple_of(2) {
+            low
+        } else {
+            low + step
+        }
     }
 
     fn alpha(overlay: &[u8], width: usize, x: usize, y: usize) -> u8 {
