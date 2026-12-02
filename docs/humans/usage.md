@@ -295,7 +295,7 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   in the fitted view and in the 1:1 focus check, so the in-focus plane stands
   out; pressing it again removes them. The edges are measured at the size the
   image is drawn, a moment after it appears. It is off at launch and not
-  remembered. Holding `g` grays the red too.
+  remembered. Holding `g` keeps the red.
 - **Focus mask**: `m` tints the sharp areas of the viewed image in
   semi-transparent green, in the fitted view and in the 1:1 focus check, so
   the extent of the in-focus range reads as an area rather than as thin edge
