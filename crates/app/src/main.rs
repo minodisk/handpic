@@ -18,6 +18,7 @@ mod faces;
 mod filter;
 mod fitscale;
 mod focus;
+mod focusmask;
 mod folderops;
 mod grayscale;
 mod group;
@@ -735,6 +736,8 @@ struct Handpic {
     /// The keyed crop the next presented frame shows.
     zoom_pending: Rc<RefCell<Option<zoom::Timed>>>,
     peaking: Peaking<Arc<RenderImage>, Arc<RenderImage>>,
+    /// The focus mask's layers, the same machine as peaking's.
+    mask: Peaking<Arc<RenderImage>, Arc<RenderImage>>,
     /// The photo grayed while the `grayscale` key is held.
     grayscale: grayscale::Hold,
     /// Since when a held `previous` / `next` has been at an end.
@@ -1214,6 +1217,7 @@ impl Handpic {
             refit: 0,
             zoom_pending: Rc::default(),
             peaking: Peaking::default(),
+            mask: Peaking::default(),
             grayscale: grayscale::Hold::default(),
             wrap: wrap::Wrap::default(),
             prefetch: prefetch.then(Ring::default),
@@ -4149,6 +4153,7 @@ impl Handpic {
             (_, Some("focus")) => self.toggle_marks(cx),
             (_, Some("zoom")) => self.toggle_zoom(cx),
             (_, Some("peaking")) => self.toggle_peaking(cx),
+            (_, Some("mask")) => self.toggle_mask(cx),
             (_, Some("grayscale")) => {
                 if self.grayscale.press(&keystroke.key, keystroke.modifiers) {
                     cx.notify();
@@ -5444,6 +5449,7 @@ impl Handpic {
         Some(zoom::Paint {
             placeholder,
             crop: crop.map(|c| (c.image.clone(), c.point)),
+            mask: self.mask.paint(View::Crop),
             peaking: self.peaking.paint(View::Crop),
             grayscale: self.grayscale.is_on(),
         })
@@ -5489,6 +5495,44 @@ impl Handpic {
         let (old, job) = self.peaking.arrived(tag, overlay.image);
         self.retire(old);
         self.send_peaking(job, cx);
+        cx.notify();
+    }
+
+    fn toggle_mask(&mut self, cx: &mut Context<Self>) {
+        let old = self.mask.toggle();
+        self.retire(old);
+        cx.notify();
+    }
+
+    /// The preview canvas draws `source` in `view` at `size` device pixels
+    /// without its focus mask.
+    fn want_mask(
+        &mut self,
+        view: View,
+        source: Arc<RenderImage>,
+        size: (u32, u32),
+        cx: &mut Context<Self>,
+    ) {
+        let (old, job) = self.mask.want(view, source, size);
+        self.send_mask(job, cx);
+        if old.is_some() {
+            self.retire(old);
+            cx.notify();
+        }
+    }
+
+    fn send_mask(&self, job: Option<peaking::Job<Arc<RenderImage>>>, cx: &mut Context<Self>) {
+        if let Some(job) = job {
+            let view = self.mask.view_of(job.tag).unwrap_or(View::Fit);
+            focusmask::send(job, view, cx);
+        }
+    }
+
+    fn mask_arrived(&mut self, tag: u64, overlay: peaking::Overlay, cx: &mut Context<Self>) {
+        logger::print_line(overlay.line());
+        let (old, job) = self.mask.arrived(tag, overlay.image);
+        self.retire(old);
+        self.send_mask(job, cx);
         cx.notify();
     }
 
@@ -6658,6 +6702,7 @@ impl Handpic {
                 overlays: companion::Overlays {
                     focus: this.marks.is_on(),
                     peaking: this.peaking.is_on(),
+                    mask: this.mask.is_on(),
                     performance: this.perf.on(),
                     grayscale: this.grayscale.is_on(),
                 },
@@ -6839,6 +6884,9 @@ impl Handpic {
                         if flips.peaking {
                             self.toggle_peaking(cx);
                         }
+                        if flips.mask {
+                            self.toggle_mask(cx);
+                        }
                         if flips.performance {
                             self.toggle_perf(cx);
                         }
@@ -7012,6 +7060,7 @@ impl Render for Handpic {
         let viewport = self.viewport.clone();
         let zoom_pending = self.zoom_pending.clone();
         let fit_peaking = self.peaking.paint(View::Fit);
+        let fit_mask = self.mask.paint(View::Fit);
         let grayscale = self.grayscale.is_on();
         let this = cx.entity().downgrade();
         let preview_failed = matches!(
@@ -7157,10 +7206,18 @@ impl Render for Handpic {
                                                 );
                                                 let resized = viewport.replace(canvas) != canvas;
                                                 let mut want = None;
+                                                let mut mask_want = None;
                                                 if let Some(zoom_paint) = zoom_paint {
-                                                    want = zoom_paint.paint(bounds, window).map(
-                                                        |(image, size)| (View::Crop, image, size),
-                                                    );
+                                                    if let Some(wanted) =
+                                                        zoom_paint.paint(bounds, window)
+                                                    {
+                                                        mask_want = wanted.mask.map(|size| {
+                                                            (View::Crop, wanted.crop.clone(), size)
+                                                        });
+                                                        want = wanted.peaking.map(|size| {
+                                                            (View::Crop, wanted.crop, size)
+                                                        });
+                                                    }
                                                 } else if let Some((image, upright)) = image {
                                                     let fit = fit_in(upright, bounds);
                                                     if let Err(e) = window.paint_image(
@@ -7175,6 +7232,11 @@ impl Render for Handpic {
                                                             "error paint: {e}"
                                                         ));
                                                     }
+                                                    mask_want = fit_mask
+                                                        .paint(&image, fit, fit, window)
+                                                        .map(|size| {
+                                                            (View::Fit, image.clone(), size)
+                                                        });
                                                     want = fit_peaking
                                                         .paint(&image, fit, fit, window)
                                                         .map(|size| (View::Fit, image, size));
@@ -7188,6 +7250,7 @@ impl Render for Handpic {
                                                     && zoomed.is_none()
                                                     && old.is_empty()
                                                     && want.is_none()
+                                                    && mask_want.is_none()
                                                     && !resized
                                                 {
                                                     return;
@@ -7215,6 +7278,12 @@ impl Render for Handpic {
                                                     }
                                                     for image in old {
                                                         cx.drop_image(image, None);
+                                                    }
+                                                    if let Some((view, image, size)) = mask_want {
+                                                        this.update(cx, |this, cx| {
+                                                            this.want_mask(view, image, size, cx);
+                                                        })
+                                                        .ok();
                                                     }
                                                     if let Some((view, image, size)) = want {
                                                         this.update(cx, |this, cx| {

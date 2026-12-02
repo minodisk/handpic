@@ -124,6 +124,9 @@ DxO PhotoLab.
   Paging keeps the zoom.
 - **Focus peaking**: `e` lights the image's strong edges in red over the
   preview and the 1:1 view, so the in-focus plane stands out at a glance.
+- **Focus mask**: `m` tints the sharp areas of the image green over the
+  preview and the 1:1 view, so the extent of the in-focus range reads as an
+  area.
 - **Focus mark**: `f` shows the AF point. The mark is bright green for a likely
   keeper (eyes sharp, open, facing the camera), gray when the eyes are clearly
   soft at full size, else white (anything in between, no face, a file with no full-size JPEG such as RAF or ORF, or not computed yet); the strip's

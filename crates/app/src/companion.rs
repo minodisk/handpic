@@ -150,6 +150,7 @@ pub mod coverage {
         ("grayscale", Coverage::Tool("set_overlays")),
         ("performance", Coverage::Tool("set_overlays")),
         ("peaking", Coverage::Tool("set_overlays")),
+        ("mask", Coverage::Tool("set_overlays")),
         ("rate1", Coverage::Tool("set_judgment")),
         ("rate2", Coverage::Tool("set_judgment")),
         ("rate3", Coverage::Tool("set_judgment")),
@@ -793,11 +794,12 @@ pub fn get_status(status: &Status) -> Value {
     })
 }
 
-/// Which of the `f`, `e` and `d` overlays and the `g` grayscale are on.
+/// Which of the `f`, `e`, `m` and `d` overlays and the `g` grayscale are on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Overlays {
     pub focus: bool,
     pub peaking: bool,
+    pub mask: bool,
     pub performance: bool,
     pub grayscale: bool,
 }
@@ -1529,6 +1531,7 @@ pub fn get_view(view: &View) -> Value {
         "overlays": {
             "focus": view.overlays.focus,
             "peaking": view.overlays.peaking,
+            "mask": view.overlays.mask,
             "performance": view.overlays.performance,
             "grayscale": view.overlays.grayscale,
         },
@@ -1896,19 +1899,26 @@ fn set_panes(view: &View, args: &Value) -> Result<Option<Action>, String> {
 
 /// The overlays to flip, those given that differ from the ones on.
 fn set_overlays(view: &View, args: &Value) -> Result<Option<Action>, String> {
-    let (focus, peaking, performance, grayscale) = (
+    let (focus, peaking, mask, performance, grayscale) = (
         switch(args, "focus")?,
         switch(args, "peaking")?,
+        switch(args, "mask")?,
         switch(args, "performance")?,
         switch(args, "grayscale")?,
     );
-    if focus.is_none() && peaking.is_none() && performance.is_none() && grayscale.is_none() {
-        return Err("set at least one of focus, peaking, performance, grayscale".into());
+    if focus.is_none()
+        && peaking.is_none()
+        && mask.is_none()
+        && performance.is_none()
+        && grayscale.is_none()
+    {
+        return Err("set at least one of focus, peaking, mask, performance, grayscale".into());
     }
     let on = view.overlays;
     let flips = Overlays {
         focus: focus.is_some_and(|f| f != on.focus),
         peaking: peaking.is_some_and(|p| p != on.peaking),
+        mask: mask.is_some_and(|m| m != on.mask),
         performance: performance.is_some_and(|p| p != on.performance),
         grayscale: grayscale.is_some_and(|g| g != on.grayscale),
     };
@@ -2538,6 +2548,7 @@ mod tests {
                 "overlays": {
                     "focus": false,
                     "peaking": false,
+                    "mask": false,
                     "performance": false,
                     "grayscale": false,
                 },
@@ -3636,7 +3647,13 @@ mod tests {
         );
         assert_eq!(
             got["overlays"],
-            json!({ "focus": false, "peaking": true, "performance": false, "grayscale": false })
+            json!({
+                "focus": false,
+                "peaking": true,
+                "mask": false,
+                "performance": false,
+                "grayscale": false,
+            })
         );
     }
 
@@ -3956,6 +3973,17 @@ mod tests {
             })))
         );
         assert_eq!(
+            ask("set_overlays", json!({ "mask": true }), &view),
+            Ok(Some(Action::Overlays(Overlays {
+                mask: true,
+                ..Overlays::default()
+            })))
+        );
+        assert_eq!(
+            ask("set_overlays", json!({ "mask": false }), &view),
+            Ok(None)
+        );
+        assert_eq!(
             ask("set_overlays", json!({ "focus": false }), &view),
             Ok(Some(Action::Overlays(Overlays {
                 focus: true,
@@ -3968,7 +3996,7 @@ mod tests {
         );
         assert_eq!(
             ask("set_overlays", json!({}), &view),
-            Err("set at least one of focus, peaking, performance, grayscale".into())
+            Err("set at least one of focus, peaking, mask, performance, grayscale".into())
         );
     }
 

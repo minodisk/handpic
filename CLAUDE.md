@@ -515,7 +515,7 @@ keymap action and its tool both run through the view's `perform` (the moves,
 as `StepTrash`, its redo refused unless `mcpAllowDestructive`), `set_sort` and `set_filter` as the menu clicks the view's
 `apply_menu` applies (a view-only folder
 refusing the sort), `set_panes` through `change_panels` and `set_overlays`
-flipping only the `f`, `e` and `d` overlays and the grayscale latch that differ, each reported back
+flipping only the `f`, `e`, `m` and `d` overlays and the grayscale latch that differ, each reported back
 by `get_view` (`filter`, `filter_offers`, `panes`, `overlays`), `open_folder`
 through `open_from_tree` (the open folder not reopened), `tree_folder` through
 `tree_toggle` and the tree menu's `folder_action` on the drawn row of the
@@ -696,7 +696,15 @@ parts (the tree's inline `Rename…`), and `src/peaking.rs`
 the focus peaking overlay on `e` (`PEAKING_THRESHOLD`, `PEAKING_COLOR` and the
 Sobel of `peaking.ts`; one layer per view, the fit view and the 1:1 crop,
 keyed by the source image and its drawn device size, one job in flight on the
-background executor, the fit view's image resized to its drawn size first),
+background executor, the fit view's image resized to its drawn size first;
+its `luma`, `sobel` and `overlay_of` shared with the mask),
+`src/focusmask.rs` the focus mask overlay on `m` (the sharp regions as a
+semi-transparent `MASK_COLOR` area: peaking's Sobel smoothed by two
+border-normalized box blurs, alpha ramping from `MASK_THRESHOLD` over
+`MASK_RAMP` to `MASK_OPACITY`, straight alpha; `radius`, the drawn long edge
+over `FIT_RADIUS_DIVISOR`, at least `FIT_RADIUS_MIN`, in the fit view and
+`CROP_RADIUS` on the 1:1 crop; its layers a second `peaking::Peaking`, drawn
+under peaking's),
 `src/grayscale.rs` the momentary grayscale preview on a held `g` (`Hold`:
 `press`, `key_up` of the held key, `modifiers_changed`, a modifier going up
 ending it, and `release`, on the window's deactivation and the view's blur;

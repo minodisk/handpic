@@ -354,6 +354,7 @@ pub fn shortcut_label(action: &'static str) -> &'static str {
         "grayscale" => "Grayscale",
         "performance" => "Performance graph",
         "peaking" => "Focus peaking",
+        "mask" => "Focus mask",
         "rate1" => "1 star",
         "rate2" => "2 stars",
         "rate3" => "3 stars",
@@ -440,7 +441,9 @@ fn known_group(action: &str) -> Option<ShortcutGroup> {
         "rate1" | "rate2" | "rate3" | "rate4" | "rate5" | "reject" | "rejectRest" | "pick"
         | "unflag" | "clear" | "red" | "orange" | "yellow" | "green" | "blue" | "pink"
         | "purple" | "clearlabel" | "clearall" => ShortcutGroup::Judgment,
-        "focus" | "zoom" | "grayscale" | "performance" | "peaking" => ShortcutGroup::Preview,
+        "focus" | "zoom" | "grayscale" | "performance" | "peaking" | "mask" => {
+            ShortcutGroup::Preview
+        }
         "toggleLeft" | "toggleRight" | "toggleStrip" | "toggleSides" => ShortcutGroup::Panes,
         "open" | "undo" | "redo" => ShortcutGroup::General,
         _ => return None,

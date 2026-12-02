@@ -603,6 +603,9 @@ pub struct OverlaysArgs {
     /// The `e` focus peaking; kept when omitted.
     #[serde(skip_serializing_if = "Option::is_none")]
     peaking: Option<bool>,
+    /// The `m` focus mask; kept when omitted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mask: Option<bool>,
     /// The `d` performance graph; kept when omitted.
     #[serde(skip_serializing_if = "Option::is_none")]
     performance: Option<bool>,
@@ -1328,14 +1331,14 @@ impl Companion {
 
     #[tool(
         description = "Turn Handpic's overlays on or off, as their keys do: `focus` (the AF \
-        point, face boxes and eye judgment over the photo), `peaking` (focus peaking), \
-        `performance` (the CPU, disk and latency graph) and `grayscale` (the photo in gray, \
+        point, face boxes and eye judgment over the photo), `peaking` (focus peaking), `mask` \
+        (the focus mask, the sharp areas tinted), `performance` (the CPU, disk and latency graph) and `grayscale` (the photo in gray, \
         as while the user holds its key; on until set off or the user's own press of the key \
         ends); an omitted one is kept. Returns the new view, as `get_view` does (its \
         `overlays`)."
     )]
     async fn set_overlays(&self, Parameters(args): Parameters<OverlaysArgs>) -> CallToolResult {
-        match switches(args, "focus, peaking, performance, grayscale") {
+        match switches(args, "focus, peaking, mask, performance, grayscale") {
             Ok(request) => tool_result(self.bridge.call("set_overlays", request).await),
             Err(e) => CallToolResult::error(vec![ContentBlock::text(e)]),
         }
@@ -2184,8 +2187,13 @@ mod tests {
         );
         let gray: OverlaysArgs = serde_json::from_value(json!({ "grayscale": true })).unwrap();
         assert_eq!(
-            switches(gray, "focus, peaking, performance, grayscale"),
+            switches(gray, "focus, peaking, mask, performance, grayscale"),
             Ok(json!({ "grayscale": true }))
+        );
+        let mask: OverlaysArgs = serde_json::from_value(json!({ "mask": false })).unwrap();
+        assert_eq!(
+            switches(mask, "focus, peaking, mask, performance, grayscale"),
+            Ok(json!({ "mask": false }))
         );
     }
 
