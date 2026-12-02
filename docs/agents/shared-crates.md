@@ -1752,10 +1752,21 @@ with `is not a package manifest (might be a cargo workspace)`, because
 even when it only declares `[workspace]`. Use `simple` with `extra-files`
 pointing at each crate's `Cargo.toml` instead.
 
-- For a `Cargo.lock` extra-file, `$.package[?(@.source === undefined)].version`
-  is the working JSONPath discriminator for "this workspace's own crates" —
-  equality on `@.name` matches nothing, and `startsWith`/`match` are rejected
-  by jsonpath-plus's safe evaluator.
+- For a `Cargo.lock` extra-file, select Handpic's own crates by name:
+  `$.package[?(@.name.value === 'handpic-app' || @.name.value === 'handpic-core' || @.name.value === 'handpic-engine')].version`
+  (the root lock names `handpic-cli` in place of `handpic-app`). The `toml`
+  updater parses with a tagged parser that wraps every scalar as
+  `{start, end, value}`, so the comparison is on `@.name.value`; equality on
+  `@.name` matches nothing and the updater only warns `No entries modified`.
+  Keep the filter to `===` and `||`: `startsWith` / `match` are rejected by
+  jsonpath-plus's safe evaluator.
+- `@.source === undefined` is not a discriminator for "this workspace's own
+  crates": a vendored `[patch.crates-io]` crate has no `source` either, so
+  the 2.6.0 release PR rewrote the vendored `gpui-pre-windows` 0.3.12 to
+  2.6.0 and failed `--locked`. A Handpic crate added or renamed goes into
+  the name list of both lockfile paths. Measured on 2026-12-03 with
+  release-please 17.11.2 (jsonpath-plus 10.4.0); source:
+  `docs/plans/20261203-release-lockfile-jsonpath/plan.md`.
 - `release-pr --dry-run` reads `release-please-config.json` from the **remote**
   branch, not the local working tree, so testing a not-yet-merged config needs
   a scratch clone/bare-repo setup with the config pushed to its `main`.
