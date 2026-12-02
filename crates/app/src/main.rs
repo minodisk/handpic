@@ -37,6 +37,7 @@ mod modal;
 mod orient;
 mod overlay;
 mod pager;
+mod palette;
 mod panels;
 mod panewidths;
 mod peaking;
@@ -98,8 +99,8 @@ use futures::{
 };
 use gpui_kit::application;
 use gpui_kit::component::{
-    ActiveTheme, ColorName, Disableable, Icon, IconName, Selectable, Sizable, TITLE_BAR_HEIGHT,
-    TitleBar, WindowExt,
+    ActiveTheme, Disableable, Icon, IconName, Selectable, Sizable, TITLE_BAR_HEIGHT, TitleBar,
+    WindowExt,
     button::{Button, ButtonRounded, ButtonVariants},
     dialog::{Dialog, DialogFooter},
     h_flex,
@@ -123,8 +124,8 @@ use gpui_kit::{
     ScrollHandle, ScrollStrategy, SharedString, Subscription, Task, TextAlign, TitlebarOptions,
     TransformationMatrix, TruncateFrom, UniformListScrollHandle, WeakEntity, Window,
     WindowAppearance, WindowBounds, WindowDecorations, WindowOptions, anchored,
-    base::POPUP_PRIORITY, canvas, deferred, div, fill, img, outline, point, prelude::*, px, rgb,
-    rgba, size, svg, uniform_list,
+    base::POPUP_PRIORITY, canvas, deferred, div, fill, img, outline, point, prelude::*, px, rgba,
+    size, svg, uniform_list,
 };
 use handpic_core::{
     Flag,
@@ -7608,7 +7609,7 @@ fn menu_row(at: usize, row: Row, cx: &mut Context<Handpic>) -> AnyElement {
         Row::Heading(text) => {
             // Indented to the item labels, past the check mark's column.
             return div()
-                .pl(px(MENU_PAD + MENU_ICON + 4.))
+                .pl(px(MENU_PAD + MARK_ICON + 4.))
                 .pr(px(MENU_PAD))
                 .py(px(3.))
                 .text_size(px(11.))
@@ -7619,14 +7620,22 @@ fn menu_row(at: usize, row: Row, cx: &mut Context<Handpic>) -> AnyElement {
         Row::Item(item) => item,
     };
     let muted = cx.theme().muted_foreground;
-    let dot = |color: Hsla| div().size(px(7.)).flex_none().rounded_full().bg(color);
-    let icon = |path: &'static str| svg().path(path).size(px(MENU_ICON)).flex_none();
+    let light = theme::is_light(cx.theme().popover);
+    let dot = |color: Hsla| {
+        div()
+            .size(px(MARK_DOT))
+            .flex_none()
+            .rounded_full()
+            .bg(color)
+    };
+    let icon = |path: &'static str| svg().path(path).size(px(MARK_ICON)).flex_none();
+    let slot = || Some(div().size(px(MARK_ICON)).flex_none().into_any_element());
     let lead = match item.lead {
         Lead::None => None,
         Lead::Flag(flag) => Some(
             dot(match flag {
-                Some(filter::FilterFlag::Picked) => rgb(PICK_COLOR).into(),
-                Some(filter::FilterFlag::Rejected) => rgb(REJECT_COLOR).into(),
+                Some(filter::FilterFlag::Picked) => palette::mark(palette::Mark::Pick, light),
+                Some(filter::FilterFlag::Rejected) => palette::mark(palette::Mark::Reject, light),
                 _ => muted,
             })
             .into_any_element(),
@@ -7646,10 +7655,15 @@ fn menu_row(at: usize, row: Row, cx: &mut Context<Handpic>) -> AnyElement {
             } else {
                 icons::SCAN_FACE
             })
-            .text_color(rgb(state.menu_color(theme::is_light(cx.theme().popover))))
+            .text_color(state.color(light))
             .into_any_element(),
         ),
-        Lead::Face(None) => Some(div().size(px(MENU_ICON)).flex_none().into_any_element()),
+        Lead::Face(None) | Lead::Eyes(false) => slot(),
+        Lead::Eyes(true) => Some(
+            icon(icons::EYE_OFF)
+                .text_color(palette::mark(palette::Mark::ClosedEyes, light))
+                .into_any_element(),
+        ),
     };
     let label = match (&item.label, item.lead) {
         (menu::Label::Text(text), Lead::Label(tint)) => div().child(label_tag(tint).child(*text)),
@@ -7677,14 +7691,15 @@ fn menu_label(label: menu::Label, cx: &App) -> Div {
         menu::Label::Owned(text) => div().child(text),
         menu::Label::Stars(on) => {
             let muted = cx.theme().muted_foreground;
+            let lit = palette::mark(palette::Mark::Stars, theme::is_light(cx.theme().popover));
             div()
                 .flex()
                 .items_center()
-                .gap(px(2.))
+                .gap(px(STAR_GAP))
                 .children((0..5u8).map(|at| {
-                    let star = svg().size(px(MENU_ICON)).flex_none();
+                    let star = svg().size(px(MARK_ICON)).flex_none();
                     if at < on {
-                        star.path(icons::STAR_FILLED).text_color(rgb(STARS_COLOR))
+                        star.path(icons::STAR_FILLED).text_color(lit)
                     } else {
                         star.path(icons::STAR).text_color(muted.alpha(0.4))
                     }
@@ -7785,10 +7800,6 @@ struct StripCell {
 const TITLE_NAME_MARGIN: f32 = 160.;
 /// The widest a strip tooltip gets before its text wraps.
 const TIP_MAX_WIDTH: f32 = 360.;
-/// `.cell span.marks svg`'s size.
-const FACE_ICON: f32 = 12.;
-/// The closed-eyes mark, fixed like the other marks over the photo.
-const CLOSED_EYES_COLOR: u32 = 0xffb347;
 
 /// The cell's tooltip regions, transparent `div`s over the strip's canvas
 /// that take no click or wheel from the strip's own `div`. Their ids carry a
@@ -7847,22 +7858,12 @@ fn strip_drag(cell: &StripCell, geometry: strip::Geometry, cx: &Context<Handpic>
 const TREE_TEXT: f32 = 12.8;
 const TREE_ROW_HEIGHT: f32 = 22.;
 const TREE_ICON: f32 = 14.;
-/// `style.css`'s `--stars-color`, `--pick-color`, `--reject-color` and
-/// `--foreground`. Fixed in every theme: the judgment's meaning, and the name
-/// on a label's band, which `LABEL_BAND_SCALE` keeps fixed too.
-const STARS_COLOR: u32 = 0xffd050;
-const PICK_COLOR: u32 = 0x6bdc8a;
-const REJECT_COLOR: u32 = 0xff6b6b;
-const LABELED_NAME_COLOR: u32 = 0xfafafa;
-/// A burst badge's text, over the photo on its dark copy, so fixed in every
-/// theme.
-const BADGE_COLOR: u32 = 0xfafafa;
+/// A burst badge's text size.
 const MARK_SIZE: f32 = 11.;
 /// Where a strip mark's one black copy sits under it, as the stars' outline.
 const MARK_SHADOW: (f32, f32) = (1., 1.);
 /// `.cell.burst::before`'s end radius.
 const BAND_RADIUS: f32 = 6.;
-const FLAG_DOT: f32 = 7.;
 const NAME_FONT_SIZE: f32 = 11.;
 /// Kept clear on each side of a shortened strip name, as `truncate_line`
 /// sums per-character widths rather than measuring the shaped line.
@@ -7885,31 +7886,22 @@ const NO_TASKS_TEXT: &str = "Nothing running";
 /// 16 px rem) and its horizontal padding (0.5 rem).
 const MENU_ROW: f32 = 26.;
 const MENU_PAD: f32 = 8.;
-/// The filter menu's icons, as the Tauri `.face`.
-const MENU_ICON: f32 = 12.;
+/// Every mark's icon size, on the strip and in the menus, as the Tauri
+/// `.face`.
+const MARK_ICON: f32 = 12.;
+/// The pick or reject dot's diameter, on the strip and in the menus.
+const MARK_DOT: f32 = 7.;
+/// The gap between two star icons, on the strip and in the menus.
+const STAR_GAP: f32 = 2.;
 
-/// The strip band's scale of a label's `ColorName`, dark enough for the
-/// name on it.
-const LABEL_BAND_SCALE: usize = 600;
-
-fn label_color(tint: Tint) -> ColorName {
-    match tint {
-        Tint::Red => ColorName::Red,
-        Tint::Orange => ColorName::Orange,
-        Tint::Yellow => ColorName::Yellow,
-        Tint::Green => ColorName::Green,
-        Tint::Blue => ColorName::Blue,
-        Tint::Pink => ColorName::Pink,
-        Tint::Purple => ColorName::Purple,
-        Tint::Other => ColorName::Gray,
-    }
-}
-
-/// A color label's small Tag in its `ColorName`, `No label`'s an outline
-/// secondary one, for the menus to put the label's name in.
+/// A color label's small Tag in the strip band's colors, `No label`'s an
+/// outline secondary one, for the menus to put the label's name in.
 fn label_tag(tint: Option<Tint>) -> Tag {
     match tint {
-        Some(tint) => Tag::color(label_color(tint)),
+        Some(tint) => {
+            let label = palette::label(tint);
+            Tag::custom(label.background, label.name, label.background)
+        }
         None => Tag::secondary().outline(),
     }
     .small()
@@ -7986,17 +7978,19 @@ fn paint_strip(
                     paint_burst_badge(mark, image_box, window, cx);
                 }
                 if let Some(icon) = cell.face.icon() {
-                    paint_face_icon(icon, cell.face.color(), 0, image_box, window, cx);
+                    paint_face_icon(icon, cell.face.color(false), 0, image_box, window, cx);
                 }
                 if cell.closed_eyes {
-                    paint_face_icon(icons::EYE_OFF, CLOSED_EYES_COLOR, 1, image_box, window, cx);
+                    let color = palette::mark(palette::Mark::ClosedEyes, false);
+                    paint_face_icon(icons::EYE_OFF, color, 1, image_box, window, cx);
                 }
                 let at = point(origin.x, image_box.bottom());
                 let name_color = match cell.marks.label {
                     Some(tint) => {
                         let band = Bounds::new(at, size(px(cell_width), px(NAME_HEIGHT)));
-                        window.paint_quad(fill(band, label_color(tint).scale(LABEL_BAND_SCALE)));
-                        rgb(LABELED_NAME_COLOR).into()
+                        let label = palette::label(tint);
+                        window.paint_quad(fill(band, label.background));
+                        label.name
                     }
                     None => roles.name,
                 };
@@ -8094,11 +8088,10 @@ fn paint_burst_band(
 
 /// `.cell span.marks`: an icon 2 px inside the image box's bottom-left, in
 /// `slot` 0 the face focus icon's and in slot 1 the closed-eyes mark's right
-/// of it, so neither moves when the other is drawn, over a 1 px dark copy as
-/// the stars are.
+/// of it, so neither moves when the other is drawn.
 fn paint_face_icon(
     icon: &'static str,
-    color: u32,
+    color: Hsla,
     slot: u8,
     image_box: Bounds<Pixels>,
     window: &mut Window,
@@ -8106,24 +8099,36 @@ fn paint_face_icon(
 ) {
     let inset = px(2.);
     let at = point(
-        image_box.origin.x + inset + px(f32::from(slot) * (FACE_ICON + 2.)),
-        image_box.bottom() - inset - px(FACE_ICON),
+        image_box.origin.x + inset + px(f32::from(slot) * (MARK_ICON + 2.)),
+        image_box.bottom() - inset - px(MARK_ICON),
     );
-    let paint = |at: Point<Pixels>, color: u32, window: &mut Window| {
-        let bounds = Bounds::new(at, size(px(FACE_ICON), px(FACE_ICON)));
+    paint_mark_icon(icon, color, at, window, cx);
+}
+
+/// A `MARK_ICON` icon over the photo at `at`, over its one dark copy at
+/// `MARK_SHADOW`.
+fn paint_mark_icon(
+    icon: &'static str,
+    color: Hsla,
+    at: Point<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let paint = |at: Point<Pixels>, color: Hsla, window: &mut Window| {
+        let bounds = Bounds::new(at, size(px(MARK_ICON), px(MARK_ICON)));
         if let Err(e) = window.paint_svg(
             bounds,
             icon.into(),
             None,
             TransformationMatrix::unit(),
-            rgb(color).into(),
+            color,
             cx,
         ) {
             log::warn!("failed to paint {icon}: {e}");
         }
     };
     let (dx, dy) = MARK_SHADOW;
-    paint(at + point(px(dx), px(dy)), 0x000000, window);
+    paint(at + point(px(dx), px(dy)), palette::shadow(), window);
     paint(at, color, window);
 }
 
@@ -8136,9 +8141,9 @@ fn paint_burst_badge(
     cx: &mut App,
 ) {
     let text: SharedString = burst::burst_badge(Some(mark)).into();
-    let shape = |color: u32, window: &mut Window| {
+    let shape = |color: Hsla, window: &mut Window| {
         let mut run = window.text_style().to_run(text.len());
-        run.color = rgb(color).into();
+        run.color = color;
         window
             .text_system()
             .shape_line(text.clone(), px(MARK_SIZE), &[run], None)
@@ -8151,7 +8156,7 @@ fn paint_burst_badge(
         image_box.bottom() - inset - line_height,
     );
     let (dx, dy) = MARK_SHADOW;
-    let _ = shape(0x000000, window).paint(
+    let _ = shape(palette::shadow(), window).paint(
         at + point(px(dx), px(dy)),
         line_height,
         TextAlign::Right,
@@ -8159,51 +8164,41 @@ fn paint_burst_badge(
         window,
         cx,
     );
-    let _ = shape(BADGE_COLOR, window).paint(at, line_height, TextAlign::Right, width, window, cx);
+    let _ =
+        shape(palette::badge(), window).paint(at, line_height, TextAlign::Right, width, window, cx);
 }
 
-/// The stars at the image box's top-right over a 1 px dark copy, and the pick
-/// or reject dot at its top-left, as the Tauri cell's badges.
+/// The star icons right-aligned at the image box's top-right and the pick
+/// or reject dot at its top-left, as the Tauri cell's badges, each over its
+/// one dark copy.
 fn paint_marks(marks: &Marks, image_box: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
     let inset = px(2.);
-    if marks.stars > 0 {
-        let stars: SharedString = "\u{2605}".repeat(marks.stars.into()).into();
-        let shape = |color: u32, window: &mut Window| {
-            let mut run = window.text_style().to_run(stars.len());
-            run.color = rgb(color).into();
-            window
-                .text_system()
-                .shape_line(stars.clone(), px(MARK_SIZE), &[run], None)
-        };
-        let width = Some(image_box.size.width - inset * 2.);
-        let at = image_box.origin + point(inset, inset);
-        let line_height = px(MARK_SIZE + 3.);
-        let (dx, dy) = MARK_SHADOW;
-        let _ = shape(0x000000, window).paint(
-            at + point(px(dx), px(dy)),
-            line_height,
-            TextAlign::Right,
-            width,
-            window,
-            cx,
+    let (dx, dy) = MARK_SHADOW;
+    let star = palette::mark(palette::Mark::Stars, false);
+    for at in 0..marks.stars {
+        let from_right = f32::from(at + 1) * MARK_ICON + f32::from(at) * STAR_GAP;
+        let at = point(
+            image_box.right() - inset - px(from_right),
+            image_box.origin.y + inset,
         );
-        let _ =
-            shape(STARS_COLOR, window).paint(at, line_height, TextAlign::Right, width, window, cx);
+        paint_mark_icon(icons::STAR_FILLED, star, at, window, cx);
     }
     let color = match marks.flag {
-        Flag::Pick => PICK_COLOR,
-        Flag::Reject => REJECT_COLOR,
+        Flag::Pick => palette::mark(palette::Mark::Pick, false),
+        Flag::Reject => palette::mark(palette::Mark::Reject, false),
         Flag::None => return,
     };
-    let r = px(FLAG_DOT / 2.);
+    let r = px(MARK_DOT / 2.);
     let center = image_box.origin + point(inset + px(3.) + r, inset + px(3.) + r);
-    window.paint_quad(
+    let dot = |center: Point<Pixels>, color: Hsla| {
         fill(
             Bounds::new(center - point(r, r), size(r * 2., r * 2.)),
-            rgb(color),
+            color,
         )
-        .corner_radii(r),
-    );
+        .corner_radii(r)
+    };
+    window.paint_quad(dot(center + point(px(dx), px(dy)), palette::shadow()));
+    window.paint_quad(dot(center, color));
 }
 
 /// Why the scan failed, wrapped inside the image box.

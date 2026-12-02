@@ -3,8 +3,8 @@
 //! it does, and which menu is open. The filter menu differs from the HTML on
 //! purpose: every section has a heading (the HTML has none over the flags,
 //! the rating, the labels and the orientation), the rating rows run from 5
-//! stars down to the unrated, and the labels and orientations lead with
-//! their own shapes. The `Face focus` `?` help is left out (the user's
+//! stars down to the unrated, and the labels, orientations, face focus and
+//! eyes lead with their own shapes. The `Face focus` `?` help is left out (the user's
 //! decision), and so are the `Recommended` sort and the `Genre` section,
 //! whose ranking and genre labels were removed. The EXIF
 //! sections come last, one per group the folder has (`exif::groups_of`), an
@@ -76,6 +76,9 @@ pub enum Lead {
     /// A `Face focus` item's icon in the focus mark's color; `Neutral` keeps
     /// its slot empty.
     Face(Option<MarkState>),
+    /// An `Eyes` item's closed-eyes mark when `true`, the strip's for the
+    /// states it stands for; `false` keeps its slot empty.
+    Eyes(bool),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -205,7 +208,12 @@ pub fn filter_rows(filter: &FilterState, output_known: bool, groups: &Groups) ->
         (EyesItem::AnyoneClosed, "Anyone closed"),
         (EyesItem::AnyoneSoft, "Anyone soft"),
     ] {
-        rows.push(item(Label::Text(text), Lead::None, Toggle::Eyes(eyes)));
+        let closed = matches!(eyes, EyesItem::Closed | EyesItem::AnyoneClosed);
+        rows.push(item(
+            Label::Text(text),
+            Lead::Eyes(closed),
+            Toggle::Eyes(eyes),
+        ));
     }
     if output_known {
         rows.push(Row::Separator);
@@ -517,7 +525,15 @@ mod tests {
             Lead::Orientation(Orientation::Landscape)
         );
         assert_eq!(lead(toggle(Toggle::Stars(3))), Lead::None);
-        assert_eq!(lead(toggle(Toggle::Eyes(EyesItem::Open))), Lead::None);
+        for (eyes, closed) in [
+            (EyesItem::Open, false),
+            (EyesItem::Closed, true),
+            (EyesItem::Unknown, false),
+            (EyesItem::AnyoneClosed, true),
+            (EyesItem::AnyoneSoft, false),
+        ] {
+            assert_eq!(lead(toggle(Toggle::Eyes(eyes))), Lead::Eyes(closed));
+        }
     }
 
     #[test]
