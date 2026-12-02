@@ -121,7 +121,17 @@ because `reject` comes before `pick`, so `p` still looked taken.
   emptied (`remove` of its last key, or `move_key` taking its only key while
   its default is free) is stored as an empty list, which `parse_keys` takes
   as no key; a list left empty only by dropping its modifier-only keys still
-  keeps the default. To build an inactive override in a test, use two
+  keeps the default. The keymap edits (`add` / `move_key` / `remove` /
+  `reset`) end with `refill`, which takes the overrides from before the edit
+  and the actions the edit changed, and drops an empty list for an action the
+  edit did not change and that was not stored before. So a robbed action
+  whose default the edit just freed takes the default back, while an action
+  the user emptied (one the edit changed, or one already stored as `[]`)
+  stays unassigned. Do not re-derive from `overrides()` after the edit: a
+  freed default would then show up as `"pick": []` and load back empty. Each
+  case round-trips (`from_overrides(overrides()) == keymap`), pinned by the
+  engine tests. An emptied action stops being stored as `[]` once another
+  action takes its default. To build an inactive override in a test, use two
   overrides that want one key, since a default's key is now always taken. A
   main-view key that the folder tree swallows is absent from
   `TREE_PASSTHROUGH` (`crates/app/src/treekeys.rs`).
@@ -129,7 +139,8 @@ because `reject` comes before `pick`, so `p` still looked taken.
   Step 1; `docs/plans/20260929-shortcut-override-partial-conflict/learnings.md`,
   Step 1; `docs/plans/_archived/20261011-performance-graph-overlay/learnings.md`,
   Step 3; `docs/plans/_archived/20261123-sidecar-and-keymap-decisions/learnings.md`,
-  Step 4.
+  Step 4; `docs/plans/_archived/20261202-shortcut-key-move/learnings.md`,
+  Step 1.
 
 ### Volume listing: dedupe home by canonical path, plus a macOS-only ancestor rule (Hit)
 

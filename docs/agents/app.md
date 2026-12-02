@@ -2746,7 +2746,10 @@ not open.
   field closures are `Fn(.., &mut Window, &mut App)`; the view builds them
   with the values it shows and its `Entity`, through `window.listener_for`,
   and they run during layout, after the view's render returned, so there is
-  no double lease. `Settings`, `Sidebar`, `GroupBox` and the resizable
+  no double lease. Because they run on every frame, a listener inside one
+  must not move a captured value out of the closure (E0507): clone it inside
+  the render closure before the listener captures it, as the pending move's
+  `Move` button does with `PendingMove`. `Settings`, `Sidebar`, `GroupBox` and the resizable
   register no `KeyBinding`. The component's own strings
   (`Settings.search_placeholder`, the no-results texts) come from its
   `rust_i18n` locales; nothing calls `set_locale`, so they are English.

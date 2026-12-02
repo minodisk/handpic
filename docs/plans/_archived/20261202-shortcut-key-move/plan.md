@@ -244,3 +244,5 @@ key; see "Trade-offs and risks").
   for a keyless action today.
 
 ## Progress
+
+- (2026-12-02) Step 1 complete
