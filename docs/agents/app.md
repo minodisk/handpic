@@ -1879,7 +1879,11 @@ while the format, after the call's own switch, writes no XMP (the modal hides
 them), `label_names` with `label_language`, a key the keymap does not spell
 as `keys::key_name` names a keystroke (one key after the modifiers in their
 order), and an import root that is not an absolute folder (checked in the
-engine). `set_settings` is refused while a folder operation runs
+engine). A shortcut `add` keeps refusing a key another action holds; the
+client sends `move` (`Edit::Move`) to take it, with no question asked, the op
+being the consent, and a `move` of a key no action holds is a plain add. A
+`remove` may take an action's last key, and `get_settings` then reports its
+`keys` as `[]`. `set_settings` is refused while a folder operation runs
 (`FolderOps::busy`), as `key_down` keeps the modal shut then.
 `mcpAllowDestructive` is never set over MCP: `SettingsArgs` has no such field
 (`deny_unknown_fields`), and the companion refuses it should it arrive.
@@ -3050,16 +3054,20 @@ renders each group under `group-{ix}` and each item under `item-{ix}`, so the
 rows' repeated button ids stay unique though the item index restarts in every
 group. Each row is labeled by
 `settingsmodal::shortcut_label` (`settings.ts`'s `shortcutLabels`), each key a
-`Kbd` of `keys::keystroke_of(key)` with a `×` beside it, then `+` or `Press a
-key...`, then `Reset`; `Reset all` is the last item, alone in an untitled
-group. `Kbd::format` spells the
+`Kbd` of `keys::keystroke_of(key)` with a `×` beside it, or
+`settingsmodal::UNASSIGNED` in the muted text color for a row with no key
+(`settingsmodal::unassigned`), then `+`, `Press a key...` or a pending move's
+question (`settingsmodal::move_prompt`) with `Move` and `Cancel`, then
+`Reset`; `Reset all` is the last item, alone in an untitled group. `Kbd::format` spells the
 key: `ctrl+alt+1` as `Ctrl+Alt+1` (`⌃⌥1` on macOS), `arrowleft` as `Left`
 (`←`), `shift+x` as `Shift+X`, `escape` as `Esc`, `meta+o` as `⌘O` on macOS;
 there is no option to keep the keymap's lowercase names. The empty state's
 sentence and the settings' refusals are text and keep the keymap's
 spelling (`settingsmodal::display_key`), so the two spellings differ. The view
 edits its own copy of the keymap, read from the window on every open, through
-`settingsmodal::edit` (`Keymap::add` / `remove` / `reset` / `reset_all`); a
+`settingsmodal::edit` (`Keymap::add` / `move_key` / `remove` / `reset` /
+`reset_all`; `remove` of an action's last key leaves it with none, stored as
+an empty list); a
 refusal shows the engine's message on the settings view's own line
 (`SettingsView::status`, drawn in red under the settings body; the settings
 layer covers the window's status line) and leaves the copy
@@ -3073,13 +3081,23 @@ as it was, a success emits `Change::Keymap`, on which the window replaces
   since the pressed `+` is replaced by the prompt and a focus left on a node
   no longer drawn would leave the settings; a `×` focuses the box after its
   edit for the same reason. The next named key (`key_name`, a lone modifier
-  ignored) is added, Escape cancels without closing, and a close cancels
-  (`SettingsModal::close`). A page switch is the component's and the view
+  ignored) goes through `settingsmodal::captured`: one of `APP_KEYS` or a key
+  the engine refuses whatever holds it (`shortcuts::refusal`, a menu
+  accelerator or a system-reserved key) is refused first, so no move is
+  offered for it; a key another action holds (`Keymap::holder_of`) becomes
+  `SettingsModal::moving`, a `PendingMove` the row asks about
+  (`<key> is bound to <other label>. Move it to <this label>?`); any other
+  key is added. Escape cancels a capture or a pending move without closing,
+  Enter (or `Move`) confirms the move as `Edit::Move`, any other key does
+  nothing while it waits, and a close drops both (`SettingsModal::close`).
+  A new capture or any edit drops a pending move too. A page switch is the component's and the view
   cannot observe it, so in its place any pointer press inside the box
   cancels (`cancel_capture`, a capture-phase `capture_any_mouse_down`, which
   runs before the pressed control's own click: a `+` pressed on another row
   then captures for that row). This differed from the Tauri app, where only
-  a tab switch or a close cancelled.
+  a tab switch or a close cancelled. A pending move is not dropped by a
+  press: a press clearing it would redraw the row without its `Move` button
+  before that button's click ran.
 - Rule: `tab` and `shift+tab` can be captured. While a row captures, the box
   sets the key context `SettingsCapture` (`settingsview::CAPTURE_CONTEXT`),
   and `main` binds both keys to `NoAction` in it (`capture_keys`, bound with
@@ -3087,8 +3105,10 @@ as it was, a success emits `Change::Keymap`, on which the window replaces
   `NoAction` drops `Root`'s `Tab` / `TabPrev`, so the key reaches the box's
   listener and is taken as the shortcut. Enter, Space and Escape reach it
   because the focus is on the box, not on a control, and the box has no
-  `Dialog` key context. Outside a capture the context is not set and `Root`
-  walks the trap.
+  `Dialog` key context. The context stays set while a move is pending, so
+  Tab cannot walk the focus onto a control and Enter and Escape still reach
+  the box. Outside a capture or a pending move the context is not set and
+  `Root` walks the trap.
 - Rule: `settingsmodal::APP_KEYS` (`home`, `end`, `q`) are refused with
   `"<key>" is taken by this app`: `key_down` takes them before the keymap, so
   a binding would never fire. `escape` cannot be captured (it cancels) and
@@ -5218,6 +5238,9 @@ the message is an `absolute`, full-size, centered child in `muted_foreground` at
   Shortcuts page refuses to remove an action's last key (`"space" is the
   only key for open; use Reset`)
   (`../plans/_archived/20261122-windows-device-checks-7/results.md`).
+  That refusal no longer holds since the `shortcut-key-move` change: the
+  last key can be removed, leaving `open` `Unassigned`, so the clause is
+  reachable now (not re-checked on a device).
 - Seen (2026-11-22, Windows 11): the no-folder message centered and its
   click opening the folder picker, the no-files message's click doing
   nothing, and on `NIKON_D70_Nikon.nef` the failed-preview message, which

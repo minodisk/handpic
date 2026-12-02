@@ -822,6 +822,7 @@ pub struct LabelNamesArgs {
 #[schemars(crate = "rmcp::schemars")]
 pub enum ShortcutOp {
     Add,
+    Move,
     Remove,
     Reset,
     ResetAll,
@@ -832,14 +833,16 @@ pub enum ShortcutOp {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ShortcutEdit {
-    /// `add` a key to an action, `remove` one of its keys, `reset` an
-    /// action to its default keys, or `reset_all`.
+    /// `add` a key no other action holds to an action, `move` a key to an
+    /// action (taken from the action that holds it, if any), `remove` one of
+    /// its keys (its last one too, leaving it with none), `reset` an action
+    /// to its default keys, or `reset_all`.
     op: ShortcutOp,
     /// The action, as `get_settings`' `shortcuts` names it; not for
     /// `reset_all`.
     #[serde(skip_serializing_if = "Option::is_none")]
     action: Option<String>,
-    /// The key for `add` and `remove`, as the keymap names it: lower-case,
+    /// The key for `add`, `move` and `remove`, as the keymap names it: lower-case,
     /// modifiers first in `ctrl+alt+shift+meta+` order, such as `k`,
     /// `shift+x`, `ctrl+z` or `arrowright`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1554,7 +1557,8 @@ impl Companion {
         `always` or `never`; the choices in `wrap_at_ends_choices`), `group_min_faces` (the \
         group threshold: how many confident faces of the judged face's size a frame needs for \
         every face's eyes to be checked, 2 to 20), the keyboard `shortcuts` (each action, its label \
-        and its keys), the `import_root` (null while not set) and `import_pattern`, the \
+        and its keys, which may be empty: an action with no key), the `import_root` (null \
+        while not set) and `import_pattern`, the \
         `theme` (mode, light and dark theme; the choices in `themes`), and \
         `mcp_allow_destructive`, which only the user can change. `mcp_enabled` is not here: \
         only the user switches the server, on the MCP page of Handpic's settings, and this \
@@ -1568,10 +1572,12 @@ impl Companion {
         description = "Change Handpic's settings as its settings window does, with its rules: \
         a field left out is kept, and the whole call is refused when one field is. A sidecar \
         format switch writes the pending judgments and re-reads the open folder; the label \
-        names apply only while the format writes XMP; a shortcut edit refuses a key bound to \
-        another action, one of the app's own keys or an action's last key; an invalid import \
-        pattern is refused; the theme and `wrap_at_ends` apply at once, an unknown \
-        `wrap_at_ends` refused; a `group_min_faces` outside 2 to 20 is \
+        names apply only while the format writes XMP; a shortcut `add` refuses a key bound to \
+        another action, which `move` takes from it instead (the user's settings ask before such \
+        a move; this op is the consent), both refuse one of the app's own keys, and `remove` \
+        may leave an action with no keys; an invalid import pattern is refused; the theme and \
+        `wrap_at_ends` apply at once, an unknown `wrap_at_ends` refused; a `group_min_faces` \
+        outside 2 to 20 is \
         refused, and lowering it checks every face of the open folder's frames that now meet it \
         (the third pass, which `get_status` and `wait_for_idle` follow) while raising it starts \
         nothing. Remembered for the next launch. \
@@ -2293,6 +2299,7 @@ mod tests {
                 "label_names": { "red": "Rot" },
                 "shortcuts": [
                     { "op": "add", "action": "pick", "key": "k" },
+                    { "op": "move", "action": "reject", "key": "p" },
                     { "op": "reset_all" }
                 ],
                 "import_root": root,
@@ -2303,6 +2310,7 @@ mod tests {
                 "label_names": { "red": "Rot" },
                 "shortcuts": [
                     { "op": "add", "action": "pick", "key": "k" },
+                    { "op": "move", "action": "reject", "key": "p" },
                     { "op": "reset_all" }
                 ],
                 "import_root": root,

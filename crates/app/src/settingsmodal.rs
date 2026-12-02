@@ -8,7 +8,7 @@ use handpic_core::{i18n, xmp::LabelNames};
 use handpic_engine::{
     import,
     mcp::McpState,
-    shortcuts::{Binding, Keymap},
+    shortcuts::{self, Binding, Keymap},
     sidecar::{SidecarFormat, label_names_setting},
 };
 
@@ -240,19 +240,31 @@ pub const APP_KEYS: [&str; 3] = ["home", "end", "q"];
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
     Add(&'static str, String),
+    /// The key taken from the action that holds it and added to this one.
+    Move(&'static str, String),
     Remove(&'static str, String),
     Reset(&'static str),
     ResetAll,
 }
 
+/// The refusal of one of `APP_KEYS`.
+fn app_key_refusal(key: &str) -> Option<String> {
+    APP_KEYS
+        .contains(&key)
+        .then(|| format!("{key:?} is taken by this app"))
+}
+
 /// Applies `edit` to `keymap`, or gives the message of its refusal, leaving
-/// `keymap` as it was: the engine's, or one of `APP_KEYS` added.
+/// `keymap` as it was: the engine's, or one of `APP_KEYS` added or moved.
 pub fn edit(keymap: &mut Keymap, edit: Edit) -> Result<(), String> {
+    if let Edit::Add(_, key) | Edit::Move(_, key) = &edit
+        && let Some(refusal) = app_key_refusal(key)
+    {
+        return Err(refusal);
+    }
     match edit {
-        Edit::Add(_, key) if APP_KEYS.contains(&key.as_str()) => {
-            Err(format!("{key:?} is taken by this app"))
-        }
         Edit::Add(action, key) => keymap.add(action, &key),
+        Edit::Move(action, key) => keymap.move_key(action, &key),
         Edit::Remove(action, key) => keymap.remove(action, &key),
         Edit::Reset(action) => keymap.reset(action),
         Edit::ResetAll => {
@@ -260,6 +272,60 @@ pub fn edit(keymap: &mut Keymap, edit: Edit) -> Result<(), String> {
             Ok(())
         }
     }
+}
+
+/// A key captured for an action that another action holds, waiting for the
+/// user's confirmation of the move.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PendingMove {
+    pub action: &'static str,
+    pub key: String,
+    pub holder: &'static str,
+}
+
+/// What a key captured for `action` does.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Captured {
+    /// Never bindable: one of `APP_KEYS`, a menu accelerator or a
+    /// system-reserved key.
+    Refused(String),
+    /// Held by another action: asks before moving it.
+    Move(PendingMove),
+    Edit(Edit),
+}
+
+/// The refusals come first, so no move is offered for a key that cannot be
+/// bound.
+pub fn captured(keymap: &Keymap, action: &'static str, key: String) -> Captured {
+    if let Some(refusal) = app_key_refusal(&key).or_else(|| shortcuts::refusal(&key)) {
+        return Captured::Refused(refusal);
+    }
+    match keymap.holder_of(&key) {
+        Some(holder) if holder != action => Captured::Move(PendingMove {
+            action,
+            key,
+            holder,
+        }),
+        _ => Captured::Edit(Edit::Add(action, key)),
+    }
+}
+
+/// The row's question while its move waits.
+pub fn move_prompt(pending: &PendingMove) -> String {
+    format!(
+        "{} is bound to {}. Move it to {}?",
+        display_key(&pending.key),
+        shortcut_label(pending.holder),
+        shortcut_label(pending.action)
+    )
+}
+
+/// Shown in place of the key chips of a row with no key.
+pub const UNASSIGNED: &str = "Unassigned";
+
+/// The text a row with `keys` shows where its chips would be.
+pub fn unassigned(keys: &[String]) -> Option<&'static str> {
+    keys.is_empty().then_some(UNASSIGNED)
 }
 
 /// A shortcut row's label, `settings.ts`'s `shortcutLabels`, else the
@@ -434,6 +500,8 @@ impl Tab {
 #[derive(Debug, PartialEq, Eq)]
 pub enum ModalKey {
     Add(String),
+    /// Enter while a move waits.
+    Confirm,
     Cancel,
     Close,
     /// Left to the focused control.
@@ -445,6 +513,8 @@ pub struct SettingsModal {
     opened: bool,
     /// The action whose shortcut row waits for a key.
     pub capturing: Option<&'static str>,
+    /// The move whose row waits for its confirmation.
+    pub moving: Option<PendingMove>,
 }
 
 impl SettingsModal {
@@ -464,12 +534,21 @@ impl SettingsModal {
     pub fn close(&mut self) {
         self.opened = false;
         self.capturing = None;
+        self.moving = None;
     }
 
     /// `key` is `keys::key_name`'s name, `None` for a lone modifier. While a
     /// row captures, Escape cancels the capture and any other key is added;
-    /// otherwise Escape closes.
+    /// while a move waits, Enter confirms it, Escape cancels it and any other
+    /// key does nothing; otherwise Escape closes.
     pub fn key(&self, key: Option<&str>) -> ModalKey {
+        if self.moving.is_some() {
+            return match key {
+                Some("escape") => ModalKey::Cancel,
+                Some("enter") => ModalKey::Confirm,
+                _ => ModalKey::Native,
+            };
+        }
         if self.capturing.is_some() {
             return match key {
                 None => ModalKey::Native,
@@ -491,11 +570,12 @@ mod tests {
     use handpic_engine::{mcp::McpState, shortcuts::Keymap, sidecar::SidecarFormat};
 
     use super::{
-        APP_KEYS, Edit, FORMATS, IMPORT_PATTERN_EXAMPLES, IMPORT_SPECIFIERS, MODES, ModalKey,
-        OPEN_TIP, SHORTCUT_GROUPS, SettingsModal, ShortcutGroup, TABS, display_key, edit,
-        format_change, group_change, group_stepped, known_group, label_change, label_names_of,
-        label_texts, mcp_port, mcp_status, mcp_url, mode_change, pattern_change, preset_of,
-        root_note, shortcut_group, shortcut_label, shortcut_rows, stops, theme_change, writes_xmp,
+        APP_KEYS, Captured, Edit, FORMATS, IMPORT_PATTERN_EXAMPLES, IMPORT_SPECIFIERS, MODES,
+        ModalKey, OPEN_TIP, PendingMove, SHORTCUT_GROUPS, SettingsModal, ShortcutGroup, TABS,
+        UNASSIGNED, captured, display_key, edit, format_change, group_change, group_stepped,
+        known_group, label_change, label_names_of, label_texts, mcp_port, mcp_status, mcp_url,
+        mode_change, move_prompt, pattern_change, preset_of, root_note, shortcut_group,
+        shortcut_label, shortcut_rows, stops, theme_change, unassigned, writes_xmp,
     };
     use crate::theme::{Mode, NEUTRAL, Setting};
 
@@ -658,13 +738,138 @@ mod tests {
     }
 
     #[test]
-    fn a_key_bound_to_another_action_is_refused_with_the_backend_message() {
+    fn a_plain_add_of_a_key_bound_to_another_action_is_refused_with_the_backend_message() {
         let mut keymap = Keymap::defaults();
         assert_eq!(
             edit(&mut keymap, Edit::Add("pick", "x".into())),
             Err("\"x\" is bound to reject".to_owned())
         );
         assert_eq!(keymap, Keymap::defaults());
+    }
+
+    fn capture(modal: &mut SettingsModal, keymap: &Keymap, action: &'static str, key: &str) {
+        modal.capturing = Some(action);
+        let ModalKey::Add(key) = modal.key(Some(key)) else {
+            panic!("not captured");
+        };
+        let action = modal.capturing.take().unwrap();
+        match captured(keymap, action, key) {
+            Captured::Move(pending) => modal.moving = Some(pending),
+            other => panic!("not a move: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_captured_key_bound_to_another_action_asks_to_move_it() {
+        let keymap = Keymap::defaults();
+        let mut modal = open();
+        capture(&mut modal, &keymap, "pick", "x");
+        let pending = PendingMove {
+            action: "pick",
+            key: "x".into(),
+            holder: "reject",
+        };
+        assert_eq!(modal.moving.as_ref(), Some(&pending));
+        assert_eq!(
+            move_prompt(&pending),
+            "x is bound to Reject. Move it to Pick?"
+        );
+        assert_eq!(
+            move_prompt(&PendingMove {
+                action: "zoom",
+                key: "space".into(),
+                holder: "pick",
+            }),
+            "Space is bound to Pick. Move it to 1:1 zoom?"
+        );
+        assert_eq!(keymap, Keymap::defaults());
+    }
+
+    #[test]
+    fn confirming_a_pending_move_moves_the_key() {
+        let mut keymap = Keymap::defaults();
+        let mut modal = open();
+        capture(&mut modal, &keymap, "pick", "x");
+        assert_eq!(modal.key(Some("enter")), ModalKey::Confirm);
+        let pending = modal.moving.take().unwrap();
+        assert_eq!(
+            edit(&mut keymap, Edit::Move(pending.action, pending.key)),
+            Ok(())
+        );
+        assert_eq!(keys_of(&keymap, "pick"), ["p", "x"]);
+        assert!(keys_of(&keymap, "reject").is_empty());
+        assert_eq!(unassigned(&keys_of(&keymap, "reject")), Some(UNASSIGNED));
+    }
+
+    #[test]
+    fn escape_cancels_a_pending_move_without_closing() {
+        let keymap = Keymap::defaults();
+        let mut modal = open();
+        capture(&mut modal, &keymap, "pick", "x");
+        assert_eq!(modal.key(Some("escape")), ModalKey::Cancel);
+        for key in ["x", "tab", "space", "p"] {
+            assert_eq!(modal.key(Some(key)), ModalKey::Native, "{key}");
+        }
+        assert_eq!(modal.key(None), ModalKey::Native);
+        modal.moving = None;
+        assert!(modal.is_open());
+        assert_eq!(modal.key(Some("escape")), ModalKey::Close);
+        assert_eq!(keymap, Keymap::defaults());
+    }
+
+    #[test]
+    fn closing_drops_a_pending_move() {
+        let keymap = Keymap::defaults();
+        let mut modal = open();
+        capture(&mut modal, &keymap, "pick", "x");
+        modal.close();
+        assert_eq!(modal.moving, None);
+    }
+
+    #[test]
+    fn an_unbindable_key_is_refused_before_a_move_is_offered() {
+        let mut keymap = Keymap::defaults();
+        for key in APP_KEYS {
+            assert_eq!(
+                captured(&keymap, "pick", key.into()),
+                Captured::Refused(format!("{key:?} is taken by this app")),
+                "{key}"
+            );
+        }
+        let open_key = if cfg!(target_os = "macos") {
+            "meta+,"
+        } else {
+            "ctrl+,"
+        };
+        assert_eq!(
+            captured(&keymap, "pick", open_key.into()),
+            Captured::Refused(format!("{open_key:?} is a menu accelerator"))
+        );
+        assert_eq!(
+            edit(&mut keymap, Edit::Move("pick", "home".into())),
+            Err("\"home\" is taken by this app".to_owned())
+        );
+        assert_eq!(keymap, Keymap::defaults());
+    }
+
+    #[test]
+    fn a_free_key_or_one_the_action_holds_is_a_plain_add() {
+        let keymap = Keymap::defaults();
+        assert_eq!(
+            captured(&keymap, "pick", "k".into()),
+            Captured::Edit(Edit::Add("pick", "k".into()))
+        );
+        assert_eq!(
+            captured(&keymap, "pick", "p".into()),
+            Captured::Edit(Edit::Add("pick", "p".into()))
+        );
+    }
+
+    #[test]
+    fn a_row_with_no_key_is_unassigned() {
+        assert_eq!(UNASSIGNED, "Unassigned");
+        assert_eq!(unassigned(&[]), Some("Unassigned"));
+        assert_eq!(unassigned(&["p".to_owned()]), None);
     }
 
     #[test]
@@ -681,7 +886,7 @@ mod tests {
     }
 
     #[test]
-    fn a_menu_accelerator_and_the_last_key_are_refused() {
+    fn a_menu_accelerator_is_refused_and_the_last_key_can_be_removed() {
         let mut keymap = Keymap::defaults();
         let open_key = if cfg!(target_os = "macos") {
             "meta+,"
@@ -692,11 +897,9 @@ mod tests {
             edit(&mut keymap, Edit::Add("pick", open_key.into())),
             Err(format!("{open_key:?} is a menu accelerator"))
         );
-        assert_eq!(
-            edit(&mut keymap, Edit::Remove("pick", "p".into())),
-            Err("\"p\" is the only key for pick; use Reset".to_owned())
-        );
         assert_eq!(keymap, Keymap::defaults());
+        assert_eq!(edit(&mut keymap, Edit::Remove("pick", "p".into())), Ok(()));
+        assert!(keys_of(&keymap, "pick").is_empty());
     }
 
     #[test]

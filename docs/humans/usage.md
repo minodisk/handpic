@@ -983,9 +983,13 @@ everything else.
 Keys can be changed on the settings' `Keyboard Shortcuts` page, where the
 actions are grouped under `Filmstrip`, `Judgment`, `Preview`, `Panes` and
 `General`: click a row's `+` and press a key to add it (`Escape` cancels), or
-click the `×` on a key to remove it. The last key of an action cannot be
-removed (use the row's `Reset`). A key already used by another action is
-refused, and a modifier pressed alone is ignored. Any combination of
+click the `×` on a key to remove it. Removing an action's last key leaves
+it `Unassigned`: it has no key until you give it one (or use the row's
+`Reset`). Pressing a key another action already uses asks
+"`<key>` is bound to `<other action>`. Move it to `<this action>`?" in the row:
+`Move` (or `Enter`) takes the key from the other action, which is left
+`Unassigned` if that was its only key, and `Cancel` (or `Escape`) changes
+nothing. A modifier pressed alone is ignored. Any combination of
 Ctrl, Alt (Option), Shift and Cmd (Windows / Super) can be bound; it is stored
 as `ctrl+alt+shift+meta+` with only the modifiers held, and the key named from
 its physical key, so `ctrl+alt+1` stays `1` though Option changes the typed

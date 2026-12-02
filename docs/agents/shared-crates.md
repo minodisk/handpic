@@ -116,8 +116,12 @@ because `reject` comes before `pick`, so `p` still looked taken.
   a new default from an old one: `{"reject": ["p"]}` leaves `pick` without a
   key. An invalid or forbidden override displaces nothing. `overrides()`
   never stores an action whose keys are its defaults minus those another
-  action holds (so never an empty list, which `parse_keys` refuses); the load
-  derives it again and the action stays un-overridden. To build an inactive override in a test, use two
+  action holds (so an action robbed of every key is not stored); the load
+  derives it again and the action stays un-overridden. An action the user
+  emptied (`remove` of its last key, or `move_key` taking its only key while
+  its default is free) is stored as an empty list, which `parse_keys` takes
+  as no key; a list left empty only by dropping its modifier-only keys still
+  keeps the default. To build an inactive override in a test, use two
   overrides that want one key, since a default's key is now always taken. A
   main-view key that the folder tree swallows is absent from
   `TREE_PASSTHROUGH` (`crates/app/src/treekeys.rs`).
