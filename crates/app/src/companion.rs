@@ -134,6 +134,7 @@ pub mod coverage {
         ("burstNext", Coverage::Tool("navigate")),
         ("burstFramePrevious", Coverage::Tool("navigate")),
         ("burstFrameNext", Coverage::Tool("navigate")),
+        ("lastJudged", Coverage::Tool("navigate")),
         ("extendPrevious", Coverage::Tool("select_photos")),
         ("extendNext", Coverage::Tool("select_photos")),
         ("selectAll", Coverage::Tool("select_all")),
@@ -843,6 +844,7 @@ pub enum Key {
     BurstNext,
     BurstFramePrevious,
     BurstFrameNext,
+    LastJudged,
     SelectAll,
     RejectRest,
     Undo,
@@ -860,6 +862,7 @@ impl Key {
             "burstNext" => Key::BurstNext,
             "burstFramePrevious" => Key::BurstFramePrevious,
             "burstFrameNext" => Key::BurstFrameNext,
+            "lastJudged" => Key::LastJudged,
             "selectAll" => Key::SelectAll,
             "rejectRest" => Key::RejectRest,
             "undo" => Key::Undo,
@@ -1031,10 +1034,11 @@ fn navigate(view: &View, to: &Value) -> Result<Key, String> {
         Some("burst_next") => Key::BurstNext,
         Some("burst_frame_previous") => Key::BurstFramePrevious,
         Some("burst_frame_next") => Key::BurstFrameNext,
+        Some("last_judged") => Key::LastJudged,
         _ => {
             return Err(
                 "to must be one of previous, next, first, last, burst_previous, \
-                burst_next, burst_frame_previous, burst_frame_next"
+                burst_next, burst_frame_previous, burst_frame_next, last_judged"
                     .into(),
             );
         }
@@ -3094,6 +3098,7 @@ mod tests {
             ("burst_next", Key::BurstNext),
             ("burst_frame_previous", Key::BurstFramePrevious),
             ("burst_frame_next", Key::BurstFrameNext),
+            ("last_judged", Key::LastJudged),
         ] {
             assert_eq!(
                 ask("navigate", json!({ "to": to }), &view),
@@ -3308,6 +3313,7 @@ mod tests {
             ("burstNext", Key::BurstNext),
             ("burstFramePrevious", Key::BurstFramePrevious),
             ("burstFrameNext", Key::BurstFrameNext),
+            ("lastJudged", Key::LastJudged),
             ("selectAll", Key::SelectAll),
             ("rejectRest", Key::RejectRest),
             ("undo", Key::Undo),

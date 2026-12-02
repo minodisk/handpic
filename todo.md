@@ -950,3 +950,11 @@ The `shortcut-key-move` feature made a key captured on the settings' Keyboard Sh
 #### TODO
 
 - [ ] On Windows 11, run `mise run app:dev` with `--settings` and `--log` pointing into a test folder. Open the settings (`Ctrl+,`), Keyboard Shortcuts page. Click `+` on the `Pick` row and press `x` (held by `Reject`). Expect the row to read `x is bound to Reject. Move it to Pick?` with `Move` and `Cancel`. Click `Move` (and again with Enter) and expect `x` added to `Pick` and the `Reject` row showing `Unassigned` in the muted color. Repeat with another bound key and press Escape: expect nothing changed and the settings still open. Click `×` on an action's only key: expect the row to show `Unassigned`. Not runnable here: needs the user's clicks and key presses and the user's eye.
+
+### App: real-device check of the `lastJudged` key's MCP move (last-judged-key)
+
+The `last-judged-key` feature added the `lastJudged` keymap action (default key `l`) and MCP `navigate`'s `last_judged`, which move the current file to the photo after the last judged one among the shown files. The pure rule's unit tests, the `l` UI test in `crates/app/src/uitest.rs`, the companion and keymap tests and `mise run ci:local` cover the logic. The MCP move on a real build over real RAW photos was never exercised, and no physical `l` key was pressed. Plan: `docs/plans/_archived/20261203-last-judged-key/plan.md`. Files: `crates/app/src/judgment.rs`, `crates/app/src/main.rs` (`last_judged`), `crates/app/src/companion.rs` (`navigate`), `crates/engine/src/mcp.rs`.
+
+#### TODO
+
+- [ ] On Windows, on a `mise run app:dev:screenshot` build with `mcpEnabled` on and a folder of test RAW photos with a few judged (stars, a flag or a label), call `navigate` with `to: "last_judged"`, then `get_view`, and check the current photo is the one after the last judged photo in the strip: the last photo when the last judged one is last, the first when none is judged. Not runnable here: blocked, a local dev build is ruled out on this shared host (cargo builds are killed for low memory, and the user's standing rule is to skip local cargo builds).

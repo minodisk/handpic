@@ -945,6 +945,7 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
 | `ArrowDown` | first frame of the next burst |
 | `Alt+ArrowLeft` | previous frame in the current burst (stops at its first frame) |
 | `Alt+ArrowRight` | next frame in the current burst (stops at its last frame) |
+| `l` | the file after the last judged one (stars, a flag or a color label) among the shown files, to resume culling; the last file when that one is last, the first when none is judged |
 | `Cmd+O` / `Ctrl+O` | open a folder |
 | `f` | toggle the focus mark |
 | `z` | toggle the 1:1 focus check |
@@ -1136,7 +1137,7 @@ settings store takes its value over from an earlier install's (see
 | `get_preview` | A small upright JPEG of one photo, scaled from the embedded preview (never the RAW) to a long edge of 1024 pixels, or of the requested size from 256 to 1616 |
 | `show_photo` | Show one photo, as clicking it in the filmstrip does |
 | `select_photos` | Select a list of photos; the first one is shown |
-| `navigate` | Move to the previous / next, first / last photo, or by burst or burst frame, as the paging keys do (each `previous` / `next` a single press, so at the end it wraps unless `Wrap at the ends` is `Never`) |
+| `navigate` | Move to the previous / next, first / last photo, by burst or burst frame, or to the photo after the last judged one (`last_judged`, as `l` does), as the paging keys do (each `previous` / `next` a single press, so at the end it wraps unless `Wrap at the ends` is `Never`) |
 | `select_all` | Select every photo the filter shows |
 | `set_view` | Switch between the fitted view and the 1:1 focus check, as `z` does |
 | `set_judgment` | Set the stars (`0` clears them), the flag (`none`, `pick` or `reject`) and the color label (`Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Pink`, `Purple`, or null to clear) of the given photos, or of the selection when none are given |

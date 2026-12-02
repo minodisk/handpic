@@ -64,6 +64,7 @@ mod tests {
             "red",
             "burstNext",
             "burstFramePrevious",
+            "lastJudged",
         ] {
             assert_eq!(tree_gate(Some(action)), Gate::Swallow);
         }

@@ -338,6 +338,7 @@ pub fn shortcut_label(action: &'static str) -> &'static str {
         "burstNext" => "Next burst",
         "burstFramePrevious" => "Previous frame in burst",
         "burstFrameNext" => "Next frame in burst",
+        "lastJudged" => "After the last judged photo",
         "extendPrevious" => "Extend selection left",
         "extendNext" => "Extend selection right",
         "selectAll" => "Select all",
@@ -433,7 +434,7 @@ pub fn shortcut_rows(bindings: &[Binding], group: ShortcutGroup) -> Vec<&Binding
 fn known_group(action: &str) -> Option<ShortcutGroup> {
     Some(match action {
         "previous" | "next" | "burstPrevious" | "burstNext" | "burstFramePrevious"
-        | "burstFrameNext" | "extendPrevious" | "extendNext" | "selectAll" => {
+        | "burstFrameNext" | "lastJudged" | "extendPrevious" | "extendNext" | "selectAll" => {
             ShortcutGroup::Filmstrip
         }
         "rate1" | "rate2" | "rate3" | "rate4" | "rate5" | "reject" | "rejectRest" | "pick"
@@ -966,6 +967,7 @@ mod tests {
             assert!(known_group(binding.action).is_some(), "{}", binding.action);
         }
         assert_eq!(shortcut_group("pick"), ShortcutGroup::Judgment);
+        assert_eq!(shortcut_group("lastJudged"), ShortcutGroup::Filmstrip);
         assert_eq!(shortcut_group("somethingNew"), ShortcutGroup::General);
     }
 

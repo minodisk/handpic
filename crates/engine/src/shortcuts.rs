@@ -58,6 +58,7 @@ const DEFAULTS: &[(&str, &[&str])] = &[
     ("burstNext", &["arrowdown"]),
     ("burstFramePrevious", &["alt+arrowleft"]),
     ("burstFrameNext", &["alt+arrowright"]),
+    ("lastJudged", &["l"]),
     ("extendPrevious", &["shift+arrowleft"]),
     ("extendNext", &["shift+arrowright"]),
     ("selectAll", &[SELECT_ALL_DEFAULT]),
@@ -789,6 +790,7 @@ mod tests {
             ("burstNext", "arrowdown"),
             ("burstFramePrevious", "alt+arrowleft"),
             ("burstFrameNext", "alt+arrowright"),
+            ("lastJudged", "l"),
             ("extendPrevious", "shift+arrowleft"),
             ("extendNext", "shift+arrowright"),
             ("selectAll", SELECT_ALL_DEFAULT),
@@ -1462,6 +1464,7 @@ mod tests {
         );
         assert_eq!(keys_of(&keymap, "burstPrevious"), Vec::<String>::new());
         assert_eq!(keys_of(&keymap, "burstNext"), Vec::<String>::new());
+        assert_eq!(keys_of(&keymap, "lastJudged"), Vec::<String>::new());
         assert_eq!(keymap.overrides(), stored);
         assert_eq!(Keymap::from_overrides(Some(&keymap.overrides())), keymap);
     }

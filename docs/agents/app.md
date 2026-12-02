@@ -1646,8 +1646,8 @@ so take no timing from it.
 
 The app's tools run what their keys run: `key_down` and `mcp_request` both
 call `perform` with a `companion::Key` (`Key::of_action` names the keymap
-actions; Home and End are `First` and `Last`), so a key and its tool cannot
-drift. `navigate` and `select_all` need a shown photo, `reject_rest` a current
+actions; Home and End are `First` and `Last`; `navigate`'s `last_judged`
+is `lastJudged`'s `LastJudged`), so a key and its tool cannot drift. `navigate` and `select_all` need a shown photo, `reject_rest` a current
 photo in a burst of two or more outside a view-only folder, and `undo` /
 `redo` a judgment batch on top of their history (`history::Top`), each
 replying with the new `get_view`. A trash run on top is `Action::StepTrash`:
@@ -2275,6 +2275,16 @@ time a burst of its own. The view keeps the open folder's grouping in
   `go(Move::To(..))`, which selects the landed file alone and starts the
   preview latency at the key. They run in a view-only folder too, and
   `tree_gate` swallows them while the tree has the keyboard.
+- Rule: `lastJudged` (`l`) is `last_judged`: `judgment::after_last_judged`
+  over the shown files' `State::judged` (stars, a pick or reject flag, or a
+  color label; a path missing from `judgments` is unjudged) in strip order,
+  the file after the last judged one, the last file when that one is last,
+  the first with none judged, then `go(Move::To(..))` as the burst moves.
+  It is positional: under a rating sort or a filter it follows that order.
+  It runs in a view-only folder too, where `judgments` normally holds no
+  judged file (the sidecar pass is skipped and the judgment keys refused),
+  so it lands on the first file; `tree_gate` swallows it, and the default
+  `l` is the tree's type-ahead anyway.
 - Rule: `paint_strip` paints every on-screen band first, masked to the
   strip, then the cells, so a band reaching across the gap never covers the
   neighbour's outline. The band is `.cell.burst::before`: `rgba(255, 255,
@@ -5967,8 +5977,8 @@ mouse listeners were the smaller change.
   Alt / Meta (type-ahead); any other key runs its action only when
   `treekeys::tree_gate` lets it through (`open`, the four pane toggles and the
   strip's `previous` / `next`, `TREE_PASSTHROUGH`) and is otherwise
-  swallowed, so `q`, the judgment keys, the burst moves and undo never reach
-  the photo. The cursor row is outlined (`ListItem`'s `secondary_selected`,
+  swallowed, so `q`, the judgment keys, the burst moves, `lastJudged` and
+  undo never reach the photo. The cursor row is outlined (`ListItem`'s `secondary_selected`,
   `selection`) only while the tree has the keyboard, which Left / Right paging leaves with the tree.
 - Rule: the settings key (`settingsmodal::OPEN_KEY`, `ctrl+,` / `meta+,`)
   opens the settings while the tree has the keyboard: it is no keymap
