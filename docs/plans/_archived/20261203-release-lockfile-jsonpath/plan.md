@@ -113,3 +113,5 @@ lockfiles and regenerates #1411 with `gpui-pre-windows` left at 0.3.12.
   closed or hand-edited to work around it.
 
 ## Progress
+
+(2026-12-03) Step 1 complete

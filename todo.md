@@ -1,6 +1,18 @@
 # todo
 
 ## Cross-cutting / other
+### Release: check that the regenerated release PR bumps only Handpic's crates in the lockfiles
+
+#### Background
+
+The `release-lockfile-jsonpath` feature changed `release-please-config.json` so release-please selects the lockfile entries it bumps by crate name (`@.name.value`) instead of by a missing `source`. This stops it rewriting the vendored `gpui-pre-windows` in `crates/app/Cargo.lock`, which made release PR #1411's `app (ubuntu-latest)` check fail with `--locked`. The plan's measurement with release-please 17.11.2 is the only evidence so far: nothing in CI runs release-please against the config, and the version `googleapis/release-please-action@v4` bundles was not measured. Only the regenerated release PR can confirm it. If it bumps no handpic entry in a lockfile, the path matched nothing there. Plan: `docs/plans/_archived/20261203-release-lockfile-jsonpath/plan.md`.
+
+Files: `release-please-config.json`, `Cargo.lock`, `crates/app/Cargo.lock`.
+
+#### TODO
+
+- [ ] On any platform, once the fix is merged and release-please has regenerated the release PR (#1411, or its successor), run `gh pr diff <PR>` and `gh pr checks <PR>`. Expected: the `crates/app/Cargo.lock` diff changes only `handpic-app`, `handpic-core` and `handpic-engine` (`gpui-pre-windows` stays at 0.3.12), the root `Cargo.lock` diff changes only `handpic-cli`, `handpic-core` and `handpic-engine`, and `app (ubuntu-latest)` passes. Not runnable here: needs the merged fix and release-please's rerun on `main` first.
+
 ### Core: the time of pass 3 at the new default (group threshold 2) and at the 0.6 floor is unmeasured (core-analysis-closeouts)
 
 #### Background
