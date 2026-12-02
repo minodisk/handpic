@@ -435,6 +435,31 @@ Files: `crates/app/src/main.rs` (`paint_marks`, `paint_face_icon`, `paint_burst_
 - [ ] On Windows, on a scanned folder that includes a burst (frames within `BURST_GAP_MS`, so the badge shows) and a closed-eyes mark over a bright area, check on screen that the strip's stars, face focus icon, closed-eyes mark and burst badge each have the same dark outline (one dark copy down and right), and that each reads over both bright and dark parts of a photo.
 - [ ] On macOS and Linux (any platform at hand), repeat the same check.
 
+### App: real-device check of the strip's and the menus' shared mark palette (strip-mark-consistency)
+
+#### Background
+
+The `strip-mark-consistency` change put every mark color in `crates/app/src/palette.rs` (chromatic marks at step 400 of a `ColorName`, step 700 on a light surface, labels at step 600 under `#fafafa`). It gave every mark over the photo one black copy at `MARK_SHADOW`, drew the strip's stars as the Lucide `star-filled`, made the label Tags in the `Filter ▾` and right-click menus match the strip's bands, and added `eye-off` leads to the `Eyes` section's `Closed` and `Anyone closed`. CI and the unit tests (`palette.rs`, `mark.rs`, `menu.rs`) pin the shared values. The final look, the legibility over real photos and the menus' look were never exercised, and the step's checkbox was ticked on the automated criteria only. No MCP tool opens the menus. Plan: `docs/plans/_archived/20261202-strip-mark-consistency/plan.md`.
+
+Files: `crates/app/src/palette.rs`, `crates/app/src/main.rs`, `crates/app/src/menu.rs`, `crates/app/src/mark.rs`.
+
+#### TODO
+
+- [ ] On Windows, with a `mise run app:dev:screenshot` build on a scratch copy of test photos (stars, a pick, a reject, color labels set through `set_judgment`, a burst, a Good, a Low and a closed-eyes frame, marks over a bright area) and a fresh `--index`, `--settings` and `--log`, take `screenshot` after `wait_for_idle` and check that every mark, the pick / reject dot included, has the same dark edge down and right, and that the stars are the Lucide filled star. Not runnable here: local builds are left to CI on this shared host by the user's standing instruction.
+- [ ] On Windows, with the `Filter ▾` menu and the strip's right-click menu open, in a dark theme and in a light theme (Appearance page), check that the label Tags match the strip's bands (solid step-600 background, `#fafafa` name). Check that the stars, dots, face icons and the `Eyes` section's `eye-off` (on `Closed` and `Anyone closed`, the other rows' text aligned) match the strip's, darker (step 700) in the light theme, and that the new colors read well. Not runnable here: the user opens the menus (no MCP tool does) and judges the colors by eye.
+
+### App: the folder operations' dialog highlights rows in the dark-surface pick green on a light theme (strip-mark-consistency)
+
+#### Background
+
+The `strip-mark-consistency` change moved every mark color into `crates/app/src/palette.rs`. The folder operations' dialog highlights a row's accent text in the pick green (`folderops.rs`, the `folder-dialog-list` `HighlightStyle`). That text now reads `palette::mark(Mark::Pick, false)`, the dark-surface step, as it read the fixed `#6bdc8a` before. On a light theme's dialog that green is low contrast. Taking the light step there (`theme::is_light` of the dialog's surface) was outside that step's marks. Plan: `docs/plans/_archived/20261202-strip-mark-consistency/plan.md`.
+
+Files: `crates/app/src/folderops.rs`, `crates/app/src/palette.rs`.
+
+#### TODO
+
+- [ ] Pass `theme::is_light` of the dialog's surface to `palette::mark(Mark::Pick, ..)` in the `folder-dialog-list` `HighlightStyle`, and check the highlighted rows on a light theme.
+
 ### App: real-device checks of the gpui-component adoption (menus, Root, the trash and folder operations' Dialogs)
 
 `gpui-component-adoption` gave the Sort / Filter and right-click menus the theme's look, mounted `Root`, and turned the trash / delete dialog and the folder operations' dialog into `Dialog`s (it also called `gpui_component::init`, replaced the old text input with `Input` and moved the settings modal's controls to gpui-component, which later work superseded: the settings are a full-window layer and `Sort ▾` / `Filter ▾` sit in the strip header). `mise run ci:local`, the pure models' unit tests, the keymap tests and the Step 5 A/B latency gate cover the build and the rules. The crate has no GPUI view test and `--auto` cannot click, so the focus, Tab order, outside click, Escape behavior and look of the steps below were never exercised on screen. Seen on Windows 11 on 2026-11-27 (results in `docs/plans/_archived/20261127-windows-device-checks-c5/results.md`): seen in passing, in a 480 px tall window `Filter ▾` and the right-click menus stop under the title bar, the `Filter ▾` thumb drags and a press on its track scrolls it and leaves it open, and the `Lightroom language` `Select` opens and chooses by keys with Tab / Shift+Tab keeping the focus in the settings; the boxes below were not otherwise run. Seen on Windows 11 on 2026-11-28 (results in `docs/plans/_archived/20261129-windows-device-checks-fixes/results.md`): Step 4 (the Sort and Filter menus' look, placement, outside presses, item clicks, keys and scrolling; no disabled item exists in either menu) and Step 7 (the folder operations' dialog, its keys, backdrop, disabled run, long list, running states, the Import step-aside and the pass-1 hold) passed; Step 5 passed but the IME, which was not run; Step 6 passed but `ctrl+space` and the double-click onto the run button, which cannot be staged on that host. After a folder dialog closes the tree no longer holds the keyboard: a press on the tree's `PopupMenu` item hands it back (`native-context-menu`), so the old Step 7 expectation was stale. Plan: `docs/plans/_archived/20261114-gpui-component-adoption/plan.md`. Files: `crates/app/src/main.rs`, `crates/app/src/theme.rs`, `crates/app/src/settingsview.rs`, `crates/app/src/settingsmodal.rs`, `crates/app/src/folderops.rs`, `crates/app/src/dialog.rs`, `crates/app/src/trash.rs`, `crates/app/src/modal.rs`, `crates/app/src/icons.rs`, `docs/agents/app.md`.

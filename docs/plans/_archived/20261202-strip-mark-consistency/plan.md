@@ -188,3 +188,5 @@ cell or a row shows is untouched.
   checked on screen.
 
 ## Progress
+
+- (2026-12-02) Step 1 complete
