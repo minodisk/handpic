@@ -213,3 +213,5 @@ follow it.
   (2) the Culling page, MCP and docs.
 
 ## Progress
+
+- (2026-12-02) Step 1 complete. Two hands-on checks (held key, MCP drive) are still pending, as `learnings.md` records.
