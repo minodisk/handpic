@@ -158,3 +158,5 @@ resumes where it left off. MCP clients reach the same move as
   timestamp exists to do otherwise.
 
 ## Progress
+
+- (2026-12-03) Step 1 complete. The optional hands-on MCP check is still pending, as `learnings.md` records.
