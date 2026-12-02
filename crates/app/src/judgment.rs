@@ -36,6 +36,26 @@ impl From<&IndexedFile> for State {
     }
 }
 
+impl State {
+    /// Stars, a pick or reject flag, or a color label.
+    pub fn judged(&self) -> bool {
+        self.rating.is_some() || self.flag != Flag::None || self.label.is_some()
+    }
+}
+
+/// The index `lastJudged` moves to over the shown files' judged marks in
+/// strip order: the one after the last judged file, the last file when that
+/// one is last, the first with none judged, and none with no file.
+pub fn after_last_judged(judged: &[bool]) -> Option<usize> {
+    let last = judged.len().checked_sub(1)?;
+    Some(
+        judged
+            .iter()
+            .rposition(|&j| j)
+            .map_or(0, |at| (at + 1).min(last)),
+    )
+}
+
 /// A judgment key's command, named by the keymap's action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -277,8 +297,8 @@ impl Queue {
 #[cfg(test)]
 mod tests {
     use super::{
-        Command, Queue, State, advances_after, apply, changed, label_known, should_advance, store,
-        writes,
+        Command, Queue, State, advances_after, after_last_judged, apply, changed, label_known,
+        should_advance, store, writes,
     };
     use handpic_core::{Flag, xmp::LabelNames};
     use handpic_engine::{
@@ -323,6 +343,28 @@ mod tests {
             flag,
             label: label.map(Into::into),
         }
+    }
+
+    #[test]
+    fn stars_a_flag_or_a_label_each_judge_a_file() {
+        assert!(!State::default().judged());
+        assert!(state(Some(1), Flag::None, None).judged());
+        assert!(state(None, Flag::Pick, None).judged());
+        assert!(state(None, Flag::Reject, None).judged());
+        assert!(state(None, Flag::None, Some("Red")).judged());
+    }
+
+    #[test]
+    fn last_judged_lands_after_the_last_judged_file() {
+        assert_eq!(after_last_judged(&[]), None);
+        assert_eq!(after_last_judged(&[false, false, false]), Some(0));
+        assert_eq!(after_last_judged(&[true, true, false, false]), Some(2));
+        assert_eq!(
+            after_last_judged(&[false, true, false, true, false]),
+            Some(4)
+        );
+        assert_eq!(after_last_judged(&[true, false, true]), Some(2));
+        assert_eq!(after_last_judged(&[true]), Some(0));
     }
 
     #[test]

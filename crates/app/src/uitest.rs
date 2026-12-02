@@ -630,6 +630,27 @@ fn a_judgment_key_judges_the_current_file_in_the_view_the_index_and_the_strip() 
 }
 
 #[test]
+fn the_last_judged_key_lands_after_the_last_judged_file() {
+    let mut ui = Ui::open();
+    ui.open_folder(&[
+        ("a.dng", 1),
+        ("b.dng", 1),
+        ("c.dng", 1),
+        ("d.dng", 1),
+        ("e.dng", 1),
+    ]);
+    ui.cx.simulate_keystrokes("end l");
+    assert_eq!(ui.current(), "a.dng");
+    ui.cx.simulate_keystrokes("3");
+    assert_eq!(ui.current(), "b.dng");
+    ui.cx.simulate_keystrokes("right p");
+    assert_eq!(ui.current(), "d.dng");
+    ui.cx.simulate_keystrokes("end l");
+    assert_eq!(ui.current(), "d.dng");
+    ui.wait_idle("the landed file's preview", 5);
+}
+
+#[test]
 fn a_filter_choice_narrows_the_files_and_lands_on_the_anchor() {
     let mut ui = Ui::open();
     ui.open_folder(&[("a.dng", 1), ("b.dng", 6), ("c.dng", 1), ("d.dng", 8)]);

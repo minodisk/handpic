@@ -4189,6 +4189,7 @@ impl Handpic {
             Key::BurstNext => self.move_burst(burst::burst_step, 1, cx),
             Key::BurstFramePrevious => self.move_burst(burst::burst_frame_step, -1, cx),
             Key::BurstFrameNext => self.move_burst(burst::burst_frame_step, 1, cx),
+            Key::LastJudged => self.last_judged(cx),
             Key::SelectAll => self.select_all(cx),
             Key::RejectRest => self.reject_rest(cx),
             Key::Undo => self.step(false, cx),
@@ -4538,6 +4539,21 @@ impl Handpic {
             .collect();
         let at = step(&ids, self.pager.current(), direction);
         self.go(Move::To(at), cx);
+    }
+
+    fn last_judged(&mut self, cx: &mut Context<Self>) {
+        let judged: Vec<bool> = self
+            .files
+            .iter()
+            .map(|path| {
+                self.judgments
+                    .get(path.to_string_lossy().as_ref())
+                    .is_some_and(State::judged)
+            })
+            .collect();
+        if let Some(at) = judgment::after_last_judged(&judged) {
+            self.go(Move::To(at), cx);
+        }
     }
 
     fn select_current(&mut self) {

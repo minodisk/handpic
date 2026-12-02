@@ -415,7 +415,8 @@ holding the Sidecar page's format radios and label names (`Input` fields, the Li
 (`keystroke_of`) and resolves it to its action (`Bindings`),
 `src/judgment.rs` one file's judgment (`State`: stars, flag, label, from an
 `IndexedFile`) and what a judgment key makes of it (`Command`, `apply`,
-`label_known`, `advances_after`, `should_advance`, a port of the Tauri `judge` and `advance.ts`)
+`label_known`, `advances_after`, `should_advance`, a port of the Tauri `judge` and `advance.ts`;
+`State::judged` and `after_last_judged`, the file `lastJudged` moves to)
 and `store`, the `ratings` row then the engine's sidecar `Writer`, which the
 window spawns at startup and drains in `App::on_app_quit`, `src/history.rs`
 the undo and redo of the judgments and the moves to the Trash (`History`, a

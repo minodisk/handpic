@@ -249,6 +249,7 @@ mod tests {
             ("arrowleft", "previous"),
             ("arrowright", "next"),
             ("f", "focus"),
+            ("l", "lastJudged"),
         ];
         for (key, action) in cases {
             assert_eq!(bindings.action_for(key), Some(action), "{key}");

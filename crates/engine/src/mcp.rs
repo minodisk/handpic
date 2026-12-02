@@ -410,6 +410,7 @@ pub enum Direction {
     BurstNext,
     BurstFramePrevious,
     BurstFrameNext,
+    LastJudged,
 }
 
 #[derive(Debug, serde::Deserialize, JsonSchema)]
@@ -417,8 +418,8 @@ pub enum Direction {
 pub struct NavigateArgs {
     /// `previous` / `next` (at an end, wrapping around by `get_settings`'
     /// `wrap_at_ends`, each call a fresh press), `first` / `last`,
-    /// `burst_previous` / `burst_next`, or `burst_frame_previous` /
-    /// `burst_frame_next`.
+    /// `burst_previous` / `burst_next`, `burst_frame_previous` /
+    /// `burst_frame_next`, or `last_judged`.
     to: Direction,
 }
 
@@ -1231,7 +1232,9 @@ impl Companion {
         `hold` or `always` and staying under `never`: each call is a single key press), \
         `first` / `last`, `burst_previous` / `burst_next` (the first frame of \
         the previous / next burst, or of the current one), `burst_frame_previous` / \
-        `burst_frame_next` (the neighboring frame within the current burst). Only the photos \
+        `burst_frame_next` (the neighboring frame within the current burst), `last_judged` \
+        (the photo after the last one with stars, a pick / reject flag or a color label; the \
+        last photo when that one is last, the first when none is). Only the photos \
         the filter shows count. The photo moved to becomes the only selected one. Returns the \
         new view, as `get_view` does."
     )]
