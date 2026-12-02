@@ -943,6 +943,7 @@ impl SettingsView {
                                 .map(|text| div().text_size(px(13.)).text_color(muted).child(text)),
                         )
                         .child(if let Some(question) = question.clone() {
+                            let pending = pending.clone();
                             div()
                                 .flex()
                                 .items_center()

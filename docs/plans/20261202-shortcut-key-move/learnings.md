@@ -45,6 +45,14 @@
   unassigned. The plan's accepted asymmetry (an emptied action stops being
   stored as `[]` once another action takes its default) is unchanged.
 
+- The next `mise run ci:local` stopped at `handpic-app` with E0507 in
+  `settingsview.rs`: the pending move's `Move` mouse-down listener moved
+  `pending` out of the row's `SettingField::render` closure, which is `Fn`
+  (gpui-component renders it on every frame). Cloning `pending` inside the
+  render closure, before the listener captures it, fixes it. Both
+  failures (the engine test and this compile error) had slipped through because no local build was run for
+  Step 1; a GPUI render closure's captures need a clone per call.
+
 ## Deferred issues (todo candidates)
 
 - **Pending manual check** (Step 1's hands-on Done-when; the step's checkbox
