@@ -289,7 +289,7 @@ photo and on a dark surface and at `MARK_LIGHT_SCALE` 700 on a surface
 `theme::is_light` calls light; a low photo's face icon is `Neutral` 400 and
 a neutral one white (`palette::face`, which `MarkState::color` and the `f`
 overlay's AF mark read), the burst badge `#fafafa`. What else is drawn over
-the photo is fixed too (`overlay.rs`, `peaking.rs`, `perfgraph.rs`, the
+the photo is fixed too (`overlay.rs`, `peaking.rs`, `focusmask.rs`, `perfgraph.rs`, the
 strip marks' dark copies and the face labels' halos). Every strip mark over
 the photo (stars, pick / reject dot, face focus icon, closed-eyes mark,
 burst badge) takes one black copy at `(+1, +1)` (`MARK_SHADOW`, the dot's a
@@ -1671,8 +1671,8 @@ folder, whose Sort menu is disabled; `get_view.sort` there reports `capture`,
 the order in force (`viewonly::sort_for`). `set_panes` goes through
 `change_panels` (the tree's keyboard handed back from a hidden left pane, a
 1:1 crop re-cut, `panels` written), and `set_overlays` flips only the `f`
-(`toggle_marks`), `e` (`toggle_peaking`) and `d` (`toggle_perf`) overlays
-and the grayscale that differ. The grayscale is a hold on `g` with no state
+(`toggle_marks`), `e` (`toggle_peaking`), `m` (`toggle_mask`) and `d`
+(`toggle_perf`) overlays and the grayscale that differ. The grayscale is a hold on `g` with no state
 that outlives the key, so `set_overlays` latches it (`grayscale::Hold::set`):
 on until a call sets it off or the user's own press of the key goes up; the
 window's deactivation, the view's blur and a modifier going up, which end a
@@ -4488,6 +4488,42 @@ overlay comes about 50-60 ms after the image; the held-key measurement showed
 no cost to paging, so no cheaper filter was tried. The 1:1 crop needs no
 resize (Sobel 4-6 ms).
 
+### The focus mask reuses peaking's layers and Sobel (Inferred)
+
+`m` (`mask`) toggles `focusmask.rs`'s focus mask, Capture One's Focus Mask in
+kind: the sharp regions of the drawn image as a semi-transparent area, where
+peaking (`e`) lights single edge pixels. Both stay; they are independent,
+each off at launch and not remembered.
+
+- Rule: the mask is a second `peaking::Peaking` instance (`Handpic::mask`),
+  not a copy of the state machine: its own fit and crop layers, its own one
+  job in flight, the same `peaking::Paint` keying (drawn only for the
+  `ImageId` and device size it was computed for). Its job carries no view, so
+  `send_mask` asks `Peaking::view_of` for the job's layer to pick the radius.
+  With both on, up to two background jobs run at once.
+- Rule: the order over the photo is photo, mask, peaking, the `f` marks, the
+  performance graph. The fit view's paint closure paints the mask before
+  `fit_peaking`; `zoom::Paint::paint` paints the crop's mask before its
+  peaking and returns both wanted sizes in `zoom::Wanted`, so neither hides
+  the other; the closure's `cx.defer` asks for each layer it wants.
+- Rule: the computation shares peaking's arithmetic (`peaking::luma`, BT.601,
+  and `peaking::sobel`, `|gx| + |gy|` of the 3x3 Sobel, peaking's own output
+  unchanged), resizes to the drawn size through the same
+  `peaking::overlay_of`, then smooths the magnitude with two separable box
+  blurs by running sums, each window clipped at the borders and divided by
+  its count. Alpha is 0 at and below `MASK_THRESHOLD`, ramping over
+  `MASK_RAMP` to `MASK_OPACITY`, in `MASK_COLOR` (green). The box radius
+  (`focusmask::radius`) is the drawn long edge over `FIT_RADIUS_DIVISOR`, at
+  least `FIT_RADIUS_MIN`, in the fit view, and `CROP_RADIUS` native pixels on
+  the 1:1 crop. Its timing line is `mask WxH resize= compute=`.
+- Rule: the mask writes straight (not premultiplied) alpha: the Windows
+  polychrome sprite pipeline blends with `SRC_ALPHA` / `INV_SRC_ALPHA` and
+  its fragment shader does not premultiply the sample.
+- Rule: like peaking, the fit view's mask is measured on the preview at its
+  drawn size, not the full-size JPEG, so it can tint a slightly soft area;
+  the 1:1 crop's mask is the precise check. Overlays are painted with the
+  grayscale flag off, so the mask stays green while `g` is held.
+
 ### A held `g` grays only the photo, through the sprite flag (Measured)
 
 `grayscale` (default `g`) is held, not toggled: `grayscale.rs`'s `Hold` is on
@@ -4497,7 +4533,7 @@ into the color's luminance, alpha kept, on all three backends, so the fit
 image in the preview canvas's closure and `zoom::Paint`'s placeholder and crop
 pass `Hold::is_on()` and no texture is re-uploaded or copied. Unlike the Tauri
 app, whose CSS filter on `#canvas` also grayed them, the peaking layer, the
-`f` overlay and the performance graph keep their colors, by the user's choice,
+focus mask, the `f` overlay and the performance graph keep their colors, by the user's choice,
 so they stay readable over the gray photo.
 
 The press is a `grayscale` arm of `key_down`'s action `match`, so the

@@ -74,6 +74,7 @@ const DEFAULTS: &[(&str, &[&str])] = &[
     ("grayscale", &["g"]),
     ("performance", &["d"]),
     ("peaking", &["e"]),
+    ("mask", &["m"]),
     ("rate1", &["1"]),
     ("rate2", &["2"]),
     ("rate3", &["3"]),
@@ -745,7 +746,7 @@ mod tests {
 
     #[test]
     fn a_stored_key_stays_when_a_later_version_makes_it_a_default() {
-        for (key, action) in [("d", "performance"), ("e", "peaking")] {
+        for (key, action) in [("d", "performance"), ("e", "peaking"), ("m", "mask")] {
             let stored = json!({"next": ["arrowright", key]});
             let keymap = Keymap::from_overrides(Some(&stored));
             assert_eq!(keys_of(&keymap, "next"), vec!["arrowright", key]);
@@ -806,6 +807,7 @@ mod tests {
             ("grayscale", "g"),
             ("performance", "d"),
             ("peaking", "e"),
+            ("mask", "m"),
             ("rate1", "1"),
             ("rate2", "2"),
             ("rate3", "3"),

@@ -295,7 +295,16 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   in the fitted view and in the 1:1 focus check, so the in-focus plane stands
   out; pressing it again removes them. The edges are measured at the size the
   image is drawn, a moment after it appears. It is off at launch and not
-  remembered. Holding `g` grays the red too.
+  remembered. Holding `g` keeps the red.
+- **Focus mask**: `m` tints the sharp areas of the viewed image in
+  semi-transparent green, in the fitted view and in the 1:1 focus check, so
+  the extent of the in-focus range reads as an area rather than as thin edge
+  lines; pressing it again removes it. Like peaking, it is measured at the
+  size the image is drawn, a moment after it appears, so the fitted view's
+  mask comes from the preview, not the full-size image, and a slightly soft
+  area can still be tinted there; the 1:1 focus check's mask is the precise
+  one. It is off at launch, not remembered and independent of `e`: with both
+  on, peaking's red is drawn over the mask. Holding `g` keeps the mask green.
 - **Performance graph**: `d` shows a graph along the bottom of the viewer
   with the last 60 seconds of five series: a red bar per file switch, its
   height the time from the key or click to the preview being drawn (on a ms
@@ -950,6 +959,7 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
 | `f` | toggle the focus mark |
 | `z` | toggle the 1:1 focus check |
 | `e` | toggle focus peaking |
+| `m` | toggle the focus mask |
 | `g` (hold) | grayscale preview |
 | `d` | toggle the performance graph |
 | `1`-`5` | rate the current file that many stars |
@@ -1144,7 +1154,7 @@ settings store takes its value over from an earlier install's (see
 | `reject_rest` | Reject the other frames of the current photo's burst, as `Shift+x` does |
 | `undo` / `redo` | Undo or redo the newest change, as the keys do (a redo of a move to the Trash is confirmed as above) |
 | `set_sort` / `set_filter` | Set the strip's order or the filter's checks, as the menus do |
-| `set_panes` / `set_overlays` | Show or hide the panes, or turn the focus mark, focus peaking, the performance graph and the grayscale view on or off |
+| `set_panes` / `set_overlays` | Show or hide the panes, or turn the focus mark, focus peaking, the focus mask, the performance graph and the grayscale view on or off |
 | `list_folders` / `open_folder` / `tree_folder` / `reveal` | List the tree's roots or a folder's subfolders, open a folder, expand, collapse or refresh a tree row, and show a folder or photo in the file manager |
 | `get_status` / `wait_for_idle` | What the status row, its task list and the notifications say, the operation under way or last ended, and a pending preview; or wait until nothing is under way |
 | `trash_photos` | Move the given photos, or the selection, to the Trash, or delete them permanently |

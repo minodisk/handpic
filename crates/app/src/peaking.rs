@@ -26,35 +26,43 @@ pub fn peaking(bgra: &[u8], width: usize, height: usize) -> Vec<u8> {
     if width < 3 || height < 3 {
         return overlay;
     }
-    let luma: Vec<f32> = bgra
-        .as_chunks::<4>()
+    let luma = luma(bgra, width, height);
+    let [red, green, blue] = PEAKING_COLOR;
+    for y in 1..height - 1 {
+        let row = y * width;
+        for x in 1..width - 1 {
+            let here = row + x;
+            if sobel(&luma, width, here) >= PEAKING_THRESHOLD {
+                overlay[here * 4..here * 4 + 4].copy_from_slice(&[blue, green, red, 255]);
+            }
+        }
+    }
+    overlay
+}
+
+/// The BT.601 luminance of each pixel of a `width` x `height` BGRA image.
+pub fn luma(bgra: &[u8], width: usize, height: usize) -> Vec<f32> {
+    bgra.as_chunks::<4>()
         .0
         .iter()
         .take(width * height)
         .map(|p| {
             (0.299 * f64::from(p[2]) + 0.587 * f64::from(p[1]) + 0.114 * f64::from(p[0])) as f32
         })
-        .collect();
+        .collect()
+}
+
+/// `|gx| + |gy|` of the 3x3 Sobel at `here`, a pixel off the border of a
+/// `width`-wide `luma`.
+pub fn sobel(luma: &[f32], width: usize, here: usize) -> f64 {
     let l = |i: usize| f64::from(luma[i]);
-    let [red, green, blue] = PEAKING_COLOR;
-    for y in 1..height - 1 {
-        let row = y * width;
-        for x in 1..width - 1 {
-            let above = row - width + x;
-            let here = row + x;
-            let below = row + width + x;
-            let gx = l(above + 1) - l(above - 1) + 2. * (l(here + 1) - l(here - 1)) + l(below + 1)
-                - l(below - 1);
-            let gy = l(below - 1) + 2. * l(below) + l(below + 1)
-                - l(above - 1)
-                - 2. * l(above)
-                - l(above + 1);
-            if gx.abs() + gy.abs() >= PEAKING_THRESHOLD {
-                overlay[here * 4..here * 4 + 4].copy_from_slice(&[blue, green, red, 255]);
-            }
-        }
-    }
-    overlay
+    let above = here - width;
+    let below = here + width;
+    let gx = l(above + 1) - l(above - 1) + 2. * (l(here + 1) - l(here - 1)) + l(below + 1)
+        - l(below - 1);
+    let gy =
+        l(below - 1) + 2. * l(below) + l(below + 1) - l(above - 1) - 2. * l(above) - l(above + 1);
+    gx.abs() + gy.abs()
 }
 
 /// The two images peaking draws over.
@@ -182,6 +190,15 @@ impl<S: Clone + PartialEq, O> Peaking<S, O> {
         (release, self.send())
     }
 
+    /// The view whose layer job `tag` computes, while that layer is held.
+    pub fn view_of(&self, tag: u64) -> Option<View> {
+        [View::Fit, View::Crop].into_iter().find(|&view| {
+            self.layers[view as usize]
+                .as_ref()
+                .is_some_and(|layer| layer.tag == tag)
+        })
+    }
+
     /// The layer of `view`: its source, size and overlay once computed. The
     /// overlay is drawn only while that source is drawn at that size.
     pub fn layer(&self, view: View) -> Option<(&S, (u32, u32), Option<&O>)> {
@@ -243,6 +260,8 @@ impl Paint {
 
 /// One computed overlay.
 pub struct Overlay {
+    /// The timing line's lead.
+    pub name: &'static str,
     pub image: Arc<RenderImage>,
     pub size: (u32, u32),
     pub resize: Duration,
@@ -252,7 +271,8 @@ pub struct Overlay {
 impl Overlay {
     pub fn line(&self) -> String {
         format!(
-            "peaking {}x{} resize={} compute={}",
+            "{} {}x{} resize={} compute={}",
+            self.name,
             self.size.0,
             self.size.1,
             ms(self.resize),
@@ -269,6 +289,18 @@ fn ms(d: Duration) -> String {
 /// size first when it differs (bilinear, the nearest to a canvas
 /// `drawImage`).
 pub fn compute(source: &RenderImage, width: u32, height: u32) -> Overlay {
+    overlay_of("peaking", source, width, height, peaking)
+}
+
+/// The overlay `draw` makes of `source` drawn at `width` x `height`, resized
+/// as `compute` does, its timing line led by `name`.
+pub fn overlay_of(
+    name: &'static str,
+    source: &RenderImage,
+    width: u32,
+    height: u32,
+    draw: impl FnOnce(&[u8], usize, usize) -> Vec<u8>,
+) -> Overlay {
     let s = source.size(0);
     let (sw, sh) = (s.width.0 as u32, s.height.0 as u32);
     let bytes = source.as_bytes(0).unwrap_or_default();
@@ -282,10 +314,11 @@ pub fn compute(source: &RenderImage, width: u32, height: u32) -> Overlay {
         Some(pixels) => (pixels.as_slice(), (width, height)),
         None => (bytes, (sw, sh)),
     };
-    let overlay = peaking(pixels, w as usize, h as usize);
+    let overlay = draw(pixels, w as usize, h as usize);
     let compute = started.elapsed();
     let buffer = RgbaImage::from_raw(w, h, overlay).unwrap_or_default();
     Overlay {
+        name,
         image: Arc::new(RenderImage::new(vec![Frame::new(buffer)])),
         size: (w, h),
         resize,
@@ -538,6 +571,18 @@ mod tests {
         let (release, next) = p.arrived(sent.unwrap().tag, "stale");
         assert_eq!(release, Some("stale"));
         assert_eq!(next.map(|j| j.source), Some(1));
+    }
+
+    #[test]
+    fn a_sent_job_names_its_view() {
+        let mut p = on();
+        let (_, fit) = p.want(View::Fit, 1, A);
+        let fit = fit.unwrap().tag;
+        assert_eq!(p.view_of(fit), Some(View::Fit));
+        p.want(View::Crop, 2, B);
+        let (_, crop) = p.arrived(fit, "fit");
+        assert_eq!(p.view_of(crop.unwrap().tag), Some(View::Crop));
+        assert_eq!(p.view_of(99), None);
     }
 
     #[test]

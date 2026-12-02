@@ -736,21 +736,25 @@ fn ms(d: Duration) -> String {
 pub struct Paint {
     pub placeholder: Option<(Arc<RenderImage>, Rect)>,
     pub crop: Option<(Arc<RenderImage>, (u32, u32))>,
+    pub mask: peaking::Paint,
     pub peaking: peaking::Paint,
     /// Whether the placeholder and the crop are drawn in grayscale.
     pub grayscale: bool,
 }
 
+/// The crop drawn, and the size each of its overlays is to be asked for at.
+pub struct Wanted {
+    pub crop: Arc<RenderImage>,
+    pub mask: Option<(u32, u32)>,
+    pub peaking: Option<(u32, u32)>,
+}
+
 impl Paint {
     /// The placeholder and the crop over it, one JPEG pixel per device pixel,
-    /// the point of interest at the canvas center, clipped to `bounds`, and
-    /// the crop's peaking overlay. The crop and its size when the overlay is
-    /// to be asked for.
-    pub fn paint(
-        self,
-        bounds: Bounds<Pixels>,
-        window: &mut Window,
-    ) -> Option<(Arc<RenderImage>, (u32, u32))> {
+    /// the point of interest at the canvas center, clipped to `bounds`, then
+    /// the crop's focus mask and its peaking overlay over that. `None`
+    /// without a crop.
+    pub fn paint(self, bounds: Bounds<Pixels>, window: &mut Window) -> Option<Wanted> {
         let scale = window.scale_factor();
         let center = canvas_center(
             (f32::from(bounds.origin.x), f32::from(bounds.origin.y)),
@@ -787,8 +791,13 @@ impl Paint {
         let s = image.size(0);
         let target = at(x, y, s.width.0 as f32, s.height.0 as f32);
         draw(image.clone(), target);
-        let wanted = self.peaking.paint(&image, bounds, target, window)?;
-        Some((image, wanted))
+        let mask = self.mask.paint(&image, bounds, target, window);
+        let peaking = self.peaking.paint(&image, bounds, target, window);
+        Some(Wanted {
+            crop: image,
+            mask,
+            peaking,
+        })
     }
 }
 
