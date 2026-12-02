@@ -18,8 +18,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     ClickEvent, Context, ElementId, Empty, Entity, EventEmitter, FocusHandle, Focusable,
-    FontWeight, KeyBinding, KeyDownEvent, MouseDownEvent, NoAction, PathPromptOptions, Pixels,
-    SharedString, Window, div, prelude::*, px, transparent_black,
+    FontWeight, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent, NoAction, PathPromptOptions,
+    Pixels, SharedString, Window, div, prelude::*, px, transparent_black,
 };
 
 use handpic_core::{i18n, xmp::LabelNames};
@@ -488,11 +488,11 @@ impl SettingsView {
     /// so a field is told by the `Input` key context on the focused path.
     fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let name = keys::key_name(&e.keystroke);
-        let key = self.model.key(name.as_deref());
         let typing = window
             .context_stack()
             .iter()
             .any(|context| context.contains(INPUT_CONTEXT));
+        let key = self.model.key_in(name.as_deref(), typing);
         if !settingsmodal::stops(&key, typing) {
             return;
         }
@@ -526,13 +526,15 @@ impl SettingsView {
     }
 
     /// The component's sidebar switches pages in its own state, which the
-    /// view cannot observe, so any pointer press inside the box cancels a
-    /// capture, before the pressed control's own click runs. A pending move
-    /// is left alone, as a press clearing it would redraw its row without the
-    /// `Move` button before that button's click: Escape, `Cancel`, another
-    /// edit or capture, or a close drops it.
+    /// view cannot observe, so any pointer press inside the box drops a
+    /// capture and a pending move, before the pressed control's own click
+    /// runs. The move's `Move` and `Cancel` buttons act on their own mouse
+    /// down, which bubbles after this capture-phase handler in the same
+    /// dispatch and carries its own copy of the move, so the re-render this
+    /// press causes cannot remove them first.
     fn cancel_capture(&mut self, cx: &mut Context<Self>) {
-        if self.model.capturing.take().is_some() {
+        if self.model.capturing.is_some() || self.model.moving.is_some() {
+            self.model.press();
             cx.notify();
         }
     }
@@ -901,12 +903,12 @@ impl SettingsView {
             let action = b.action;
             let keys = b.keys.clone();
             let capturing = self.model.capturing == Some(action);
-            let question = self
+            let pending = self
                 .model
                 .moving
-                .as_ref()
-                .filter(|pending| pending.action == action)
-                .map(settingsmodal::move_prompt);
+                .clone()
+                .filter(|pending| pending.action == action);
+            let question = pending.as_ref().map(settingsmodal::move_prompt);
             let view = view.clone();
             SettingItem::new(
                 settingsmodal::shortcut_label(action),
@@ -946,24 +948,40 @@ impl SettingsView {
                                 .items_center()
                                 .gap(px(4.))
                                 .child(div().text_size(px(13.)).child(SharedString::from(question)))
-                                .child(small_button("move", "Move").on_click(window.listener_for(
-                                    &view,
-                                    |this, _: &ClickEvent, window, cx| {
-                                        this.confirm_move(cx);
-                                        // The pressed button is gone with the question.
-                                        window.focus(&this.focus, cx);
-                                    },
-                                )))
-                                .child(small_button("move-cancel", "Cancel").on_click(
-                                    window.listener_for(
-                                        &view,
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.model.moving = None;
-                                            window.focus(&this.focus, cx);
-                                            cx.notify();
-                                        },
-                                    ),
-                                ))
+                                .child(
+                                    div()
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            window.listener_for(
+                                                &view,
+                                                move |this, _: &MouseDownEvent, window, cx| {
+                                                    if let Some(pending) = pending.clone() {
+                                                        this.edit(
+                                                            Edit::Move(pending.action, pending.key),
+                                                            cx,
+                                                        );
+                                                    }
+                                                    window.focus(&this.focus, cx);
+                                                },
+                                            ),
+                                        )
+                                        .child(small_button("move", "Move")),
+                                )
+                                .child(
+                                    div()
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            window.listener_for(
+                                                &view,
+                                                |this, _: &MouseDownEvent, window, cx| {
+                                                    this.model.moving = None;
+                                                    window.focus(&this.focus, cx);
+                                                    cx.notify();
+                                                },
+                                            ),
+                                        )
+                                        .child(small_button("move-cancel", "Cancel")),
+                                )
                                 .into_any_element()
                         } else if capturing {
                             div()

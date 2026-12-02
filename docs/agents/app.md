@@ -3092,12 +3092,15 @@ as it was, a success emits `Change::Keymap`, on which the window replaces
   nothing while it waits, and a close drops both (`SettingsModal::close`).
   A new capture or any edit drops a pending move too. A page switch is the component's and the view
   cannot observe it, so in its place any pointer press inside the box
-  cancels (`cancel_capture`, a capture-phase `capture_any_mouse_down`, which
+  cancels a capture and drops a pending move (`cancel_capture`,
+  `SettingsModal::press`, a capture-phase `capture_any_mouse_down`, which
   runs before the pressed control's own click: a `+` pressed on another row
-  then captures for that row). This differed from the Tauri app, where only
-  a tab switch or a close cancelled. A pending move is not dropped by a
-  press: a press clearing it would redraw the row without its `Move` button
-  before that button's click ran.
+  then captures for that row). The move's `Move` and `Cancel` buttons act on
+  their own mouse down (bubble phase, after the capture-phase drop in the
+  same dispatch), `Move` with its own copy of the `PendingMove`, so the
+  re-render the press causes cannot remove them first. Enter confirms a move
+  only outside a text field (`SettingsModal::key_in`). This differed from the
+  Tauri app, where only a tab switch or a close cancelled.
 - Rule: `tab` and `shift+tab` can be captured. While a row captures, the box
   sets the key context `SettingsCapture` (`settingsview::CAPTURE_CONTEXT`),
   and `main` binds both keys to `NoAction` in it (`capture_keys`, bound with

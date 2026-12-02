@@ -19,12 +19,14 @@
   rule as the message `add` gives) and `Keymap::holder_of(key)`, so
   `settingsmodal::captured` refuses an unbindable key before it offers a
   move without duplicating the engine's scan.
-- A pending move is not dropped by a pointer press (`cancel_capture` leaves
-  it): clearing it in the capture phase would redraw the row without its
-  `Move` button before the button's click. Escape, `Cancel`, another capture,
-  any edit and a close drop it. The `SettingsCapture` key context stays set
-  while a move is pending, so Tab does not walk the focus onto a control and
-  Enter / Escape keep reaching the box's `key_down`.
+- A pending move is dropped by a pointer press like a capture
+  (`cancel_capture` -> `SettingsModal::press`), so it cannot outlive its
+  question across a page switch, a search or a click into a field (Review
+  Round 1 item 1). `Move` and `Cancel` act on their own mouse down with the
+  `PendingMove` captured, which bubbles after the capture-phase drop, so the
+  re-render cannot remove them before they act. Enter confirms a move only
+  when no text field is focused (`key_in`). The `SettingsCapture` key context
+  stays set only while a capture or a move is pending.
 - Per the user's standing rule, no local cargo build, clippy or test run was
   made (`mise run ci:local` skipped); only `mise run fmt` ran. The PR's
   GitHub checks are the compile and test gate for this step.
@@ -44,10 +46,3 @@
   changes and the settings stay open. Also click `×` on an action's only key:
   the row shows `Unassigned`. Related files:
   `crates/app/src/settingsview.rs`, `crates/app/src/settingsmodal.rs`.
-- A pending move survives a sidebar page switch (the view cannot observe the
-  component's page change, and a press does not drop the move, see above).
-  Enter on the other page would then confirm a question no longer on screen.
-  Basis: the Step 1 implementation's choice for `cancel_capture`. A fix would
-  need the press to skip only the row's own `Move` / `Cancel` buttons (for
-  example a hit test against their bounds). Files:
-  `crates/app/src/settingsview.rs` (`cancel_capture`, `layer`).

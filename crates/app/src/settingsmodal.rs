@@ -537,6 +537,22 @@ impl SettingsModal {
         self.moving = None;
     }
 
+    /// A pointer press inside the box: it drops a capture and a pending move,
+    /// as the question it belonged to may be off screen after the press.
+    pub fn press(&mut self) {
+        self.capturing = None;
+        self.moving = None;
+    }
+
+    /// `key` with a text field's focus told: Enter in a field is the
+    /// field's own, never a pending move's confirmation.
+    pub fn key_in(&self, key: Option<&str>, typing: bool) -> ModalKey {
+        match self.key(key) {
+            ModalKey::Confirm if typing => ModalKey::Native,
+            other => other,
+        }
+    }
+
     /// `key` is `keys::key_name`'s name, `None` for a lone modifier. While a
     /// row captures, Escape cancels the capture and any other key is added;
     /// while a move waits, Enter confirms it, Escape cancels it and any other
@@ -815,6 +831,19 @@ mod tests {
         assert!(modal.is_open());
         assert_eq!(modal.key(Some("escape")), ModalKey::Close);
         assert_eq!(keymap, Keymap::defaults());
+    }
+
+    #[test]
+    fn a_press_drops_a_pending_move_and_enter_in_a_field_does_not_confirm() {
+        let keymap = Keymap::defaults();
+        let mut modal = open();
+        capture(&mut modal, &keymap, "pick", "x");
+        assert_eq!(modal.key_in(Some("enter"), true), ModalKey::Native);
+        assert_eq!(modal.key_in(Some("enter"), false), ModalKey::Confirm);
+        modal.press();
+        assert_eq!(modal.moving, None);
+        assert_eq!(modal.capturing, None);
+        assert_eq!(modal.key_in(Some("enter"), false), ModalKey::Native);
     }
 
     #[test]
