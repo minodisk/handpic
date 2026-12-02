@@ -31,6 +31,20 @@
   made (`mise run ci:local` skipped); only `mise run fmt` ran. The PR's
   GitHub checks are the compile and test gate for this step.
 
+- `mise run ci:local` caught a regression the skipped local run had let
+  through: `an_edit_freeing_a_displaced_key_gives_it_back` (a test from
+  before the branch) got `[]` for `pick` after `reject` gave `p` back.
+  `refill` re-derives the keymap from `overrides()` computed after the edit,
+  and once a stored `[]` started meaning "unassigned", a robbed action whose
+  default the edit had just freed showed up there as `"pick": []` and loaded
+  back empty. The fix (in the code, not the test): `refill` takes the
+  overrides from before the edit and the actions the edit changed, and drops
+  an empty list for an action the edit did not change and that was not
+  stored before, so a robbed action takes its default back while an action
+  the user emptied (an edited one, or one already stored as `[]`) stays
+  unassigned. The plan's accepted asymmetry (an emptied action stops being
+  stored as `[]` once another action takes its default) is unchanged.
+
 ## Deferred issues (todo candidates)
 
 - **Pending manual check** (Step 1's hands-on Done-when; the step's checkbox

@@ -460,14 +460,17 @@ impl Keymap {
         if self.bindings[i].keys.iter().any(|k| k == key) {
             return Err(format!("{key:?} is already bound to {action}"));
         }
-        if let Some(other) = self.holder(i, key) {
+        let before = self.overrides();
+        let holder = self.holder(i, key);
+        if let Some(other) = holder {
             let j = self.index(other)?;
             self.bindings[j].keys.retain(|k| k != key);
             self.inactive.remove(other);
         }
         self.bindings[i].keys.push(key.to_string());
         self.inactive.remove(action);
-        self.refill();
+        let edited = [Some(self.bindings[i].action), holder];
+        self.refill(&before, &edited);
         Ok(())
     }
 
@@ -483,13 +486,14 @@ impl Keymap {
     /// action with none, stored as an empty list.
     pub fn remove(&mut self, action: &str, key: &str) -> Result<(), String> {
         let i = self.index(action)?;
-        let keys = &mut self.bindings[i].keys;
+        let keys = &self.bindings[i].keys;
         let Some(at) = keys.iter().position(|k| k == key) else {
             return Err(format!("{key:?} is not bound to {action}"));
         };
-        keys.remove(at);
+        let before = self.overrides();
+        self.bindings[i].keys.remove(at);
         self.inactive.remove(action);
-        self.refill();
+        self.refill(&before, &[Some(self.bindings[i].action)]);
         Ok(())
     }
 
@@ -521,17 +525,29 @@ impl Keymap {
         }) {
             return Err(format!("{key:?} is bound to {other}"));
         }
+        let before = self.overrides();
         self.bindings[i].keys = defaults;
         self.inactive.remove(action);
-        self.refill();
+        self.refill(&before, &[Some(self.bindings[i].action)]);
         Ok(())
     }
 
     /// Give an action left keyless by a stored override back the default keys
     /// an edit has freed, as a reload would: re-derive the keymap from its own
-    /// overrides.
-    fn refill(&mut self) {
-        *self = Keymap::from_overrides(Some(&self.overrides()));
+    /// overrides. `before` is the overrides ahead of the edit and `edited`
+    /// the actions it changed: an action the edit did not change that was
+    /// not stored before (a robbed one) is not stored as an empty list now,
+    /// so it takes its freed default back rather than staying unassigned.
+    fn refill(&mut self, before: &Value, edited: &[Option<&'static str>]) {
+        let mut overrides = self.overrides();
+        if let Value::Object(map) = &mut overrides {
+            map.retain(|action, value| {
+                edited.contains(&Some(action.as_str()))
+                    || before.get(action).is_some()
+                    || value.as_array().is_none_or(|keys| !keys.is_empty())
+            });
+        }
+        *self = Keymap::from_overrides(Some(&overrides));
     }
 
     /// Restore every action's default keys.
