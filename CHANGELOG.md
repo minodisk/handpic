@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.6.0](https://github.com/minodisk/handpic/compare/v2.5.0...v2.6.0) (2026-12-02)
+
+
+### Features
+
+* **app:** add a focus mask overlay on m ([#1415](https://github.com/minodisk/handpic/issues/1415)) ([43968e7](https://github.com/minodisk/handpic/commit/43968e72320d5e3159af184ec538ba3290344b40))
+* **app:** add the lastJudged key to jump after the last judged photo ([#1414](https://github.com/minodisk/handpic/issues/1414)) ([78a2e13](https://github.com/minodisk/handpic/commit/78a2e13aa03982fb05144612ce50f63d8786fa9a))
+* **app:** move a bound shortcut key on confirmation and allow unassigned actions ([#1412](https://github.com/minodisk/handpic/issues/1412)) ([5e5786f](https://github.com/minodisk/handpic/commit/5e5786fc2aab2e548b05fcadbe103c9e2fe81219))
+* **app:** one palette and one treatment for the strip's and the menus' marks ([#1409](https://github.com/minodisk/handpic/issues/1409)) ([8ea6c4d](https://github.com/minodisk/handpic/commit/8ea6c4d60e17b519a21b76c96d7e2573d81e2843))
+* **app:** stop a held arrow key at the strip's ends with a wrap setting ([#1410](https://github.com/minodisk/handpic/issues/1410)) ([27fe785](https://github.com/minodisk/handpic/commit/27fe78502da8604251cb7fc9b056707723573ef6))
+
+
+### Bug Fixes
+
+* **release:** bump only handpic's crates in the lockfiles ([#1413](https://github.com/minodisk/handpic/issues/1413)) ([f0d4b2a](https://github.com/minodisk/handpic/commit/f0d4b2a78c561765c656b502f9890f75ef7dc4c5))
+
 ## [2.5.0](https://github.com/minodisk/handpic/compare/v2.4.0...v2.5.0) (2026-12-01)
 
 
