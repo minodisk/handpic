@@ -493,7 +493,7 @@ pub fn split_folder(cx: &Context, dir: &str, caller: &str, plan: &Plan) -> Resul
             log::warn!("split folder {dir} but not its labels: {e}");
             add_warning(
                 &mut warning,
-                format!("the files were moved but the folder's color label was not given on ({e})"),
+                format!("the files were moved but the folder's color label was not carried over to the date folders ({e})"),
             );
         }
     }

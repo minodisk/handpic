@@ -329,9 +329,6 @@ pub struct ViewArgs {
     mode: ViewMode,
 }
 
-/// The color labels `set_judgment` accepts: the ones the judgment keys set.
-const LABELS: [&str; 7] = ["Red", "Orange", "Yellow", "Green", "Blue", "Pink", "Purple"];
-
 #[derive(Debug, serde::Serialize, serde::Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 #[schemars(crate = "rmcp::schemars")]
@@ -380,10 +377,13 @@ fn judgment(args: JudgmentArgs) -> Result<Value, String> {
         request.insert("flag".into(), json!(flag));
     }
     if let Some(label) = args.label {
-        if label.as_deref().is_some_and(|l| !LABELS.contains(&l)) {
+        if label
+            .as_deref()
+            .is_some_and(|l| !crate::library::COLORS.contains(&l))
+        {
             return Err(format!(
                 "label must be one of {}, or null",
-                LABELS.join(", ")
+                crate::library::COLORS.join(", ")
             ));
         }
         request.insert("label".into(), json!(label));
