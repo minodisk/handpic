@@ -2046,7 +2046,8 @@ full-size eye measure says).
 - Rule: a test run with MCP on passes `--mcp-port` with a free port other
   than 41917 (an installed Handpic or an earlier Tauri build may hold it), seeds `"mcpEnabled": true`
   through `--import-settings` into a fresh `--settings` store, and passes
-  `--log` with a file in the test folder, next to `--index`.
+  `--library` with a fresh `.sqlite` path and `--log` with a file in the test
+  folder, next to `--index`.
 - Rule: a real-device run that clicks the folder tree checks the target row
   before each click. Test folders are siblings with similar names, so a
   mis-positioned click opens the folder menu of the neighbour. Verify the
@@ -3061,7 +3062,7 @@ call.
   To rehearse an offline launch, set `HTTPS_PROXY=http://127.0.0.1:9`
   on the copy under test: `ureq` 3 reads the proxy variables, so the check
   fails fast (`os error 10061`). A real network cut was not tried. Test copies
-  get their own `--settings`, `--index`, `--log` and `--mcp-port` (seeded with
+  get their own `--settings`, `--index`, `--library`, `--log` and `--mcp-port` (seeded with
   `--import-settings` of `{"mcpEnabled": true}` so `get_status` shows the
   `update` object), and are quit with `Process.CloseMainWindow` on their own
   PID, never by image name, which could hit the user's own Handpic.
