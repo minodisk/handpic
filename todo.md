@@ -731,13 +731,13 @@ Files: `crates/engine/src/update.rs`, `crates/app/src/update.rs`, `crates/app/sr
 
 #### Background
 
-The native-release rc dry run (`v2.0.0-rc.1` / `v2.0.0-rc.2` on `minodisk/handpic`, 2026-11-21) measured the portable ZIP and Inno Setup rows on one Windows PC. Only the coexistence of the two installs was seen. Never exercised: what the two uninstall entries and Start menu shortcuts look like with Riffle 1.10.0 installed and used, and the first launch's settings seeding from Riffle's `settings.json`. The user left the row Unverified. CI and the `settings.rs` tests cover the import. Seen on Windows 11 on 2026-11-27 (results in `docs/plans/_archived/20261127-windows-device-checks-c7/results.md`): Riffle 1.10.0 and Handpic 2.1.0 are installed side by side with two uninstall entries (`Riffle`, `dev.minodisk.handpic_is1`), only Handpic has a Start menu shortcut, and there is no Riffle `settings.json` on that host, so the seeding could not be seen; nothing was uninstalled. Plan: `docs/plans/_archived/20261121-native-release/plan.md`. Record: "The rc dry run on the real feed" in `docs/plans/20261109-gpui-port/packaging-updater.md`.
+The native-release rc dry run (`v2.0.0-rc.1` / `v2.0.0-rc.2` on `minodisk/handpic`, 2026-11-21) measured the portable ZIP and Inno Setup rows on one Windows PC. Only the coexistence of the two installs was seen. Never exercised: what the two uninstall entries and Start menu shortcuts look like with Riffle 1.10.0 installed and used. The user left the row Unverified. Seen on Windows 11 on 2026-11-27 (results in `docs/plans/_archived/20261127-windows-device-checks-c7/results.md`): Riffle 1.10.0 and Handpic 2.1.0 are installed side by side with two uninstall entries (`Riffle`, `dev.minodisk.handpic_is1`), only Handpic has a Start menu shortcut; nothing was uninstalled. The settings seeding from Riffle's `settings.json` this item once also covered no longer exists: `drop-tauri-settings-seed` removed it, and a new store is seeded only from `--import-settings` (plan: `docs/plans/_archived/20261214-drop-tauri-settings-seed/plan.md`). Plan: `docs/plans/_archived/20261121-native-release/plan.md`. Record: "The rc dry run on the real feed" in `docs/plans/20261109-gpui-port/packaging-updater.md`.
 
-Files: `crates/app/src/settings.rs`, `crates/app/packaging/windows/handpic.iss`, `docs/plans/20261109-gpui-port/packaging-updater.md`.
+Files: `crates/app/packaging/windows/handpic.iss`, `docs/plans/20261109-gpui-port/packaging-updater.md`.
 
 #### TODO
 
-- [ ] On Windows with Riffle 1.10.0 installed and used (a `settings.json` holding non-default settings), install Handpic from `Handpic-2.0.0-rc.1-windows-x64-setup.exe` (or a later release). Expect two uninstall entries and two Start menu shortcuts, each removable on its own, and Handpic's first launch to seed its settings from Riffle's `settings.json` (the sidecar format, the keymap and the other keys `settings.rs` imports).
+- [ ] On Windows with Riffle 1.10.0 installed and used, install Handpic from `Handpic-2.0.0-rc.1-windows-x64-setup.exe` (or a later release). Expect two uninstall entries and two Start menu shortcuts, each removable on its own, and Handpic's first launch to start from the default settings (it no longer takes anything from Riffle's `settings.json`).
 
 ---
 

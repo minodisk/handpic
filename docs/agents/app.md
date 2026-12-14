@@ -510,6 +510,9 @@ upstream `LICENSE` unchanged).
 Per Zed's `script/linux`: `libfontconfig-dev`, `libwayland-dev`,
 `libx11-xcb-dev`, `libxkbcommon-x11-dev`, `libvulkan1`, plus a Vulkan-capable
 driver at run time. The `app` CI job's Linux leg installs exactly these.
+A fresh Linux host also needs `pkg-config` and `nasm` to build `crates/app`:
+without them `yeslogic-fontconfig-sys`'s build script panics, and
+`ci:local` stops at `clippy app` with `NASM is not on PATH`.
 At run time wgpu falls back to GL through `libEGL.so.1` when no Vulkan
 adapter is found, so the deb depends on `libegl1` as well as `libvulkan1`
 (see the deb's `Depends` rule under "Packaging"; not measured on a
