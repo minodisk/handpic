@@ -298,8 +298,8 @@ build; `crates/app`'s `src/datadir.rs` places
 its index at `<cache dir>/<IDENTIFIER>/index.sqlite` (or
 `--index <path>`), its settings store at `<config dir>/<IDENTIFIER>/settings.sqlite`
 (or `--settings <path>`) and an Inno Setup install's update staging at
-`<cache dir>/<IDENTIFIER>/update` (`update_staging`) and holds the product's identifiers (`IDENTIFIER`, the
-Handpic one, and the earlier `LEGACY_IDENTIFIERS`), `src/logger.rs` writes the `log` lines to stderr
+`<cache dir>/<IDENTIFIER>/update` (`update_staging`) and holds the product's identifier (`IDENTIFIER`, the
+Handpic one), `src/logger.rs` writes the `log` lines to stderr
 and to a `Handpic.log` in the line format `docs/agents/app-log.md` describes under the `<IDENTIFIER>` folder (or
 `--log <path>`), starting it anew past 1 MB (this crate's `debug` lines too
 under `RUST_LOG=debug`), `src/theme.rs` sets gpui-component's
@@ -326,10 +326,8 @@ menus and the dialogs read with the theme (`cx.theme()`, `roles`), the
 judgment, label band and over-the-photo colors staying fixed, and
 `SCROLLBAR_TRACK`, the scrollbar track's 16 px the tree's rows and the meta
 pane's body keep clear, `src/settings.rs`
-reads the engine's settings store, a new one seeded once from a Tauri
-`settings.json`, only read (`--import-settings <path>`, else, without
-`--settings`, the `IDENTIFIER` folder's under the config dir, else a
-`LEGACY_IDENTIFIERS` one's), into the sidecar format, the label names, the keymap, auto-advance, the
+reads the engine's settings store, a new one seeded once from the JSON
+file `--import-settings <path>` names, only read, else left empty, into the sidecar format, the label names, the keymap, auto-advance, the
 wrap at the ends (`wrapAtEnds`, `wrap::Mode::from_setting`), the
 group threshold (`groupMinFaces`, `group::from_setting`), the
 sort key, the remembered filter, `mcpEnabled`, `mcpAllowDestructive`, the import root and pattern, the shown panes, their widths (`panelWidths`), the strip's height (`stripHeight`), the theme (`theme`), `lastFolder`, `windowBounds` and the last automatic update check (`updateCheckedAt`), and writes them back in order on one thread

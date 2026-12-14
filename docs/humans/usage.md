@@ -1111,9 +1111,8 @@ along while you cull: see what Handpic shows, look at a small preview, move the
 view, record judgments and start the operations of the menus. It is off by
 default: `Let MCP clients connect`, on the settings' `MCP` page, starts the
 server when you turn it on and stops it when you turn it off, without a
-restart, and while it is on the server also starts at every launch. A new
-settings store takes its value over from an earlier install's (see
-[Installing](#installing)). No MCP client can change it.
+restart, and while it is on the server also starts at every launch. No MCP
+client can change it.
 
 - **Endpoint**: `http://127.0.0.1:41917/mcp`, served over Streamable HTTP.
   The `MCP` page shows this address, which you can select and copy, and
@@ -1289,18 +1288,13 @@ not update to this one. Install Handpic as above. The two are separate
 installs, and the earlier one stays until you remove it the way you
 installed it; on Windows the installer's Handpic sits beside it.
 
-What a new install picks up from an earlier one:
+What a new install picks up from an earlier one, and what it does not:
 
 - **Settings**: the settings are kept in `settings.sqlite` under
   `dev.minodisk.handpic` in the OS's config folder
   (`%APPDATA%` on Windows, `~/Library/Application Support` on macOS,
-  `~/.config` on Linux). When that file does not exist yet, it is filled once
-  from an earlier install's `settings.json` in the same config folder, under
-  `dev.minodisk.handpic`, else `com.minodisk.handpic`, else
-  `com.minodisk.riffle`: the sidecar format, the label names, the keys,
-  auto-advance, the sort, the remembered filter, the MCP switches, the import
-  destination and pattern, the panes, the last folder and the window's place. That file is only
-  read, never changed.
+  `~/.config` on Linux). A new install starts from the defaults; the earlier
+  app's settings are not taken over.
 - **Judgments**: they live in the sidecars next to the RAW files, so they
   come back as each folder is opened.
 - **The folder index**: it is a cache, kept in `index.sqlite` under

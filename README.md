@@ -69,7 +69,7 @@ build from source instead, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 **If you used the earlier app** (up to 1.10.0, then called Riffle): it does
 not update to this one. Install Handpic as above. Your judgments are in the
-sidecars and your settings are taken over once; see
+sidecars, and the settings start from the defaults; see
 [docs/humans/usage.md](./docs/humans/usage.md#from-the-earlier-app) for what
 a new install picks up.
 

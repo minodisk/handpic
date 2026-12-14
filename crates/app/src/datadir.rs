@@ -3,9 +3,6 @@ use std::path::{Path, PathBuf};
 /// The product's identifier after the Handpic rename.
 pub const IDENTIFIER: &str = "dev.minodisk.handpic";
 
-/// The identifiers the product had before `IDENTIFIER`, newest first.
-pub const LEGACY_IDENTIFIERS: &[&str] = &["com.minodisk.handpic", "com.minodisk.riffle"];
-
 const INDEX_FILE: &str = "index.sqlite";
 
 /// The index file: `flag` when given, else `index.sqlite` in the
@@ -22,8 +19,7 @@ pub fn update_staging(cache: Option<&Path>) -> Option<PathBuf> {
 }
 
 /// The settings store: `flag` when given, else `settings.sqlite` in the
-/// `<IDENTIFIER>` folder under `config`, next to where the Tauri app kept its
-/// `settings.json`; `None` when neither is known.
+/// `<IDENTIFIER>` folder under `config`; `None` when neither is known.
 pub fn settings_path(flag: Option<PathBuf>, config: Option<&Path>) -> Option<PathBuf> {
     flag.or_else(|| config.map(|config| config.join(IDENTIFIER).join("settings.sqlite")))
 }
