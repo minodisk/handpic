@@ -1,9 +1,9 @@
 //! The app's settings, kept in its own store
 //! (`handpic_engine::store`) and read with the engine's rules, so a
 //! judgment writes the same sidecars with the same label names and keys as
-//! the Tauri app did. A new store is seeded once from an earlier install's
-//! Tauri `settings.json`, which is only ever read and never again once the
-//! store exists.
+//! the Tauri app did. A new store is seeded once from the JSON file
+//! `--import-settings` names, which is only ever read and never again once
+//! the store exists; without it a new store starts empty.
 
 use std::{
     path::{Path, PathBuf},
@@ -22,14 +22,8 @@ use handpic_engine::{
 use serde_json::{Map, Value};
 
 use crate::{
-    datadir::{self, IDENTIFIER, LEGACY_IDENTIFIERS},
-    filter::Stored,
-    group,
-    panels::Panels,
-    panewidths::PaneWidths,
-    session::Geometry,
-    sort::SortKey,
-    stripheight, theme, wrap,
+    datadir, filter::Stored, group, panels::Panels, panewidths::PaneWidths, session::Geometry,
+    sort::SortKey, stripheight, theme, wrap,
 };
 
 pub struct Settings {
@@ -203,23 +197,20 @@ impl Writes {
 
 /// The settings in the store at `path` (`--settings`), else in
 /// `settings.sqlite` under the config dir's `IDENTIFIER` folder. A new store
-/// is seeded from `import` (`--import-settings`) when given; else, only
-/// without `path`, from the first Tauri `settings.json` that exists under the
-/// config dir, the `IDENTIFIER` folder's before the legacy ones. A store that
-/// cannot be opened gives the defaults.
+/// is seeded from `import` (`--import-settings`) when given, else left
+/// empty. A store that cannot be opened gives the defaults.
 pub fn load(path: Option<PathBuf>, import: Option<&Path>) -> Settings {
     load_from(path, import, dirs::config_dir().as_deref())
 }
 
 fn load_from(path: Option<PathBuf>, import: Option<&Path>, config: Option<&Path>) -> Settings {
-    let sources = seed_sources(path.is_some(), import, config);
     let Some(path) = datadir::settings_path(path, config) else {
         log::warn!("no config dir to keep the settings store in, using the defaults");
         return from_values(&Map::new());
     };
     let mut seeded = None;
     let opened = Store::open(&path, || {
-        let (note, values) = seed(&sources);
+        let (note, values) = seed(import);
         seeded = Some(note);
         values
     })
@@ -245,35 +236,18 @@ fn load_from(path: Option<PathBuf>, import: Option<&Path>, config: Option<&Path>
     }
 }
 
-fn seed_sources(has_path: bool, import: Option<&Path>, config: Option<&Path>) -> Vec<PathBuf> {
-    if let Some(import) = import {
-        return vec![import.to_path_buf()];
-    }
-    let (false, Some(config)) = (has_path, config) else {
-        return Vec::new();
-    };
-    std::iter::once(IDENTIFIER)
-        .chain(LEGACY_IDENTIFIERS.iter().copied())
-        .map(|id| config.join(id).join("settings.json"))
-        .collect()
-}
-
 /// What a new store is seeded with, and the log note saying from where.
-fn seed(sources: &[PathBuf]) -> (String, Map<String, Value>) {
-    let Some(found) = sources.iter().find(|p| p.exists()) else {
-        let tried: Vec<String> = sources.iter().map(|p| p.display().to_string()).collect();
-        return (
-            format!("nothing to seed; tried: {}", tried.join(", ")),
-            Map::new(),
-        );
+fn seed(import: Option<&Path>) -> (String, Map<String, Value>) {
+    let Some(import) = import else {
+        return ("nothing to seed, no file given".into(), Map::new());
     };
-    match read(found) {
+    match read(import) {
         Ok(values) => (
-            format!("seeded {} keys from {}", values.len(), found.display()),
+            format!("seeded {} keys from {}", values.len(), import.display()),
             values,
         ),
         Err(e) => (
-            format!("nothing seeded, failed to read {}: {e}", found.display()),
+            format!("nothing seeded, failed to read {}: {e}", import.display()),
             Map::new(),
         ),
     }
@@ -333,7 +307,7 @@ pub fn defaults() -> Settings {
 mod tests {
     use super::{Settings, Writes, load_from};
     use crate::{
-        datadir::{IDENTIFIER, LEGACY_IDENTIFIERS},
+        datadir::IDENTIFIER,
         filter::{FilterFlag, Stored},
         panels::Panels,
         panewidths::{self, PaneWidths},
@@ -346,11 +320,7 @@ mod tests {
     use handpic_core::xmp::LabelNames;
     use handpic_engine::{shortcuts::Keymap, sidecar::SidecarFormat, store::Store};
     use serde_json::{Map, Value, json};
-    use std::{
-        fs,
-        path::{Path, PathBuf},
-        time::Duration,
-    };
+    use std::{fs, path::Path, time::Duration};
 
     /// What the existing store at `path` holds.
     fn values(path: &Path) -> Map<String, Value> {
@@ -363,10 +333,6 @@ mod tests {
     fn write(path: &Path, text: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
-    }
-
-    fn tauri_json(config: &Path, id: &str) -> PathBuf {
-        config.join(id).join("settings.json")
     }
 
     /// The settings of a fresh store `<name>.sqlite` in `dir` seeded from
@@ -690,90 +656,35 @@ mod tests {
     }
 
     #[test]
-    fn the_import_flag_wins_over_the_config_dir() {
+    fn the_import_seeds_the_store_under_the_config_dir() {
         let dir = tempfile::tempdir().unwrap();
         let config = dir.path().join("config");
-        write(
-            &tauri_json(&config, IDENTIFIER),
-            r#"{"sidecarFormat":"dop"}"#,
-        );
         let json = dir.path().join("s.json");
         write(&json, r#"{"sidecarFormat":"both"}"#);
         assert_eq!(
             load_from(None, Some(&json), Some(&config)).format,
             SidecarFormat::Both
         );
-        assert!(config.join(IDENTIFIER).join("settings.sqlite").exists());
+        let store = config.join(IDENTIFIER).join("settings.sqlite");
+        assert_eq!(values(&store).get("sidecarFormat"), Some(&json!("both")));
     }
 
     #[test]
-    fn a_settings_flag_without_an_import_never_looks_under_the_config_dir() {
+    fn without_an_import_a_new_store_is_empty_despite_a_settings_json() {
         let dir = tempfile::tempdir().unwrap();
         let config = dir.path().join("config");
         write(
-            &tauri_json(&config, IDENTIFIER),
+            &config.join(IDENTIFIER).join("settings.json"),
             r#"{"sidecarFormat":"dop"}"#,
         );
+        let s = load_from(None, None, Some(&config));
+        assert_eq!(s.format, SidecarFormat::Xmp);
+        drop(s);
+        assert!(values(&config.join(IDENTIFIER).join("settings.sqlite")).is_empty());
         let s = load_from(Some(dir.path().join("s.sqlite")), None, Some(&config));
         assert_eq!(s.format, SidecarFormat::Xmp);
+        drop(s);
         assert!(values(&dir.path().join("s.sqlite")).is_empty());
-        assert!(!config.join(IDENTIFIER).join("settings.sqlite").exists());
-    }
-
-    #[test]
-    fn the_current_identifier_wins_over_the_legacy_ones() {
-        let dir = tempfile::tempdir().unwrap();
-        write(
-            &tauri_json(dir.path(), IDENTIFIER),
-            r#"{"sidecarFormat":"dop"}"#,
-        );
-        write(
-            &tauri_json(dir.path(), LEGACY_IDENTIFIERS[0]),
-            r#"{"sidecarFormat":"xmp"}"#,
-        );
-        write(
-            &tauri_json(dir.path(), LEGACY_IDENTIFIERS[1]),
-            r#"{"sidecarFormat":"both"}"#,
-        );
-        assert_eq!(
-            load_from(None, None, Some(dir.path())).format,
-            SidecarFormat::Dop
-        );
-    }
-
-    #[test]
-    fn the_newer_legacy_file_wins_when_the_current_one_is_absent() {
-        let dir = tempfile::tempdir().unwrap();
-        write(
-            &tauri_json(dir.path(), LEGACY_IDENTIFIERS[0]),
-            r#"{"sidecarFormat":"dop"}"#,
-        );
-        write(
-            &tauri_json(dir.path(), LEGACY_IDENTIFIERS[1]),
-            r#"{"sidecarFormat":"both"}"#,
-        );
-        assert_eq!(
-            load_from(None, None, Some(dir.path())).format,
-            SidecarFormat::Dop
-        );
-    }
-
-    #[test]
-    fn the_riffle_file_is_used_when_only_it_exists() {
-        let dir = tempfile::tempdir().unwrap();
-        write(
-            &tauri_json(dir.path(), LEGACY_IDENTIFIERS[1]),
-            r#"{"sidecarFormat":"both"}"#,
-        );
-        assert_eq!(
-            load_from(None, None, Some(dir.path())).format,
-            SidecarFormat::Both
-        );
-        let empty = tempfile::tempdir().unwrap();
-        assert_eq!(
-            load_from(None, None, Some(empty.path())).format,
-            SidecarFormat::Xmp
-        );
     }
 
     #[test]

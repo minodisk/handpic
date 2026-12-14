@@ -1363,8 +1363,7 @@ directory is the caller's, and the reveal itself is the app's (GPUI's
 `key TEXT PRIMARY KEY` / `value TEXT NOT NULL` (JSON), WAL, the schema
 version in `user_version`. It is `--settings <path>`, else
 `settings.sqlite` in the `IDENTIFIER` folder under the config dir
-(`datadir::settings_path`), next to where the Tauri app kept its
-`settings.json`. The
+(`datadir::settings_path`). The
 values (`sidecarFormat`, `labelNames`, `shortcuts`, `autoAdvance`, `wrapAtEnds`,
 `sortOrder`, `filter`, `lastFolder`, `windowBounds`) go through the one `from_values` with the engine's
 rules (`SidecarFormat::from_setting`, `sidecar::label_names_setting`,
@@ -1375,16 +1374,13 @@ as capture order and left stored as it is, `Stored::from_setting`, a string
 `lastFolder`, `session::Geometry::from_setting`).
 
 Only a new store (no schema yet: a missing file or a zero-byte one left by a
-crash) is seeded, once, with every key of a Tauri `settings.json` verbatim,
-the schema and the values committed in one transaction. The seed is
-`--import-settings <path>` when given; else, only without `--settings`, the
-first that exists of `<config dir>/<IDENTIFIER>/settings.json` and each
-`<config dir>/<LEGACY_IDENTIFIERS[i]>/settings.json`; with `--settings` and no
-`--import-settings` nothing is seeded and nothing under the config dir is
-read. The JSON is only read, never written, and never read again once the
-store exists, so the two apps' settings diverge from then on. The log names
-the store and, for a new one, how many keys were seeded from which file (or
-the paths tried).
+crash) is seeded, once, with every key of the JSON file `--import-settings <path>`
+names verbatim, the schema and the values committed in one transaction.
+Without the flag nothing is seeded and nothing under the config dir is read;
+a file that cannot be read or parsed seeds nothing either. The JSON is only
+read, never written, and never read again once the store exists. The log
+names the store and, for a new one, how many keys were seeded from which
+file, or why nothing was.
 
 The store is never deleted or recreated, unlike the index (a cache): a file
 that is not a database, or one with a newer `user_version`, is an error left
@@ -3220,7 +3216,7 @@ invalid one leaves the stored one and shows its reason.
 
 The index lives at `<dirs::cache_dir()>/dev.minodisk.handpic/index.sqlite`;
 `--index <path>` overrides it. The folder is named after the Handpic
-identifier (`datadir.rs`'s `IDENTIFIER`, next to `LEGACY_IDENTIFIERS`).
+identifier (`datadir.rs`'s `IDENTIFIER`).
 An index an earlier build kept under another folder is not picked up; pass
 1 rebuilds it. An index that cannot be opened leaves the pager working with
 `no index: …` on the status line.
