@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
         with:
           version: 2026.9.0
 
@@ -227,7 +227,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
         with:
           version: 2026.9.0
 
@@ -458,7 +458,7 @@ jobs:
             libxkbcommon-x11-dev \
             libvulkan1
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
         with:
           version: 2026.9.0
 
