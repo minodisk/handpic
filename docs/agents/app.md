@@ -4271,7 +4271,7 @@ Measured on 2026-11-22 (Windows 11, a 1440 px tall display) in
   ends before a posted key or a capture arrives. Take `ctrl+,` and `reading …`
   checks on a long one, such as a 500-JPEG import preview. Keep the material
   in copies and hardlinks outside the photo folders, and use a fresh
-  `--index`, `--settings` and `--log` per launch with `mcpAllowDestructive`
+  `--index`, `--settings`, `--library` and `--log` per launch with `mcpAllowDestructive`
   off so each folder operation opens its dialog
   (`docs/plans/_archived/20261127-windows-device-checks-folder-dialogs/learnings.md`).
 - Rule: measure layout by scanning pixel runs along a row or column of a window
@@ -4317,7 +4317,7 @@ Measured on 2026-11-22 (Windows 11, a 1440 px tall display) in
   with `mcpAllowDestructive` opens no dialog, so the dialog's keys and
   dimmed buttons stay open too. Colors, legibility and text size still need
   the user's eye on the running window.
-  Launch with a fresh `--index`, `--settings` and `--log`, a fixed
+  Launch with a fresh `--index`, `--settings`, `--library` and `--log`, a fixed
   `--mcp-port`, and `{"mcpEnabled": true}` (plus `"mcpAllowDestructive":
   true` where a run must be confirmed) through `--import-settings`
   ([the plan's learnings](../plans/_archived/20261123-windows-device-checks-mcp-visual/learnings.md)).
@@ -4327,7 +4327,7 @@ Measured on 2026-11-22 (Windows 11, a 1440 px tall display) in
   `stripHeight`").
 - Rule: to check the GUI subsystem (no console window) with test stores,
   start the release exe through `explorer.exe <file>.lnk`, a shortcut whose
-  arguments carry `--index`, `--settings` and `--log`. That launches it
+  arguments carry `--index`, `--settings`, `--library` and `--log`. That launches it
   through Explorer's ShellExecute, as a double-click does.
 - Rule: make many files or a long burst without copying data by hard-linking
   one RAW (`ln` in Git Bash on NTFS): 300 RAW plus `.xmp` links gave a

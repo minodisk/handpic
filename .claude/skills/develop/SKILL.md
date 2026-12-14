@@ -678,7 +678,7 @@ plan folder when 3.5 moves it):
    real-device run on Windows" (what MCP plus `screenshot` can and cannot
    close, the Git Bash path rule, the pass 2 batch rule) and the rules under
    "The MCP companion answers from the view, one channel hop away" (a
-   `--mcp-port` other than 41917, a fresh `--index`, `--settings` and
+   `--mcp-port` other than 41917, a fresh `--index`, `--settings`, `--library` and
    `--log`, `{"mcpEnabled": true}` through `--import-settings`, the previous
    PID gone before the next launch). Reach the endpoint with whatever MCP
    client the session has (a script client on the launch's own
