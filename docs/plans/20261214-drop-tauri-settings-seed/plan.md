@@ -140,3 +140,8 @@ fresh store. An install that already has a `settings.sqlite` sees no change.
    (other sentences); rebase before the PR if it lands first.
 
 ## Progress
+
+- 2026-12-14: Step 1 done. A new settings store is seeded only from the file
+  `--import-settings` names; without it the store starts empty.
+  `LEGACY_IDENTIFIERS` is gone. The regression test was seen failing on the
+  old code (noted in `learnings.md`).
