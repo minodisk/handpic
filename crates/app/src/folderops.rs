@@ -1225,10 +1225,11 @@ impl Handpic {
         if self.dir.is_some() {
             self.resync.hold();
         }
-        let (stores, writer, index, runs) = (
+        let (stores, writer, index, library, runs) = (
             self.stores.clone(),
             self.writer.clone(),
             self.index.clone().ok(),
+            self.library.clone(),
             self.runs.clone(),
         );
         let (watch, trees) = (self.watch.clone(), self.tree_watch.clone());
@@ -1251,6 +1252,7 @@ impl Handpic {
                         watch: &watch,
                         trees: &trees,
                         index,
+                        library: library.as_deref(),
                         runs: &runs,
                     };
                     match plan.kind {
@@ -2137,10 +2139,11 @@ impl Handpic {
         if self.dir.is_some() {
             self.resync.hold();
         }
-        let (stores, writer, index, runs) = (
+        let (stores, writer, index, library, runs) = (
             self.stores.clone(),
             self.writer.clone(),
             self.index.clone().ok(),
+            self.library.clone(),
             self.runs.clone(),
         );
         let (watch, trees) = (self.watch.clone(), self.tree_watch.clone());
@@ -2158,6 +2161,7 @@ impl Handpic {
                         watch: &watch,
                         trees: &trees,
                         index: index.as_deref(),
+                        library: library.as_deref(),
                         runs: &runs,
                     };
                     renamer::rename_folder(&moves, &dir, &name).map(|renamed| {

@@ -465,10 +465,12 @@ mod tests {
 #[cfg(test)]
 mod watch_release {
     use std::path::{Path, PathBuf};
-    use std::sync::mpsc;
+    use std::sync::{Mutex, mpsc};
     use std::time::Duration;
 
     use handpic_engine::datefolder::{plan, split_folder};
+    use handpic_engine::index;
+    use handpic_engine::library::Library;
     use handpic_engine::rename::{Context, rename_folder};
     use handpic_engine::trash::Runs;
     use handpic_engine::treewatch::TreeWatch;
@@ -494,12 +496,21 @@ mod watch_release {
         });
         let trees = TreeWatch::spawn(|_| {});
         let runs = Runs::default();
+        let mut library = Library::open(
+            &temp.path().join("library.sqlite"),
+            crate::tree::IGNORE_CASE,
+        )
+        .unwrap();
+        library.set_label(&s(&a), Some("Red")).unwrap();
+        let library = Mutex::new(library);
         let cx = Context {
             watch: &watch,
             trees: &trees,
             index: None,
+            library: Some(&library),
             runs: &runs,
         };
+        let labels = || index::lock(&library).labels().unwrap();
 
         watch::set(&watch, &canonical(&a), &s(&a));
         trees.set(&[s(&root), s(&a), s(&a.join("x"))]);
@@ -510,6 +521,7 @@ mod watch_release {
         let b = root.join("b");
         assert_eq!(renamed.path, s(&b));
         assert!(b.join("x").is_dir() && !a.exists());
+        assert_eq!(labels(), [(s(&b), "Red".to_owned())]);
 
         watch::set(&watch, &canonical(&b), &s(&b));
         trees.set(&[s(&root), s(&b), s(&b.join("x"))]);
@@ -536,5 +548,12 @@ mod watch_release {
         assert!(!b.exists());
         assert!(root.join("2026-10-31").join("1.jpg").is_file());
         assert!(root.join("2026-11-01").join("2.jpg").is_file());
+        assert_eq!(
+            labels(),
+            [
+                (s(&root.join("2026-10-31")), "Red".to_owned()),
+                (s(&root.join("2026-11-01")), "Red".to_owned()),
+            ]
+        );
     }
 }

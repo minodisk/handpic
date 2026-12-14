@@ -104,7 +104,7 @@ formatting shared by the meta pane (`Metadata`, `metadata`, `read_metadata`) and
 PhotoLab database lookup that gives a fresh `.dop` the registered image's Source
 and master Item Uuids so PhotoLab does not import it as a virtual copy (see
 `docs/agents/photolab.md`), `src/shortcuts.rs` the keymap: the default keys
-and the user's overrides, persisted in the `shortcuts` key, `src/store.rs` the app's settings store (one key / JSON-value SQLite file, seeded once when new, never deleted or recreated), `src/index.rs` the SQLite folder index,
+and the user's overrides, persisted in the `shortcuts` key, `src/store.rs` the app's settings store (one key / JSON-value SQLite file, seeded once when new, never deleted or recreated), `src/library.rs` the library store (`Library`, one SQLite file of what the user said about their folders: each folder's color label in `folder_labels`, one of `COLORS`, keyed by the tree's spelling of the path and compared by `folders::fold`; never deleted or recreated and untouched by Clear Cache and the eviction; `rename_folder` and `split_folder` carry the labels along a folder rename and a date split), `src/index.rs` the SQLite folder index,
 which also keeps each folder's last viewed file in `folders.last_viewed`
 and the files shown in the preview in the separate `views` table (kept by
 eviction, dropped by Clear Cache), which spares a folder holding a viewed file or
@@ -145,7 +145,8 @@ the one `read_dir` of a folder (its RAW files, or its JPEGs when it holds no
 RAW, and the sidecars next to them) and `canonicalize`, `src/folders.rs` the
 folder tree's listing (`roots`, the home directory given by the caller and the
 volumes; `list`, one folder's RAW count and visible subfolders, each
-`FolderNode` with its `is_link`; `REVEAL_LABEL`, `is_hidden`),
+`FolderNode` with its `is_link`; `REVEAL_LABEL`, `is_hidden`; `normalize`
+and `fold`, the path key the app's tree and the library compare by),
 `src/treewatch.rs` the folder tree's watchers (`TreeWatch`, one
 non-recursive watch per expanded folder, `set` making the watched set equal to
 the given folders, each folder's burst debounced into one call of the `spawn`
@@ -206,12 +207,15 @@ over `folders` from the home directory `with_home` gives;
 `mcp_enabled_setting`, the stored `mcpEnabled` rule), `src/rename.rs` the
 folder and RAW file rename (`check_name`, `folder_target`, `file_plan` /
 `file_run`, and `rename_folder`, which releases the watcher and the tree
-watches around the rename and carries the index rows, the folder count rows
-and the recorded trash runs along, given them in a `Context`),
+watches around the rename and carries the index rows, the folder count rows,
+the library's label rows and the recorded trash runs along, given them in a
+`Context`),
 `src/datefolder.rs` the `Rename by
 Capture Date…` plan (`plan_of` from the index's capture times, else the file
 head; `preview`) and the split (`split_folder`, over the same `Context`,
-writing each date folder's count row and dropping the original's),
+writing each date folder's count row and dropping the original's, and
+giving each date folder the original's label, dropped with a removed
+original),
 `src/foldersidecars.rs` the counting, the rewrite and the delete of a
 folder's sidecars (`preview`, `rewrite`, `doomed`, `delete_preview` and
 `delete_run`, which records the run and clears the judgments), none of the
@@ -297,7 +301,9 @@ both behind a `guard` job that checks the version and the secret before the
 build; `crates/app`'s `src/datadir.rs` places
 its index at `<cache dir>/<IDENTIFIER>/index.sqlite` (or
 `--index <path>`), its settings store at `<config dir>/<IDENTIFIER>/settings.sqlite`
-(or `--settings <path>`) and an Inno Setup install's update staging at
+(or `--settings <path>`), its library store at
+`<data dir>/<IDENTIFIER>/library.sqlite` (or `--library <path>`, a store
+that cannot be opened logged and the app run without it) and an Inno Setup install's update staging at
 `<cache dir>/<IDENTIFIER>/update` (`update_staging`) and holds the product's identifier (`IDENTIFIER`, the
 Handpic one), `src/logger.rs` writes the `log` lines to stderr
 and to a `Handpic.log` in the line format `docs/agents/app-log.md` describes under the `<IDENTIFIER>` folder (or
@@ -790,7 +796,7 @@ winning, and opening the folder as a click in the tree does, while
 `drop_outline` draws the Tauri drag outline over the main area; `main.rs`'s
 `open_main` starts the UI layers and opens the window, which `main` and the
 test-only `src/uitest.rs` both call (`Ui`, the view opened on GPUI's
-`TestAppContext` over a temporary index and settings store, GPUI's
+`TestAppContext` over a temporary index, library and settings store, GPUI's
 `test-support` coming from a `gpui-pre-platform` dev-dependency;
 `wait_until`, a bounded real-time wait for the app's own threads; its drop
 quitting the app and removing the folder; its watchdog thread, which writes

@@ -2,7 +2,8 @@
 //! name check and the target planning are pure so they can be tested on temp
 //! dirs; `rename_folder` releases the folder watcher and the tree watches,
 //! renames on disk and carries the index rows and the recorded trash runs
-//! along, so nothing is re-extracted and no judgment is lost. A RAW file
+//! along, so nothing is re-extracted and no judgment is lost, and the folder
+//! color labels of the library follow it. A RAW file
 //! rename carries its sidecars along, but copies a `.xmp` it shares with a
 //! RAW of the same stem that stays, so neither loses it. The scan check and
 //! the sidecar writer's drain are the caller's.
@@ -14,6 +15,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 
 use crate::index::{self, Index};
+use crate::library::Library;
 use crate::sidecar::{existing_sidecar, SidecarFormat};
 use crate::trash::Runs;
 use crate::treewatch::{self, TreeWatch};
@@ -70,13 +72,23 @@ pub fn folder_target(dir: &Path, name: &str) -> Result<PathBuf, String> {
 }
 
 /// What a folder rename or a date split touches besides the disk: the open
-/// folder's watcher, the folder tree's watches, the index when there is one
-/// and the recorded trash runs.
+/// folder's watcher, the folder tree's watches, the index and the library
+/// when there are ones and the recorded trash runs.
 pub struct Context<'a> {
     pub watch: &'a Watch,
     pub trees: &'a TreeWatch,
     pub index: Option<&'a Mutex<Index>>,
+    pub library: Option<&'a Mutex<Library>>,
     pub runs: &'a Runs,
+}
+
+/// Add `text` to the warning a rename or a split returns, after any warning
+/// already raised by the same call.
+pub(crate) fn add_warning(warning: &mut Option<String>, text: String) {
+    *warning = Some(match warning.take() {
+        Some(earlier) => format!("{earlier}; {text}"),
+        None => text,
+    });
 }
 
 /// Rename the folder `dir` to `name`. Does not check for a scan: the caller
@@ -88,13 +100,15 @@ pub struct Context<'a> {
 /// re-render under the new path set them again. The recorded trash runs
 /// follow the rename too (`Runs::rename_dir`), so an undo or redo of a run
 /// over the folder targets its new path. The `folder_counts` rows, keyed by
-/// the caller's spelling, move from `dir` to the target as spelled from it.
-/// A failed rename changes nothing,
+/// the caller's spelling, move from `dir` to the target as spelled from it,
+/// and so do the library's label rows of the folder and of the folders
+/// under it. A failed rename changes nothing,
 /// and puts the released watcher back since there is no reopen to set it
 /// again; a failed index write after a successful rename still returns `Ok`
 /// (the disk is the source of truth, so the caller must rebase and reopen
 /// under the new path) with a warning, and only costs a re-extraction on the
-/// next open.
+/// next open; a failed label write does the same, its warning after the
+/// index's.
 pub fn rename_folder(cx: &Context, dir: &str, name: &str) -> Result<Renamed, String> {
     let target = folder_target(Path::new(dir), name)?;
     let old = std::fs::canonicalize(dir)
@@ -130,6 +144,15 @@ pub fn rename_folder(cx: &Context, dir: &str, name: &str) -> Result<Renamed, Str
                      it is rebuilt on the next open"
                 ));
             }
+        }
+    }
+    if let Some(library) = cx.library {
+        if let Err(e) = index::lock(library).rename_folder(dir, &target.to_string_lossy()) {
+            log::warn!("renamed folder {old} -> {new} but not its labels: {e}");
+            add_warning(
+                &mut warning,
+                format!("the folder was renamed but its color labels were not moved ({e})"),
+            );
         }
     }
     cx.runs.rename_dir(&old, &new);
@@ -314,6 +337,7 @@ mod tests {
         apply, check_name, file_plan, file_run, folder_target, rename_folder, Context, Op,
     };
     use crate::index::{self, Index};
+    use crate::library::Library;
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
 
@@ -611,6 +635,7 @@ mod tests {
             watch: &watch,
             trees: &trees,
             index: Some(&index),
+            library: None,
             runs: &runs,
         };
 
@@ -622,5 +647,95 @@ mod tests {
         let mut expected = vec![(s(&shoot), 3), (s(&shoot.join("sub")), 2), (s(&sibling), 1)];
         expected.sort();
         assert_eq!(index::lock(&index).folder_counts().unwrap(), expected);
+    }
+
+    fn labeled(root: &Path, rows: &[(&Path, &str)]) -> Mutex<Library> {
+        let mut library = Library::open(&root.join("library.sqlite"), false).unwrap();
+        for (folder, color) in rows {
+            library
+                .set_label(&folder.to_string_lossy(), Some(color))
+                .unwrap();
+        }
+        Mutex::new(library)
+    }
+
+    fn labels(library: &Mutex<Library>) -> Vec<(String, String)> {
+        index::lock(library).labels().unwrap()
+    }
+
+    #[test]
+    fn a_folder_rename_carries_its_label_rows() {
+        let root = temp_dir("folder-labels");
+        let photos = root.join("a");
+        let sub = photos.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        let sibling = root.join("a2");
+        std::fs::create_dir(&sibling).unwrap();
+        let shoot = root.join("shoot");
+        let library = labeled(
+            &root,
+            &[
+                (&photos, "Red"),
+                (&sub, "Blue"),
+                (&sibling, "Green"),
+                (&shoot, "Pink"),
+                (&shoot.join("stale"), "Yellow"),
+            ],
+        );
+        let watch = crate::watch::Watch::spawn(|_| {});
+        let trees = crate::treewatch::TreeWatch::spawn(|_| {});
+        let runs = crate::trash::Runs::default();
+        let cx = Context {
+            watch: &watch,
+            trees: &trees,
+            index: None,
+            library: Some(&library),
+            runs: &runs,
+        };
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+
+        let renamed = rename_folder(&cx, &s(&photos), "shoot").unwrap();
+
+        assert_eq!(renamed.warning, None);
+        let mut expected = vec![
+            (s(&sibling), "Green".to_string()),
+            (s(&shoot), "Red".to_string()),
+            (s(&shoot.join("sub")), "Blue".to_string()),
+        ];
+        expected.sort();
+        assert_eq!(labels(&library), expected);
+    }
+
+    #[test]
+    fn a_failed_folder_rename_changes_no_label_row() {
+        let root = temp_dir("folder-labels-failed");
+        let photos = root.join("a");
+        let taken = root.join("taken");
+        std::fs::create_dir_all(photos.join("sub")).unwrap();
+        std::fs::create_dir(&taken).unwrap();
+        let library = labeled(
+            &root,
+            &[
+                (&photos, "Red"),
+                (&photos.join("sub"), "Blue"),
+                (&taken, "Pink"),
+            ],
+        );
+        let before = labels(&library);
+        let watch = crate::watch::Watch::spawn(|_| {});
+        let trees = crate::treewatch::TreeWatch::spawn(|_| {});
+        let runs = crate::trash::Runs::default();
+        let cx = Context {
+            watch: &watch,
+            trees: &trees,
+            index: None,
+            library: Some(&library),
+            runs: &runs,
+        };
+
+        assert!(rename_folder(&cx, &photos.to_string_lossy(), "taken").is_err());
+        assert!(rename_folder(&cx, &photos.to_string_lossy(), "a/b").is_err());
+
+        assert_eq!(labels(&library), before);
     }
 }

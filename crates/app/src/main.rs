@@ -140,6 +140,7 @@ use handpic_engine::{
     exif::Metadata,
     folders::{self, Folder},
     index::{self, Index},
+    library::Library,
     listing::canonicalize,
     sidecar::{self, SidecarFormat, Writer},
     text::{self, SIZE_BASE, format_bytes},
@@ -589,6 +590,8 @@ struct Handpic {
     gate: idle::IdleGate<HeldOp>,
     /// The recorded runs to the Trash, for undo.
     runs: Arc<handpic_engine::trash::Runs>,
+    /// The library store, `None` when it did not open.
+    library: Option<Arc<Mutex<Library>>>,
     /// The undo entry whose restore or redo is out, so a second undo or
     /// redo does nothing until it comes back.
     trash_step: Option<u64>,
@@ -774,6 +777,7 @@ impl Handpic {
     fn new(
         focus: FocusHandle,
         index: Result<Indexes, String>,
+        library: Option<Arc<Mutex<Library>>>,
         settings: Settings,
         mcp_port: Option<u16>,
         prefetch: bool,
@@ -1137,6 +1141,7 @@ impl Handpic {
             window: window.window_handle(),
             gate: idle::IdleGate::default(),
             runs: Arc::default(),
+            library,
             trash_step: None,
             undo_progress: None,
             trashed_state: HashMap::new(),
@@ -1235,6 +1240,7 @@ impl Handpic {
             max,
             index: _,
             settings: _,
+            library: _,
             import_settings: _,
             log: _,
             mcp_port: _,
@@ -8408,6 +8414,25 @@ fn open_index(flag: Option<PathBuf>) -> Result<Indexes, String> {
     Ok((index, reader, path))
 }
 
+/// The library store at `flag`, else under the data dir; `None`, logged with
+/// its path, when it cannot be opened.
+fn open_library(flag: Option<PathBuf>) -> Option<Arc<Mutex<Library>>> {
+    let Some(path) = datadir::library_path(flag, dirs::data_dir().as_deref()) else {
+        log::warn!("no library: no data dir to keep it in");
+        return None;
+    };
+    match Library::open(&path, tree::IGNORE_CASE) {
+        Ok(library) => {
+            log::info!("library: {}", path.display());
+            Some(Arc::new(Mutex::new(library)))
+        }
+        Err(e) => {
+            log::warn!("no library: {}: {e}", path.display());
+            None
+        }
+    }
+}
+
 fn rect_of(bounds: Bounds<Pixels>) -> session::Rect {
     session::Rect {
         x: f32::from(bounds.origin.x),
@@ -8508,6 +8533,7 @@ fn main() {
     logger::install(args.log.take());
     handpic_engine::diagnostics::install_panic_hook();
     let index = open_index(args.index.take()).inspect_err(|e| log::warn!("no index: {e}"));
+    let library = open_library(args.library.take());
     let settings = settings::load(args.settings.take(), args.import_settings.take().as_deref());
     log::info!(
         "settings: sidecarFormat={} autoAdvance={} wrapAtEnds={} sortOrder={} filter={:?} theme={} store={}",
@@ -8536,17 +8562,18 @@ fn main() {
         .run(move |cx: &mut App| {
             cx.set_app_identity(datadir::IDENTIFIER, "Handpic");
             cx.on_window_closed(|cx, _| cx.quit()).detach();
-            open_main(args, index, settings, saved.as_ref(), cx).unwrap();
+            open_main(args, index, library, settings, saved.as_ref(), cx).unwrap();
             cx.activate(true);
         });
 }
 
-/// Starts the UI layers and opens the main window over the given index and
-/// settings: what `main` runs at launch and the UI tests on GPUI's test
+/// Starts the UI layers and opens the main window over the given index,
+/// library and settings: what `main` runs at launch and the UI tests on GPUI's test
 /// platform.
 fn open_main(
     args: Args,
     index: Result<Indexes, String>,
+    library: Option<Arc<Mutex<Library>>>,
     settings: Settings,
     saved: Option<&session::Geometry>,
     cx: &mut App,
@@ -8577,7 +8604,7 @@ fn open_main(
                 window.focus(&focus, cx);
                 Handpic::start(args, cx);
                 Handpic::new(
-                    focus, index, settings, mcp_port, prefetch, remember, window, cx,
+                    focus, index, library, settings, mcp_port, prefetch, remember, window, cx,
                 )
             })
         },

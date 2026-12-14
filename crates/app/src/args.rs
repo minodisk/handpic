@@ -1,6 +1,6 @@
 use std::{ffi::OsString, path::PathBuf};
 
-pub const USAGE: &str = "usage: handpic [<folder>] [--auto N] [--size WxH] [--max N] [--index <path>] [--settings <path>] [--import-settings <path>] [--log <path>] [--mcp-port N] [--no-prefetch]";
+pub const USAGE: &str = "usage: handpic [<folder>] [--auto N] [--size WxH] [--max N] [--index <path>] [--settings <path>] [--library <path>] [--import-settings <path>] [--log <path>] [--mcp-port N] [--no-prefetch]";
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Args {
@@ -10,6 +10,7 @@ pub struct Args {
     pub max: Option<usize>,
     pub index: Option<PathBuf>,
     pub settings: Option<PathBuf>,
+    pub library: Option<PathBuf>,
     pub import_settings: Option<PathBuf>,
     pub log: Option<PathBuf>,
     /// The MCP companion's port when `mcpEnabled` is on, for a test run.
@@ -35,6 +36,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
             Some("--size") => parsed.size = Some(size(&value("--size")?)?),
             Some("--index") => parsed.index = Some(PathBuf::from(value("--index")?)),
             Some("--settings") => parsed.settings = Some(PathBuf::from(value("--settings")?)),
+            Some("--library") => parsed.library = Some(PathBuf::from(value("--library")?)),
             Some("--import-settings") => {
                 parsed.import_settings = Some(PathBuf::from(value("--import-settings")?))
             }
@@ -93,6 +95,8 @@ mod tests {
                 "D:/t/index.sqlite",
                 "--settings",
                 "D:/t/settings.sqlite",
+                "--library",
+                "D:/t/library.sqlite",
                 "--import-settings",
                 "D:/t/settings.json",
                 "--log",
@@ -108,6 +112,7 @@ mod tests {
                 max: Some(5),
                 index: Some(PathBuf::from("D:/t/index.sqlite")),
                 settings: Some(PathBuf::from("D:/t/settings.sqlite")),
+                library: Some(PathBuf::from("D:/t/library.sqlite")),
                 import_settings: Some(PathBuf::from("D:/t/settings.json")),
                 log: Some(PathBuf::from("D:/t/Handpic.log")),
                 mcp_port: Some(41999),
@@ -123,11 +128,17 @@ mod tests {
     }
 
     #[test]
+    fn the_usage_names_the_library_flag() {
+        assert!(USAGE.contains("[--library <path>]"));
+    }
+
+    #[test]
     fn rejects_bad_input() {
         assert!(run(&["--size", "1616"]).is_err());
         assert!(run(&["--auto"]).is_err());
         assert!(run(&["--index"]).is_err());
         assert!(run(&["--settings"]).is_err());
+        assert!(run(&["--library"]).is_err());
         assert!(run(&["--import-settings"]).is_err());
         assert!(run(&["--log"]).is_err());
         assert!(run(&["--mcp-port"]).is_err());
