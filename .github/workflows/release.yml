@@ -120,7 +120,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "version $version"
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
         with:
           version: 2026.9.0
 
