@@ -112,3 +112,5 @@ same way, able to build a release.
   not depend on it: v5 needs no `unzip` either way.
 
 ## Progress
+
+(2026-12-14) Step 1 complete

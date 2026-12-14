@@ -21,3 +21,7 @@
   the PR's run logs, read with `gh run view --log` (a shell command). If the
   toolchain or `CARGO_HOME` is off, add `env: false` to the seven `with:`
   blocks. The step's checkbox was ticked on the automated local criteria.
+  Settled at wrap-up: not filed in `todo.md`. The PR's own required checks
+  run these legs before the merge, and the main agent reads the Windows
+  `app` log with `gh run view --log` before asking for the merge approval
+  (the PR body and the merge report carry what it saw).
