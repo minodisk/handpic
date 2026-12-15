@@ -426,8 +426,7 @@ pub struct TipRegion {
 /// A cell's hover texts:
 /// the label's name over the name band, the scan's error over the rest of
 /// the cell (all of it without a label). The regions never overlap, so no
-/// two tooltips are asked for at once; an empty text gives none, as an
-/// empty `title` shows nothing.
+/// two tooltips are asked for at once; an empty text gives none.
 pub fn tip_regions(
     geometry: Geometry,
     failure: Option<&str>,
