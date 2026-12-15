@@ -2361,8 +2361,8 @@ mod tests {
         assert_eq!(
             listed["children"],
             json!([
-                { "name": "a", "path": path(&dir.join("a")), "is_link": false, "label": null },
-                { "name": "b", "path": path(&dir.join("b")), "is_link": false, "label": "Blue" },
+                { "name": "a", "path": format!("{}/a", path(&dir)), "is_link": false, "label": null },
+                { "name": "b", "path": format!("{}/b", path(&dir)), "is_link": false, "label": "Blue" },
             ])
         );
         let without = list_folders(None, None, Some(path(&dir))).unwrap();
