@@ -131,7 +131,7 @@ accepted).
       the MCP server, so hold it as the index is held (`Arc<Mutex<..>>`).
     - `crates/app/packaging/windows/handpic.iss` needs no change: the
       uninstaller deletes only the update staging, and user data stays.
-- [ ] Step 2: Show the label on the tree row, set it from the tree's right-click menu and over MCP, and document it
+- [x] Step 2: Show the label on the tree row, set it from the tree's right-click menu and over MCP, and document it
   - Done when:
     - A tree row whose folder has a label draws it in that label's color; a
       row without one draws as before. `tree.rs` unit tests cover: a row

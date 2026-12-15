@@ -9,7 +9,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use handpic_engine::folders::{FolderNode, fold, normalize};
+use handpic_engine::{
+    folders::{FolderNode, fold, normalize},
+    library,
+};
 
 /// Whether paths compare ignoring case, as the file systems of Windows and
 /// macOS do by default.
@@ -53,6 +56,14 @@ pub struct Tree {
     roots: Vec<Child>,
     nodes: HashMap<String, Node>,
     cached: Cached,
+    labels: Labels,
+}
+
+/// The color labels the library store holds, keyed as `Cached`'s counts.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Labels {
+    colors: HashMap<String, &'static str>,
+    ignore_case: bool,
 }
 
 /// The counts the index's `folder_counts` table holds, each by the tree
@@ -130,6 +141,8 @@ pub struct Row {
     /// The listed count, else the cached one.
     pub raw_count: Option<usize>,
     pub failed: Option<String>,
+    /// The folder's color label, one of `library::COLORS`.
+    pub label: Option<&'static str>,
 }
 
 impl Tree {
@@ -247,6 +260,32 @@ impl Tree {
         };
     }
 
+    /// Replaces the color labels with the stored ones, each by the path it
+    /// was set on; a node shows the one its path matches, listed or not.
+    pub fn set_labels(
+        &mut self,
+        labels: impl IntoIterator<Item = (String, String)>,
+        ignore_case: bool,
+    ) {
+        self.labels = Labels {
+            colors: labels
+                .into_iter()
+                .filter_map(|(dir, color)| Some((fold(&dir, ignore_case), library::color(&color)?)))
+                .collect(),
+            ignore_case,
+        };
+    }
+
+    /// Sets the color label of `path`, or clears it with `None`.
+    pub fn set_label(&mut self, path: &str, color: Option<&'static str>, ignore_case: bool) {
+        let key = fold(path, ignore_case);
+        self.labels.ignore_case = ignore_case;
+        match color {
+            Some(color) => self.labels.colors.insert(key, color),
+            None => self.labels.colors.remove(&key),
+        };
+    }
+
     /// Sets the listed count of the nodes that are `path`, as a listing of
     /// it would, leaving their children as they are. The paths of the nodes
     /// it set, empty when none is `path`.
@@ -279,6 +318,13 @@ impl Tree {
                 .get(&fold(&node.path, self.cached.ignore_case))
                 .copied()
         })
+    }
+
+    fn label_of(&self, node: &Node) -> Option<&'static str> {
+        self.labels
+            .colors
+            .get(&fold(&node.path, self.labels.ignore_case))
+            .copied()
     }
 
     /// The children of `node` the tree draws, or `None` until it is listed.
@@ -318,6 +364,7 @@ impl Tree {
                 expandable: children.as_ref().is_none_or(|c| !c.is_empty()),
                 raw_count: self.count_of(node),
                 failed: node.failed.clone(),
+                label: self.label_of(node),
             });
             if node.expanded
                 && let Some(children) = children
@@ -376,7 +423,9 @@ impl Tree {
     /// child or node already under `new_path` is dropped only where the old
     /// folder is there to take its place: a parent re-listed before the
     /// rename arrived keeps its child at `new_path`, and a node at `new_path`
-    /// stays when no node at `old_path` moves onto it.
+    /// stays when no node at `old_path` moves onto it. The color labels move
+    /// as the library store's rows do, the ones already under `new_path`
+    /// dropped.
     pub fn rename_folder(
         &mut self,
         old_path: &str,
@@ -438,6 +487,15 @@ impl Tree {
             })
             .collect();
         self.roots = self.roots.iter().map(child).collect();
+        self.labels.colors = std::mem::take(&mut self.labels.colors)
+            .into_iter()
+            .filter(|(key, _)| !stale(key))
+            .map(|(key, color)| {
+                let key = rebase(&key, old_path, new_path, ignore_case)
+                    .map_or(key, |moved| fold(&moved, ignore_case));
+                (key, color)
+            })
+            .collect();
     }
 }
 
@@ -846,6 +904,96 @@ mod tests {
         assert!(tree.rows()[0].expandable);
         tree.set_children("/home/me", 0, vec![]);
         assert!(!tree.rows()[0].expandable);
+    }
+
+    fn labels(tree: &Tree) -> Vec<(String, Option<&'static str>)> {
+        tree.rows()
+            .into_iter()
+            .map(|row| (row.path, row.label))
+            .collect()
+    }
+
+    fn pairs(rows: &[(&str, &str)]) -> Vec<(String, String)> {
+        rows.iter()
+            .map(|(dir, color)| ((*dir).to_owned(), (*color).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn a_row_takes_the_stored_label_by_another_case_only_when_ignoring_it() {
+        for ignore_case in [true, false] {
+            let mut tree = with_roots(&[child("C", "C:\\")]);
+            tree.set_labels(
+                pairs(&[("c:/", "Red"), ("C:/PHOTOS/", "Blue"), ("C:\\b", "Green")]),
+                ignore_case,
+            );
+            tree.expand("C:\\");
+            tree.set_children(
+                "C:\\",
+                0,
+                vec![
+                    child("a", "C:\\a"),
+                    child("b", "C:\\b"),
+                    child("Photos", "C:\\Photos"),
+                ],
+            );
+            assert_eq!(
+                labels(&tree),
+                [
+                    ("C:\\".to_owned(), Some("Red")),
+                    ("C:\\a".to_owned(), None),
+                    ("C:\\b".to_owned(), Some("Green")),
+                    ("C:\\Photos".to_owned(), ignore_case.then_some("Blue")),
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn a_set_label_shows_at_once_and_a_clear_takes_it_away() {
+        let mut tree = with_roots(&[home()]);
+        tree.set_label("/home/me/", Some("Pink"), false);
+        assert_eq!(tree.rows()[0].label, Some("Pink"));
+        tree.set_label("/home/me", Some("Yellow"), false);
+        assert_eq!(tree.rows()[0].label, Some("Yellow"));
+        tree.set_cached_counts([("/home/me".to_owned(), 3)], false);
+        assert_eq!(tree.rows()[0].label, Some("Yellow"));
+        tree.set_label("/home/me", None, false);
+        assert_eq!(tree.rows()[0].label, None);
+    }
+
+    #[test]
+    fn a_rename_keeps_the_labels_of_the_row_and_the_rows_under_it() {
+        for ignore_case in [true, false] {
+            let mut tree = with_roots(&[home()]);
+            tree.expand("/home/me");
+            tree.set_children(
+                "/home/me",
+                0,
+                vec![child("a", "/home/me/a"), child("a2", "/home/me/a2")],
+            );
+            tree.expand("/home/me/a");
+            tree.set_children("/home/me/a", 0, vec![child("Sub", "/home/me/a/Sub")]);
+            tree.set_labels(
+                pairs(&[
+                    ("/home/me/a", "Red"),
+                    ("/home/me/a/Sub", "Blue"),
+                    ("/home/me/a2", "Green"),
+                    ("/home/me/b/Sub", "Pink"),
+                ]),
+                ignore_case,
+            );
+            tree.rename_folder("/home/me/a", "/home/me/b", "b", ignore_case);
+            assert_eq!(
+                labels(&tree),
+                [
+                    ("/home/me".to_owned(), None),
+                    ("/home/me/a2".to_owned(), Some("Green")),
+                    ("/home/me/b".to_owned(), Some("Red")),
+                    ("/home/me/b/Sub".to_owned(), Some("Blue")),
+                ]
+            );
+        }
     }
 
     #[test]

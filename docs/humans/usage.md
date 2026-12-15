@@ -62,7 +62,9 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   a refused permission), which otherwise does not follow the disk, and a
   folder that can no longer be listed shows its error. On the open folder
   itself (not a folder above or below it), `Refresh` also lists its files
-  again (see **Folder changes**). Then
+  again (see **Folder changes**). Then the color labels, `Red` to `Purple`
+  and `No label`, set or clear the folder's own (see **Folder color
+  labels**). Then
   `Rename…` (not offered on home or a volume at the top level) turns the
   folder's name into a text box, its name selected; a slow second click on
   the open folder's name (a click, then another about half a second later,
@@ -104,6 +106,18 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   **Sequence JPEG Timestamps…**). Last, `Import…`, offered on every folder,
   copies the photos under it into date folders (see **Import…**). The right-click neither opens the folder nor gives the tree the
   keyboard (or takes it away); `Escape` or a click elsewhere closes the menu.
+- **Folder color labels**: give a folder a color label to tell shoots apart
+  at a glance (to cull, done, delivered, or whatever the colors mean to you).
+  Right-click it in the folder tree, home and the volumes included, and choose
+  `Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Pink` or `Purple`; the folder's
+  current one is checked, and `No label` clears it. The row then shows a dot
+  in that color to the right of the name. A folder's label is separate from
+  its photos' labels, is not written to any sidecar, and is not a step of the
+  undo history. It survives a restart and a **Clear Cache**. It follows the
+  folder, and the labels of the folders below it follow too, through
+  `Rename…` and `Rename by Capture Date…`; when that splits the folder, each
+  date folder gets its label. A folder renamed or moved outside Handpic loses
+  its label.
 - **Filmstrip**: thumbnails run along the bottom, under the viewer and the
   folder tree, follow paging and show the file you click. The mouse wheel
   scrolls it sideways, as does its scrollbar along the bottom. Its header row
@@ -890,7 +904,8 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
 - **Clear Cache**: the `Cache` page of the settings shows how much disk
   the folder index takes, and `Clear Cache` empties it after a confirmation. It
   removes the cached thumbnails and metadata of every folder ever opened; your
-  judgments are not touched, because they live in the sidecars. The size is in
+  judgments are not touched, because they live in the sidecars, and the
+  folders' color labels are kept. The size is in
   the same units your file manager uses (decimal on macOS, binary on Windows
   and Linux). A press while a scan is running waits for it: a note says the
   cache is cleared as soon as the scan finishes, and the clear then runs by
@@ -1154,7 +1169,8 @@ client can change it.
 | `undo` / `redo` | Undo or redo the newest change, as the keys do (a redo of a move to the Trash is confirmed as above) |
 | `set_sort` / `set_filter` | Set the strip's order or the filter's checks, as the menus do |
 | `set_panes` / `set_overlays` | Show or hide the panes, or turn the focus mark, focus peaking, the focus mask, the performance graph and the grayscale view on or off |
-| `list_folders` / `open_folder` / `tree_folder` / `reveal` | List the tree's roots or a folder's subfolders, open a folder, expand, collapse or refresh a tree row, and show a folder or photo in the file manager |
+| `set_folder_label` | Set the color label of a folder the tree shows (`Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Pink` or `Purple`), or clear it with null |
+| `list_folders` / `open_folder` / `tree_folder` / `reveal` | List the tree's roots or a folder's subfolders, each with its color label, open a folder, expand, collapse or refresh a tree row, and show a folder or photo in the file manager |
 | `get_status` / `wait_for_idle` | What the status row, its task list and the notifications say, the operation under way or last ended, and a pending preview; or wait until nothing is under way |
 | `trash_photos` | Move the given photos, or the selection, to the Trash, or delete them permanently |
 | `rewrite_sidecars` / `delete_sidecars` / `sequence_timestamps` / `import_folder` / `rename_by_capture_date` / `rename_folder` | The folder tree's operations of those names |

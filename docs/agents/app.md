@@ -1463,7 +1463,9 @@ drive letter, the whole path lower-cased when `tree::IGNORE_CASE`), which
 `tree.rs` imports rather than keeping a copy, so another spelling of a stored
 folder finds and replaces its row. The view holds it as
 `Option<Arc<Mutex<Library>>>` (`open_main` takes it, so the UI tests open one
-in their temporary folder), and the folder operations hand it to
+in their temporary folder), reads and writes the labels through one thread
+(see "A folder's color label is a dot on its tree row"), hands it to the MCP
+server for `list_folders` (`Mcp::with_library`), and the folder operations hand it to
 `rename::Context`: `rename_folder` moves the rows of the folder and of the
 folders under it to the new path, and `split_folder` gives each date folder
 the original's label and drops the original's row when the folder is removed.
@@ -1674,7 +1676,7 @@ with the file selected alone for `show_photo` or with
 `select_photos`, `set_judgment`, `set_view`, `show_photo`) and the
 `app_router` tools (`navigate`, `select_all`, `reject_rest`, `undo`, `redo`,
 `set_sort`, `set_filter`, `set_panes`, `set_overlays`, `list_folders`,
-`open_folder`, `tree_folder`, `reveal`, `get_status`, `wait_for_idle`,
+`open_folder`, `tree_folder`, `set_folder_label`, `reveal`, `get_status`, `wait_for_idle`,
 `get_settings`, `set_settings`, `trash_photos`, `rewrite_sidecars`,
 `delete_sidecars`, `sequence_timestamps`, `import_folder`,
 `rename_by_capture_date`, `rename_folder`, `cancel_operation`, `clear_cache`,
@@ -1685,7 +1687,7 @@ AI features.
 
 `screenshot` is listed only in a build with `crates/app`'s `screenshot` cargo
 feature, where `mcp.rs` calls `with_screenshot`. Without the feature nothing
-of it is compiled in and `tools/list` is the app's 34 tools. `mcp_request`
+of it is compiled in and `tools/list` is the app's 35 tools. `mcp_request`
 takes `screenshot` before `companion::answer`, so `READS`, `Busy` and the
 coverage table never see it and it is answered with the settings, a dialog or
 a rename open; the reply goes through the engine's `screenshot_reply`. Run it
@@ -1731,7 +1733,9 @@ The folder tools act as the tree does. `list_folders` never reaches the view:
 the engine answers it on the blocking pool with `folders::roots`, from the
 home directory the app gives `Mcp::with_home` (`dirs::home_dir()`, the
 tree's), or `folders::list` of one absolute folder (its `raw_count` as
-`photo_count`). `open_folder` takes an absolute path to a folder, checked in
+`photo_count`), each root, the listed folder and each child with its `label`
+from the library store (`Mcp::with_library`, `Library::labels_of`, the
+store's key rule; null for every folder when the store did not open). `open_folder` takes an absolute path to a folder, checked in
 the engine (a file is refused, not opened by its parent as a drop is: a
 client has `list_folders`), and runs `open_from_tree`, so an open is deferred
 while a run is in flight (`deferred_open`, `get_status`'s `opening`) and
@@ -1745,8 +1749,14 @@ on Windows and macOS), toggles it with `tree_toggle` when it is not already
 as asked, or runs the tree menu's `Refresh`, `Expand All` or `Collapse All`
 through `folder_action` (the last two refused on a root, whose menu lacks
 them; `Collapse All` keeps the folder itself as it is); it replies with the
-row's path and expansion, also when nothing changed, before any listing it
-started ends. `reveal` runs `folder_action`'s `RevealFolder` (a root opens)
+row's path, expansion and label (`tree_reply`), also when nothing changed,
+before any listing it started ends. `set_folder_label` finds its row the same
+way, refuses a color outside the seven, a folder the tree does not show, a
+library that did not open and a folder being moved, and runs
+`set_folder_label`, the tree menu's label items' own method; it answers with
+`tree_reply` once the write is over (an error when it failed), so a
+`list_folders` after the reply reads the new label. It does not depend on
+`mcpAllowDestructive`. `reveal` runs `folder_action`'s `RevealFolder` (a root opens)
 for any existing folder and `files_action`'s `RevealFile` for a file the strip
 shows.
 
@@ -4040,7 +4050,7 @@ they overflow.
   inside the pane's padding that carries `vertical_scrollbar(&tree_scroll)`,
   so the bar's viewport is the list's and its range the list's own. The
   list's 4 px `px_1()` and each row's 12 px right padding keep a row's
-  content (icon, name, rename field, count badge) out of the bar's track.
+  content (icon, name, rename field, label dot, count badge) out of the bar's track.
 - The meta pane: the body ends in `overflow_y_scrollbar()` (`Scrollable`,
   which moves `flex_1` / `min_h_0` onto its wrapper and keeps the padding on
   the scrolled content), so the bar covers the body only and the notes under
@@ -5402,7 +5412,8 @@ rebuilt into the view's `tree_rows` whenever the tree changes (never in
 on screen, its rows are gpui-component `ListItem`s (`tree_row`: one per row,
 `selected` on the open folder, `secondary_selected` on the keyboard cursor
 while the tree has the keys, indented `12 + 16 * depth` px, then a Lucide
-`folder` / `folder-open` icon, open while expanded, the name and the count;
+`folder` / `folder-open` icon, open while expanded, the name, its color
+label's dot (below) and the count;
 no chevron and no slot for one, as in gpui-component's `Tree`) with one
 click listener on the row (`tree_row_clicked`; `ListItem` does not stop
 propagation, so the pane's left press still gives the tree the keyboard), and
@@ -5590,6 +5601,45 @@ strip needed one because `uniform_list` is vertical only.
   popovers over the window"; before the header it was 1160 x 842).
   Inferred: 220 px wider with the tree hidden by `toggleLeft`, not
   measured. A pane change re-cuts a 1:1 crop through `zoom_resized`.
+
+### A folder's color label is a dot on its tree row (Inferred)
+
+`tree_row` draws `tree::Row::label` as a `TREE_LABEL_DOT` (10 px) filled
+circle between the name and the count badge, in
+`palette::label(tint).background`, the strip band's and the menus' Tags' one
+definition. It is `flex_none` in the row's content, so the name
+(`flex_1().min_w_0().truncate()`) gives up the room and the row keeps clear of
+the scrollbar's track; a row without a label draws as before. The folder icon
+is not tinted: its thin lines in a step 600 color read worse than a filled
+dot, and the icon's muted color is the same on every row.
+
+The tree keeps the labels beside the cached counts (`Tree::set_labels`,
+`set_label`, keyed by `fold`), and `rows` puts each node's on its row. They
+are set from the tree menu's label group (`context::folder_labels`, the seven
+colors and `No label` as Tags, the folder's checked, on a root too, after
+`Refresh`; disabled when the library did not open) and by the MCP
+`set_folder_label`, both through the view's `set_folder_label`.
+
+- Rule: every write to the store and every read of it by the view goes through
+  `labels::Queue`, one thread running them in the order given, as
+  `judgment::Queue` does for the judgments: two `background_spawn`s are not
+  ordered. A choice changes the tree's copy at once, queues the write and then
+  a read (`read_folder_labels`), whose answer replaces the tree's copy, so a
+  failed write, reported as a failure line of the task popover, leaves the row
+  as stored. `label_reads` drops an answer older than the latest read, so a
+  later choice is never overwritten by an earlier one's read.
+- Rule: the labels are read at startup, after every choice, and after
+  `folder_renamed` / `date_folder_ran`, whose engine calls moved the rows;
+  `Tree::rename_folder` also moves its own copy, so the renamed row keeps its
+  label meanwhile. Clear Cache empties the cached counts only.
+- Rule: a rename and a date split drain the queue before they move anything
+  (`drain_labels`, next to the judgment stores' and the sidecar writer's), so
+  a label chosen before the run moves with the folder. One chosen on the
+  folder or below it while the run is in flight is refused with
+  `rename::RENAMING` (`FolderOps::moving`), since its row's path is about to
+  go. A date split confirmed over MCP has no dialog, so the menu can be opened
+  during it. The quit drains the queue too.
+- A label change is not a judgment and is not in the undo history.
 
 ### The folder tree is not gpui-component's `Tree` (Inferred)
 
@@ -5964,8 +6014,8 @@ it inside, as the Tauri `menuPosition`.
   `PopupMenuItem::element` drawing its label and, at the right end in
   `muted_foreground` at `text_xs`, `Kbd::new(keys::keystroke_of(..))
   .appearance(false)` (the formatted text alone, as gpui-component's
-  `Tooltip` draws its key binding). The strip menu's color label items
-  (`context::Item`'s `tag`) draw their name inside the same small `Tag` as the
+  `Tooltip` draws its key binding). The color label items of the strip's and
+  the tree's menus (`context::Item`'s `tag`) draw their name inside the same small `Tag` as the
   filter menu's label rows, in place of the plain text.
 
 - Rule: the strip menu's judgment groups follow the filter menu
