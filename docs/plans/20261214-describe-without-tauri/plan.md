@@ -306,3 +306,5 @@ value, or a value given through `--import-settings`, with no Tauri
   already states one.
 
 ## Progress
+
+- (2026-12-16) Step 1 complete

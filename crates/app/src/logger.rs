@@ -121,7 +121,7 @@ pub fn install(flag: Option<PathBuf>) {
 }
 
 /// The log file: `flag` when given, else `Handpic.log` in the
-/// `<IDENTIFIER>` folder under the OS log dir
+/// `<IDENTIFIER>` folder's log location
 /// (`<base>/<id>` on macOS, `base` being `~/Library/Logs`; `<base>/<id>/logs`
 /// elsewhere, `base` being the local data dir); `None` when neither is known.
 pub fn log_path(flag: Option<PathBuf>, base: Option<&Path>) -> Option<PathBuf> {
@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn the_default_is_the_identifier_folder_under_the_os_log_dir() {
+    fn the_default_is_the_identifier_folders_log_location() {
         let dir = Path::new("C:/d").join("dev.minodisk.handpic");
         let dir = if cfg!(target_os = "macos") {
             dir

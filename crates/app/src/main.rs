@@ -511,7 +511,7 @@ struct Handpic {
     /// Bumped by every open, without a lock: a listing or a reveal of an
     /// earlier open is dropped.
     opens: Arc<AtomicU64>,
-    /// Bumped by every drop, a port of `dropCounter`: a drop whose path
+    /// Bumped by every drop: a drop whose path
     /// resolves after a later drop opens nothing.
     drops: u64,
     /// Taken by a listing's background task around "the counter still equals

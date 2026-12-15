@@ -300,7 +300,7 @@ impl Undo {
     }
 
     /// The store of `path` from entry `id` failed: drop the file from the
-    /// entry, and the entry once it is empty, as `forgetOnFail` does.
+    /// entry, and the entry once it is empty.
     pub fn forget(&mut self, id: u64, path: &str) {
         for history in [&mut self.undo, &mut self.redo] {
             history.update(|entry| {
@@ -315,8 +315,7 @@ impl Undo {
     }
 
     /// The files in `gone` were deleted for good: drop their judgments
-    /// from both histories, and every batch left empty, as `withoutPaths`
-    /// and `isEmptyBatch` do. Undoing one would judge a path that no
+    /// from both histories, and every batch left empty. Undoing one would judge a path that no
     /// longer exists.
     pub fn without_paths(&mut self, gone: &HashSet<String>) {
         for history in [&mut self.undo, &mut self.redo] {

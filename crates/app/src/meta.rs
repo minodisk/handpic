@@ -95,10 +95,9 @@ pub fn af_rows(point: Option<&FocusPoint>) -> Vec<(&'static str, Option<String>)
     ]
 }
 
-/// The `Analysis` rows from the values the scan stored: `metaGroups`' rows
-/// with the same labels and strings, the full-size eye score as `Eye focus`,
-/// each computed value it does not show next to the one it derives from, the
-/// preview's sharpness, then the group check: the stored gate count as
+/// The `Analysis` rows from the values the scan stored: the
+/// full-size eye score as `Eye focus`, the closed probability, the EAR, the
+/// mesh's eye offset and edge gap, the preview's sharpness, then the group check: the stored gate count as
 /// `Similar faces` whatever `min_faces` is, and pass 3's counts as
 /// `group::shown` gives them at `min_faces`, so none under the gate.
 pub fn analysis(
