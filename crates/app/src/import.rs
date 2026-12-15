@@ -1,6 +1,6 @@
 //! The folder tree's `Import…`, kept pure: the dialog's text and the flow
-//! from the menu item through the preview to the run's end. A port of the
-//! Tauri app's `import.ts`; the window runs the engine's `import`.
+//! from the menu item through the preview to the run's end; the window runs
+//! the engine's `import`.
 
 use handpic_engine::import::{Preview, Ran};
 
@@ -335,8 +335,8 @@ impl ImportFlow {
     }
 }
 
-/// Ported from `import.test.ts`. The `done` kept until `started` is left
-/// out: the run's end is awaited after its start on the same task, so it
+/// The import flow. No `done` is kept until `started`: the run's end is
+/// awaited after its start on the same task, so it
 /// cannot come first. A cancel before `started` needs no passing on either:
 /// the run's id is known from `run`, so the cancel sets its flag at once, and
 /// `started` only keeps the dialog up. The flow keeps no `dir`: the view

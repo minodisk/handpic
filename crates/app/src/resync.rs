@@ -1,5 +1,5 @@
-/// When a change the folder watcher reported is acted on, as the Tauri
-/// frontend's `resync` / `resyncPending`: never while the open folder is being
+/// When a change the folder watcher reported is acted on: never while the
+/// open folder is being
 /// listed or scanned (a re-listing would cancel and restart that scan), but
 /// once it is over, and a burst of changes meanwhile collapses into one. A
 /// move to the Trash or a delete in flight holds it busy the same way, and

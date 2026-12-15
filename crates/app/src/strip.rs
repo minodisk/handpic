@@ -15,7 +15,7 @@ const CELL_GAP: f32 = 8.;
 
 /// The strip's cells as its height sizes them: the image box at 3:2 takes
 /// what the padding, the name band and the box's 1 px border each side leave
-/// of the height. At `stripheight::DEFAULT` they are the Tauri strip's.
+/// of the height. At `stripheight::DEFAULT` the image box is 144 x 96.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Geometry {
     pub height: f32,
@@ -24,8 +24,8 @@ pub struct Geometry {
     /// The image box plus a 1 px border each side.
     pub cell_width: f32,
     pub cell_height: f32,
-    /// The distance from one cell's left edge to the next's, the Tauri
-    /// strip's `--cell-width`; the rest of it after the cell is the gap.
+    /// The distance from one cell's left edge to the next's; the rest of it
+    /// after the cell is the gap.
     pub pitch: f32,
 }
 
@@ -66,7 +66,7 @@ pub enum Answer {
 }
 
 /// The thumbnail strip's scroll position and which cells to ask the index
-/// for, as `strip.ts` keeps them. Everything is keyed by the index in the
+/// for. Everything is keyed by the index in the
 /// shown list; `width` is the strip's on-screen width.
 #[derive(Default)]
 pub struct Strip {
@@ -94,7 +94,7 @@ pub struct Strip {
     failed: HashSet<usize>,
     /// The judged cells' stars, flag and label.
     judgments: HashMap<usize, State>,
-    /// The selected cells, as `strip.ts`'s `selected`; painted unless current.
+    /// The selected cells; painted unless current.
     selected: HashSet<usize>,
     /// Each cell's part of a burst's band and its badge, `None` outside a
     /// burst of two or more.
@@ -102,8 +102,7 @@ pub struct Strip {
 }
 
 /// The color a label tints the cell's name band with: one of the seven
-/// Lightroom colors, any other name a neutral gray, as `strip.ts`'s
-/// `paintRating`.
+/// Lightroom colors, any other name a neutral gray.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tint {
     Red,
@@ -424,7 +423,7 @@ pub struct TipRegion {
     pub text: String,
 }
 
-/// A cell's hover texts, `strip.ts`'s `cell.el.title` and `cell.name.title`:
+/// A cell's hover texts:
 /// the label's name over the name band, the scan's error over the rest of
 /// the cell (all of it without a label). The regions never overlap, so no
 /// two tooltips are asked for at once; an empty text gives none, as an
@@ -464,8 +463,8 @@ pub fn tip_regions(
     regions
 }
 
-/// The strip's offset after `previous` is re-listed as `next`, the Tauri
-/// strip's `carriedOffset`: the anchor is the current cell when it overlaps
+/// The strip's offset after `previous` is re-listed as `next`: the anchor
+/// is the current cell when it overlaps
 /// the viewport, else the first cell that does; the view moves by the
 /// anchor's index delta, or stays put when the anchor is gone, clamped to the
 /// new content either way. `pitch` is the cells'.
@@ -496,7 +495,7 @@ pub fn carried_offset(
 }
 
 /// Old index to new index of each of `indices` whose path is still in
-/// `next`, the Tauri strip's `carriedIndices`.
+/// `next`.
 pub fn carried_indices(
     previous: &[String],
     next: &[String],
@@ -522,7 +521,7 @@ mod tests {
     };
     use crate::{burst::BurstMark, judgment::State, stripheight};
 
-    /// The default geometry's numbers, the Tauri strip's.
+    /// The default geometry's numbers.
     const CELL_PITCH: f32 = 154.;
     const CELL_WIDTH: f32 = 146.;
     const CELL_HEIGHT: f32 = 114.;
@@ -542,7 +541,7 @@ mod tests {
     }
 
     #[test]
-    fn the_default_geometry_is_the_tauri_strips() {
+    fn the_default_geometry_has_its_numbers() {
         assert_eq!(
             Geometry::default(),
             Geometry {

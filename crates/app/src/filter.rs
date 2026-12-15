@@ -1,4 +1,4 @@
-//! The strip's filter, a port of `filter.ts`: the checked items of one section
+//! The strip's filter: the checked items of one section
 //! are OR-ed, the sections AND-ed, and a section with nothing checked lets
 //! everything through. `0` stars is unrated; a reject keeps its stars. A label
 //! is keyed lower-cased, or `none` without one; a label outside the menu's
@@ -11,8 +11,7 @@
 //! `Output` item. An EXIF group's checked labels match the file's label in
 //! that group (`exif::exif_key`), a file without one failing it; the EXIF
 //! checks are per session and dropped when their label leaves the folder.
-//! The Tauri app's `Genre` section is not ported: the genre labels were
-//! removed.
+//! There is no `Genre` section: the app has no genre labels.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -219,8 +218,9 @@ fn checked<T: Copy + Eq + std::hash::Hash>(items: &[(T, &str)], set: &HashSet<T>
         .collect()
 }
 
-/// The remembered filter, the Tauri `settings.json`'s `filter`: every
-/// section but the outputs.
+/// The remembered filter, the settings store's `filter` value (saved by an
+/// earlier session or given through `--import-settings`): every section but
+/// the outputs.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Stored {
     pub flags: Vec<FilterFlag>,
@@ -232,7 +232,7 @@ pub struct Stored {
 }
 
 impl Stored {
-    /// The stored `filter` by the Tauri `filter_setting` rule: each section
+    /// The stored `filter` by its rule: each section
     /// keeps only its known members, deduplicated in stored order; a
     /// non-object value or a non-array section is empty, other keys dropped.
     pub fn from_setting(value: Option<&Value>) -> Self {
@@ -393,10 +393,9 @@ pub fn output_of(
     })
 }
 
-/// Patch each of pass 2's `ready` files into its facts' focus, as the Tauri
-/// `applyFaceReady`: a file without facts or without a focus (a JPEG) is left
-/// alone. Its sharpness is taken with or without a focus, as the Tauri
-/// `applySharpnessReady`.
+/// Patch each of pass 2's `ready` files into its facts' focus: a file
+/// without facts or without a focus (a JPEG) is left alone. Its sharpness is
+/// taken with or without a focus.
 pub fn apply_face_ready(facts: &mut HashMap<String, Facts>, ready: &[FaceReady]) {
     for item in ready {
         let Some(facts) = facts.get_mut(&item.path) else {
@@ -509,10 +508,10 @@ impl KeptAnchor {
 
 #[cfg(test)]
 mod tests {
-    //! `filter.test.ts`, less the `Genre` section's six cases.
-    //! `toStored` is `FilterState::stored`, written by `Stored::setting`,
-    //! which the round trip below reads back. A `Face focus` state the Tauri
-    //! cases leave `undefined` is `mark::af_eye_state(None)`, `Neutral`.
+    //! The filter's sections, the stored filter and the anchor after a
+    //! refilter. `FilterState::stored` is written by `Stored::setting`,
+    //! which the round trip below reads back. A `Face focus` state a case
+    //! leaves unset is `mark::af_eye_state(None)`, `Neutral`.
 
     use super::*;
     use crate::mark::{LOW_FULL_EYE_SHARP, af_eye_state};
@@ -810,7 +809,7 @@ mod tests {
         assert!(filter_list_changed(&all, &paths(&["a", "b", "c"]), true));
     }
 
-    /// The Tauri `a judgment under untagged + 0 + none` cases: each of the
+    /// A judgment under untagged + 0 + none: each of the
     /// four judgments moves on to the next unjudged file, falls back to the
     /// last one before it, and empties the view on the only file.
     #[test]

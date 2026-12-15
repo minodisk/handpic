@@ -1,4 +1,4 @@
-//! The ring of decoded neighbour previews, a port of `prefetch.ts`: which
+//! The ring of decoded neighbour previews: which
 //! files around the current one to hold, which to read next, and what to give
 //! up on a list change. It names no GPUI type; every entry it gives up is
 //! handed back for the caller to retire.
@@ -37,8 +37,7 @@ pub trait Pixels {
     fn pixels(&self) -> u64;
 }
 
-/// The paging direction, from the index last shown to the one shown now
-/// (`pageDirection` in `main.ts`).
+/// The paging direction, from the index last shown to the one shown now.
 #[derive(Default)]
 pub struct Heading {
     last: usize,

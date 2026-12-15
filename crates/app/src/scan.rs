@@ -25,7 +25,7 @@ use handpic_engine::{
 
 use crate::viewonly;
 
-/// Scan workers inside a file read at once, as the Tauri app's `READ_SLOTS`.
+/// Scan workers inside a file read at once.
 pub const READ_SLOTS: usize = 2;
 
 /// How long a quit waits for the running scan to stop. Workers finish the
@@ -52,8 +52,8 @@ impl Priorities {
     };
 }
 
-/// Two fewer than the cores, at least one, as the Tauri app's `scan_threads`:
-/// two cores stay with the paging path.
+/// Two fewer than the cores, at least one: two cores stay with the paging
+/// path.
 pub fn scan_threads() -> usize {
     threads_for(thread::available_parallelism().map_or(4, |n| n.get()))
 }
@@ -62,8 +62,8 @@ fn threads_for(cores: usize) -> usize {
     cores.saturating_sub(2).max(1)
 }
 
-/// Pass 2's workers: an eighth of the cores, at least one, as the Tauri app's
-/// `faces_threads`. Paging during pass 2 took +9.4 ms (ARW) and +89 ms (RAF)
+/// Pass 2's workers: an eighth of the cores, at least one. Paging during
+/// pass 2 took +9.4 ms (ARW) and +89 ms (RAF)
 /// at p50 on two fewer than the cores and still +13 ms on RAF at a quarter,
 /// `decode` and `paint` starved.
 pub fn faces_threads() -> usize {
@@ -190,7 +190,7 @@ pub struct Outputs {
     pub failure: Option<String>,
 }
 
-/// `output::outputs_in` over the listing, as the Tauri `outputs_of`: at most
+/// `output::outputs_in` over the listing: at most
 /// two `read_dir`s, so it runs with the listing on the open's background
 /// task.
 pub fn outputs(listed: &Listed) -> Outputs {
@@ -473,8 +473,8 @@ pub struct Scan {
 impl Scan {
     /// Stat the whole listing and reconcile the index with it, which drops the
     /// rows of files not listed, then read back the sidecars changed since the
-    /// index last saw them, as the Tauri app's `scan_folder` orders the two,
-    /// handing the rows still dirty to `writer`. A view-only folder has no
+    /// index last saw them, in that order, handing the rows still dirty to
+    /// `writer`. A view-only folder has no
     /// sidecar pass.
     pub fn prepare(
         index: &Arc<Mutex<Index>>,
@@ -651,11 +651,11 @@ impl Scan {
 }
 
 /// `sidecar::reconcile_of` over the listing, its dirty rows queued with no
-/// debounce, as the Tauri `scan_folder` does: a judgment an earlier session
+/// debounce: a judgment an earlier session
 /// stored but did not write (a crash inside the debounce) is written now. Each
 /// row carries its own `label_known`, so a row made before its label was
 /// known does not clear the sidecar's. A failure is logged and leaves the open
-/// going, as in the Tauri app.
+/// going.
 fn reconcile_sidecars(
     index: &Arc<Mutex<Index>>,
     writer: Option<&Writer>,
@@ -697,8 +697,7 @@ fn reconcile_sidecars(
     errors
 }
 
-/// Pass 2 over the files `faces_todo` gives, unless canceled, as the Tauri
-/// app's `run_faces_pass`.
+/// Pass 2 over the files `faces_todo` gives, unless canceled.
 fn run_faces_pass(
     index: &Mutex<Index>,
     dir: &str,

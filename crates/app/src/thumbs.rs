@@ -9,7 +9,7 @@ use image::{Frame, RgbaImage};
 
 use crate::{Handpic, guarded, orient};
 
-/// Thumbnail reads out at once, as the Tauri strip's.
+/// Thumbnail reads out at once.
 pub const MAX_IN_FLIGHT: usize = 4;
 
 /// What a read of one cell's thumbnail came back with.

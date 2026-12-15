@@ -1,7 +1,6 @@
-//! Undo and redo of the judgments and the moves to the Trash, a port of
-//! `undo.ts`'s `History` and the Tauri `step`: an entry is a batch of files
-//! with their state before the change, undone as one, or a run to the Trash,
-//! undone by restoring it.
+//! Undo and redo of the judgments and the moves to the Trash: an entry is a
+//! batch of files with their state before the change, undone as one, or a
+//! run to the Trash, undone by restoring it.
 
 use std::collections::{HashSet, VecDeque};
 
@@ -10,7 +9,7 @@ use handpic_engine::trash::Restored;
 use crate::judgment::State;
 use crate::trash::{self, What};
 
-/// The bound `main.ts` gives both of its histories.
+/// The bound of both histories, undo and redo.
 pub const LIMIT: usize = 100;
 
 /// A bounded stack, used for both undo and redo: pushing past the limit
@@ -125,7 +124,7 @@ pub struct Stepped {
 /// Pop the last batch off `from`, keep its paths still `listed`, push their
 /// `current` states onto `to` as entry `id`, and give back the states to
 /// restore. `None` when `from` is empty, a trash run is on top (left there
-/// for the caller, as the Tauri `step` handles it first) or none of the
+/// for the caller, which handles it first) or none of the
 /// batch's files is listed any more; the popped batch is gone either way.
 pub fn step(
     from: &mut History<Entry>,
@@ -332,7 +331,7 @@ impl Undo {
 
     /// Rewrite the folders of every run to the Trash in both histories
     /// through `f`, leaving the batches of judgments as they are, e.g. to
-    /// follow a folder rename (`undo.ts`'s `mapTrashDirs`).
+    /// follow a folder rename.
     pub fn map_trash_dirs(&mut self, f: impl Fn(&str) -> String) {
         for history in [&mut self.undo, &mut self.redo] {
             history.update(|entry| {
@@ -669,7 +668,6 @@ mod tests {
         assert_eq!(undone_trash(&run(), &restored(&[], 0)), None);
     }
 
-    /// `undo.test.ts`'s sidecar run case.
     #[test]
     fn an_undone_sidecar_run_is_redone_over_the_sidecars_that_did_not_fail() {
         let sidecars = TrashEntry {
@@ -778,7 +776,7 @@ mod tests {
         assert_eq!(undo.undo(|_| true, |_| State::default()), None);
     }
 
-    /// `undo.test.ts`'s `mapTrashDirs` case, over both histories.
+    /// Over both histories.
     #[test]
     fn mapping_the_trash_dirs_rewrites_the_runs_and_leaves_the_batches() {
         let mut undo = Undo::new();

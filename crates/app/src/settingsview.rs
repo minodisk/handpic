@@ -335,8 +335,7 @@ impl SettingsView {
     }
 
     /// A name field committed: Enter, the focus left it, or Escape, which
-    /// then closes the modal (`key_down`), as the Tauri field's `change`
-    /// fires when the closing dialog takes its focus.
+    /// then closes the modal (`key_down`).
     fn commit_name_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let texts: Vec<String> = self
             .name_fields
@@ -360,7 +359,7 @@ impl SettingsView {
     }
 
     /// The example for the pattern in the field, a local call, so it follows
-    /// every edit without the Tauri frontend's debounce.
+    /// every edit without a debounce.
     fn show_example(&mut self, cx: &mut Context<Self>) {
         let example =
             import::today_example(&self.import_root, &self.pattern_field.read(cx).value());
@@ -718,7 +717,7 @@ impl SettingsView {
     }
 
     /// The three format radios and, while the format writes XMP, the label
-    /// names: the Tauri paragraph, a name field per color, and the Lightroom
+    /// names: their paragraph, a name field per color, and the Lightroom
     /// language in a `Select`, whose choice puts its preset's names in force.
     fn sidecar(&self, page: SettingPage, view: &Entity<Self>) -> SettingPage {
         let format = self.format;
@@ -1093,7 +1092,7 @@ impl SettingsView {
         )
     }
 
-    /// The size line with `Clear Cache`, the Tauri paragraph as the page's
+    /// The size line with `Clear Cache`, `cache::NOTE` as the page's
     /// description and, while a press waits for the scan, its note.
     fn cache(&self, page: SettingPage, view: &Entity<Self>) -> SettingPage {
         let running = self.clear_running;
@@ -1175,7 +1174,7 @@ impl SettingsView {
         page.group(SettingGroup::new().item(version).item(status))
     }
 
-    /// The Tauri paragraph as the page's description, the read-only root
+    /// `IMPORT_NOTE` as the page's description, the read-only root
     /// field with `Choose…` in one `InputGroup` and its note, the pattern field, the example line, the
     /// example patterns and the specifier table.
     fn import(&self, page: SettingPage, view: &Entity<Self>) -> SettingPage {

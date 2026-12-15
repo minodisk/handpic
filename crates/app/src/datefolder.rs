@@ -1,7 +1,6 @@
 //! The folder tree's `Rename by Capture Date…`, kept pure: the dialog's text
-//! and the flow from the menu item through the dialog to the run's end. A
-//! port of the Tauri app's `datefolder.ts`; the window runs the engine's
-//! `datefolder` and `rename`.
+//! and the flow from the menu item through the dialog to the run's end; the
+//! window runs the engine's `datefolder` and `rename`.
 
 use handpic_engine::datefolder::{Preview, Split};
 
@@ -208,7 +207,6 @@ impl DateFolderFlow {
     }
 }
 
-/// Ported from `datefolder.test.ts`.
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,8 +1,6 @@
 //! Where the focus mark goes and what color it takes, from the values pass 2
 //! stored for the judged face and the engine's good-photo tier
-//! (`StoredEyes::photo_tier`). A port of the Tauri frontend's `focus.ts`
-//! (`afEyeState`, `focusMark`, `uprightPoint`, `faceMarks`, `faceLabel`,
-//! `faceLabelAt`); its comments say where each cut comes from.
+//! (`StoredEyes::photo_tier`).
 
 use handpic_core::eyes::EyeState;
 use handpic_engine::{index::Focus, ondemand::FaceBox};
@@ -30,7 +28,7 @@ impl MarkState {
         palette::face(self, light_surface)
     }
 
-    /// The strip cell's icon, `focus.ts`'s `FOCUS_MARK_ICONS`: the smiling
+    /// The strip cell's icon: the smiling
     /// face on a good photo, the frowning one on a low one, none otherwise.
     pub fn icon(self) -> Option<&'static str> {
         match self {

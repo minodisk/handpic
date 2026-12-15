@@ -1,8 +1,7 @@
 //! The settings' Cache page, kept pure: its texts, the index's size on disk
 //! and the `Clear Cache` flow from the press through the wait for a running
-//! scan and the confirmation to the clear's end. A port of the Tauri
-//! `index_size` / `clear_index` commands and of `settings.ts`'s `clearGate`;
-//! the window runs `Index::clear`.
+//! scan and the confirmation to the clear's end; the window runs
+//! `Index::clear`.
 
 use std::path::Path;
 
@@ -10,7 +9,7 @@ use handpic_engine::index;
 
 use crate::dialog::{Content, Dialog, Style};
 
-/// The Tauri paragraph under the size line.
+/// The paragraph under the size line.
 pub const NOTE: &str = "Clearing drops every cached thumbnail, so the next open of a folder \
      scans it again; your judgments are kept, because they live in the sidecars.";
 
@@ -26,7 +25,7 @@ pub fn size_line(size: &str) -> String {
     format!("Index cache: {size}")
 }
 
-/// The confirmation, the Tauri native dialog's text and buttons.
+/// The confirmation's text and buttons.
 pub fn dialog() -> Dialog {
     Dialog::new(
         Content {
@@ -328,7 +327,7 @@ mod tests {
     }
 
     #[test]
-    fn the_texts_are_the_tauri_ones() {
+    fn the_texts_are_the_cache_pages() {
         assert_eq!(size_line("1.2 MB"), "Index cache: 1.2 MB");
         let d = super::dialog();
         assert_eq!(d.content.title, "Clear the index cache?");

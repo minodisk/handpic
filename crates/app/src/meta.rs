@@ -1,8 +1,8 @@
-//! The meta pane's rows grouped by where each value comes from, a port of
-//! `meta.ts`'s `metaGroups`: the standard EXIF/TIFF tags, the vendor
+//! The meta pane's rows grouped by where each value comes from: the
+//! standard EXIF/TIFF tags, the vendor
 //! MakerNote with the AF point and frame the index stored (`af_rows`), and
 //! the app's own analysis (`analysis`): every value passes 1 to 3 stored
-//! for the file, never the on-demand eyes judgment `metaGroups` falls back to.
+//! for the file, never the on-demand eyes judgment.
 
 use handpic_core::eyes::{EYES_CLOSED_EAR, EyeState};
 use handpic_engine::exif::Metadata;
@@ -46,7 +46,7 @@ fn group<'a>(heading: &'static str, rows: &[(&'a str, &'a Option<String>)]) -> G
     }
 }
 
-/// The EAR the openness reaches 100 at, `focus.ts`'s `EYES_WIDE_OPEN_EAR`.
+/// The EAR the openness reaches 100 at.
 const EYES_WIDE_OPEN_EAR: f64 = 0.41;
 
 /// JavaScript's `Math.round`: `f64::round` takes `-5.5` to `-6` and an angle
@@ -59,7 +59,7 @@ fn percent(p: f64) -> String {
     format!("{}%", js_round(p * 100.))
 }
 
-/// `focus.ts`'s `eyesOpenness`: 0 at `EYES_CLOSED_EAR` and below to 100 at
+/// The eyes' openness: 0 at `EYES_CLOSED_EAR` and below to 100 at
 /// `EYES_WIDE_OPEN_EAR` and above.
 fn openness(ear: f64) -> f64 {
     ((ear - EYES_CLOSED_EAR) / (EYES_WIDE_OPEN_EAR - EYES_CLOSED_EAR)).clamp(0., 1.) * 100.
@@ -479,10 +479,10 @@ mod tests {
             None,
             None,
         ));
-        let tauri = ["Eyes", "Yaw", "Pitch", "Roll"];
+        let eye_rows = ["Eyes", "Yaw", "Pitch", "Roll"];
         let rows: Vec<_> = shown(Some(&f), None)
             .into_iter()
-            .filter(|(l, _)| tauri.contains(l))
+            .filter(|(l, _)| eye_rows.contains(l))
             .collect();
         assert_eq!(
             rows,

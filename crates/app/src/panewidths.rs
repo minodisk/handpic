@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::panels::{Panel, Panels};
 
-/// The Tauri `#side` and `#info` width, the width before any drag.
+/// The left and right panes' width before any drag.
 pub const DEFAULT: f32 = 220.;
 pub const MIN: f32 = 160.;
 pub const MAX: f32 = 480.;

@@ -1,11 +1,10 @@
 //! The right-click menus, kept pure: their items and what an open menu acts
-//! on. A port of the Tauri app's `context.ts`, the folder tree's menu and
-//! the strip's; the window shows the open menu as gpui-component's
-//! `PopupMenu` at the pointer.
-//! The strip menu's judgment groups differ from `context.ts` on purpose: they
-//! follow the filter menu's (`menu::filter_rows`) order, the flags Pick,
-//! Unflag, Reject and the rating from 5 stars down to the unrated, and the
-//! rating rows draw its stars.
+//! on, the folder tree's menu and the strip's; the window shows the open
+//! menu as gpui-component's `PopupMenu` at the pointer.
+//! The strip menu's judgment groups follow the filter menu's
+//! (`menu::filter_rows`) order, the flags Pick, Unflag, Reject and the
+//! rating from 5 stars down to the unrated, and the rating rows draw its
+//! stars.
 
 use handpic_core::Flag;
 use handpic_engine::shortcuts::Binding;
@@ -235,7 +234,7 @@ pub fn strip_groups(
     groups
 }
 
-/// A path as the user knows it, `trash.ts`'s `shownPath`: without the
+/// A path as the user knows it: without the
 /// verbatim `\\?\` prefix a canonical path carries on Windows, which the
 /// shell's `SHParseDisplayName` refuses (`E_INVALIDARG`), so a reveal needs
 /// it gone.
@@ -287,7 +286,6 @@ mod tests {
 
     const REVEAL: &str = "Reveal in Finder";
 
-    /// Ported from `context.test.ts`'s `folderMenuGroups` cases.
     #[test]
     fn folder_groups_hold_the_reveal_copy_refresh_rename_expand_sidecar_sequence_and_import_items()
     {
@@ -424,9 +422,8 @@ mod tests {
             .collect()
     }
 
-    /// `context.test.ts`'s `contextMenuGroups` cases, less `Rename…`, with
-    /// the judgment groups in the filter menu's order and the rating rows as
-    /// its stars.
+    /// The strip menu's groups, with the judgment groups in the filter
+    /// menu's order and the rating rows as its stars.
     #[test]
     fn strip_groups_list_select_all_reveal_copy_the_judgments_then_trash_and_delete() {
         let groups = strip(&defaults(), &State::default());
@@ -723,7 +720,6 @@ mod tests {
         );
     }
 
-    /// `trash.test.ts`'s `shownPath` cases.
     #[test]
     fn a_shown_path_drops_the_verbatim_prefix() {
         assert_eq!(shown_path(r"\\?\D:\Photos\a.ARW"), r"D:\Photos\a.ARW");

@@ -1,9 +1,9 @@
 //! The folder tree's inline rename, kept pure: which typed name is worth
 //! sending, the edit deciding once, the rename held until the scan ends and
 //! the name its row shows meanwhile, the slow second click that starts an
-//! edit, and the folders whose rename is in flight. A port of the folder
-//! parts of the Tauri app's `rename.ts`; the window draws the editor with
-//! `gpui-component`'s `Input` and runs the rename from `folderops.rs`.
+//! edit, and the folders whose rename is in flight; the window draws the
+//! editor with `gpui-component`'s `Input` and runs the rename from
+//! `folderops.rs`.
 
 use std::time::{Duration, Instant};
 
@@ -90,7 +90,7 @@ pub fn commit(rename: &mut InlineRename, decision: Decision) -> Option<Decision>
 
 /// A confirmed rename the gate holds until the scan ends: its row shows
 /// `name` in the pending style meanwhile. `id` tells two marks of the same
-/// path and name apart, as the Tauri mark's object identity does.
+/// path and name apart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pending {
     id: u64,
@@ -249,17 +249,16 @@ pub const RENAME_REFUSED: &str = "Rename\u{2026} is unavailable while an import 
 /// The gate's label of a held rename.
 pub const LABEL: &str = "Rename\u{2026}";
 
-/// What the status says when the held rename of `held` is dropped, as
-/// `main.ts`'s `holdRename` cancel: nothing when a rename of the same folder
+/// What the status says when the held rename of `held` is dropped: nothing
+/// when a rename of the same folder
 /// replaced it (a re-edit of the pending name), else that it was canceled.
 pub fn dropped_status(held: &str, by: Option<&str>) -> Option<&'static str> {
     (by != Some(held)).then_some(RENAME_CANCELED)
 }
 
-/// Ported from `rename.test.ts`. Left out: `stemLength` and the `file` kind
-/// of `inlineRename`, with the case of a file's rename blocking only that
-/// file, since the strip's `Rename…` is not ported; `inlineRename`'s `value`,
-/// which the text input holds.
+/// The folder rename. The app has no file rename (the strip has no
+/// `Rename…`), so no case renames a file; the typed value is the text
+/// input's, not covered here.
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};

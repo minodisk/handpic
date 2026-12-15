@@ -1,5 +1,5 @@
-//! A keystroke's name in the keymap's terms, a port of `keys.ts`'s `keyName`
-//! onto GPUI, and the action the keymap binds it to.
+//! A GPUI keystroke's name in the keymap's terms, and the action the keymap
+//! binds it to.
 
 use std::collections::HashMap;
 
@@ -9,8 +9,8 @@ use handpic_engine::shortcuts::Keymap;
 /// The modifiers held in `ctrl+alt+shift+meta+` order, then the key
 /// lower-cased, GPUI's arrow names given the keymap's; `None` for a lone
 /// modifier. GPUI on Windows already reports a shifted digit or punctuation
-/// key as the character it types with `shift` cleared (`!`, not `shift+1`),
-/// which `keys.ts` names from `event.code` instead; no default key is one.
+/// key as the character it types with `shift` cleared (`!`, not `shift+1`);
+/// no default key is one.
 pub fn key_name(keystroke: &Keystroke) -> Option<String> {
     if keystroke.is_modifier_key() {
         return None;
@@ -72,7 +72,7 @@ pub fn keystroke_of(name: &str) -> Keystroke {
 }
 
 /// The character a printable key types, Shift or not, for the tree's
-/// type-ahead (`folders.ts`'s `typeKey`), or `None` with Ctrl, Alt or Meta
+/// type-ahead, or `None` with Ctrl, Alt or Meta
 /// held. `key_name` lower-cases a shifted letter and names the space bar
 /// `space`, so the keystroke's own `key_char` comes first: `A` for Shift+A,
 /// ` ` for the space bar. Without one, a one-character key is the character.

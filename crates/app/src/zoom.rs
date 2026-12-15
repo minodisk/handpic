@@ -12,11 +12,11 @@ use image::{Frame, RgbaImage};
 
 use crate::{Handpic, guarded, orient, peaking};
 
-/// The largest crop per axis, in JPEG pixels, as the Tauri app's.
+/// The largest crop per axis, in JPEG pixels.
 pub const CROP_MAX: usize = 1024;
 
 /// A resize streams while the window edge is dragged; the crop is cut again
-/// once it has settled this long, as the Tauri app's.
+/// once it has settled this long.
 pub const CROP_RESIZE_DEBOUNCE: Duration = Duration::from_millis(150);
 
 /// The crop size in unrotated JPEG pixels for a viewport of `width` x
@@ -119,8 +119,8 @@ struct Flight {
     void: bool,
 }
 
-/// The 1:1 view's state, a port of the Tauri frontend's `toggleZoom` /
-/// `requestCrop`: one read in flight, the last crop read (the current page's,
+/// The 1:1 view's state: one read in flight, the last crop read (the
+/// current page's,
 /// read ahead once its preview is shown, or, during a held key while zoomed,
 /// an earlier page's until the current one arrives), the next neighbour's
 /// crop read ahead while zoomed, and the current page's preview facts the
@@ -572,7 +572,7 @@ pub struct Rect {
 }
 
 /// Where the upright preview stands in for the crop, at the full JPEG's
-/// scale, a port of the Tauri `placeholderRect`. `full` is the full JPEG's
+/// scale. `full` is the full JPEG's
 /// unrotated size from a crop of this page; without one the full JPEG is
 /// taken to be the sensor size. `None` for a focus point without a sensor
 /// size.

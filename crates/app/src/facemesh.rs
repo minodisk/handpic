@@ -1,5 +1,5 @@
 //! The face parts the eye judgment was taken on, as the `f` overlay draws
-//! them. A port of the Tauri frontend's `facemesh.ts`.
+//! them.
 
 /* MediaPipe Face Mesh `FACEMESH_CONTOURS`, `FACEMESH_NOSE` and
  * `FACEMESH_IRISES`, from mediapipe/python/solutions/face_mesh_connections.py

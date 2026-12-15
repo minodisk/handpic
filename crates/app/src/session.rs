@@ -1,5 +1,5 @@
 //! What a launch restores of the previous session: the folder (`lastFolder`,
-//! the Tauri app's key and plain-string value) and the window's geometry
+//! a plain string) and the window's geometry
 //! (`windowBounds`), with the rules kept free of GPUI types.
 
 use std::path::{Path, PathBuf};

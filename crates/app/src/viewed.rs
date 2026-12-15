@@ -8,8 +8,8 @@ pub const VIEW_DWELL_MS: u64 = 500;
 /// the latest file pushed meanwhile for each folder is written once it
 /// settles, folder by folder in the order they were first pushed, so two
 /// writes cannot land out of order, a held-down arrow key collapses into a
-/// few, and a folder left while a write was out still gets its position. The
-/// Tauri frontend's `lastViewedWriter`, kept per folder.
+/// few, and a folder left while a write was out still gets its position.
+/// Kept per folder.
 #[derive(Default)]
 pub struct Latest {
     /// `(dir, path)`, each folder once, in the order first pushed.
@@ -49,8 +49,7 @@ pub struct Batch {
 
 /// Serializes the `mark_viewed` writes: one in flight at a time, and the
 /// paths pushed meanwhile are collected, per folder, into the next write, so
-/// paging through a folder writes a few batches rather than one per file. The
-/// Tauri frontend's `viewedWriter`.
+/// paging through a folder writes a few batches rather than one per file.
 #[derive(Default)]
 pub struct Batches {
     /// In the order the folders were first pushed, each path once.
@@ -87,8 +86,8 @@ impl Batches {
     }
 }
 
-/// The dwell clock of the file on screen, the Tauri frontend's `dwellTimer`
-/// without the timer: `shown` hands out a ticket the caller's timer brings
+/// The dwell clock of the file on screen, without the timer itself: `shown`
+/// hands out a ticket the caller's timer brings
 /// back to `elapsed` after `VIEW_DWELL_MS`, and any later `shown` or `cancel`
 /// voids it.
 #[derive(Default)]

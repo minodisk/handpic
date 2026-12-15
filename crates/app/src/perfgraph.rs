@@ -1,5 +1,5 @@
-//! The performance overlay on `d`, a port of `drawPerf` in the Tauri
-//! `main.ts`: the sampler and the redraw it runs while shown (`Overlay`), the
+//! The performance overlay on `d`: the sampler and the redraw it runs while
+//! shown (`Overlay`), the
 //! graph's pure layout, and `paint`, which draws `perf.rs`'s window as a
 //! band along the bottom of the preview canvas.
 

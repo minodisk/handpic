@@ -1,5 +1,5 @@
-//! The strip's order, a port of `sort.ts`. `Name` compares base names by
-//! `natord`, the app's order since port Step 2, not the Tauri plain compare.
+//! The strip's order. `Name` compares base names by `natord`, so `DSC9`
+//! comes before `DSC10`.
 
 use std::cmp::Ordering;
 
@@ -11,13 +11,13 @@ pub enum SortKey {
 }
 
 impl SortKey {
-    /// The stored `sortOrder`, by the Tauri `parse_sort_order` rule.
+    /// The stored `sortOrder`, by its rule.
     pub fn from_setting(value: Option<&str>) -> Self {
         match value {
             Some("capture") => Self::Capture,
             Some("rating") => Self::Rating,
-            // A legacy value from the Tauri app, whose ranking was removed:
-            // capture order, its `sortInForce` while the ranking was off.
+            // A value an earlier version stored, whose ranking was removed:
+            // capture order, the order in force while the ranking was off.
             Some("recommended") => Self::Capture,
             _ => Self::Name,
         }
@@ -91,7 +91,7 @@ pub fn order_files(
     rows.into_iter().map(|(path, _)| path.clone()).collect()
 }
 
-/// `sort.test.ts`, less its two `recommended` cases.
+/// The orders and the stored sort order.
 #[cfg(test)]
 mod tests {
     use super::{SortFacts, SortKey, order_files};
@@ -239,7 +239,7 @@ mod tests {
         assert_eq!(ps, copy);
     }
 
-    /// Adjusted to natord: the Tauri plain compare puts `DSC10` before `DSC9`.
+    /// A plain compare would put `DSC10` before `DSC9`.
     #[test]
     fn name_is_natord_not_the_plain_compare() {
         let got = order(
@@ -254,7 +254,7 @@ mod tests {
     }
 
     #[test]
-    fn the_stored_sort_order_follows_the_tauri_rule() {
+    fn the_stored_sort_order_is_parsed_by_its_rule() {
         assert_eq!(SortKey::from_setting(Some("capture")), SortKey::Capture);
         assert_eq!(SortKey::from_setting(Some("rating")), SortKey::Rating);
         assert_eq!(SortKey::from_setting(Some("name")), SortKey::Name);

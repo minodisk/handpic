@@ -1,4 +1,4 @@
-//! Why the preview area shows no photo, a port of `empty.ts`: no folder is
+//! Why the preview area shows no photo: no folder is
 //! open, the folder has no RAW or JPEG files, the filter hides every file,
 //! the current file's preview could not be shown, or its 1:1 view could not be
 //! read.

@@ -1,6 +1,5 @@
 //! Which of the left pane, the thumbnail strip and the right pane are shown,
-//! a port of `panels.ts` and of the Tauri `panels_setting`, the value stored
-//! under `panels`.
+//! and the value stored under `panels`.
 
 use serde_json::{Value, json};
 
