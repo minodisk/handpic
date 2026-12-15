@@ -608,8 +608,8 @@ impl Handpic {
     }
 
     /// A run of sidecars to the Trash, or its redo, came back: when it moved
-    /// something out of the open folder, the strip's judgments go, and the re-listing reads the
-    /// cleared rows back.
+    /// something out of the open folder, the strip's judgments go, and the
+    /// re-listing reads the cleared rows back.
     pub(crate) fn sidecars_trashed(&mut self, dirs: &[String], summary: &TrashSummary) {
         let opens = self
             .dir

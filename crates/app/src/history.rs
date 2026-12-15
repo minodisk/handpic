@@ -315,8 +315,8 @@ impl Undo {
     }
 
     /// The files in `gone` were deleted for good: drop their judgments
-    /// from both histories, and every batch left empty. Undoing one would judge a path that no
-    /// longer exists.
+    /// from both histories, and every batch left empty. Undoing one would
+    /// judge a path that no longer exists.
     pub fn without_paths(&mut self, gone: &HashSet<String>) {
         for history in [&mut self.undo, &mut self.redo] {
             history.update(|entry| {

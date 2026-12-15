@@ -169,12 +169,12 @@ fn shortcut_of(bindings: &[Binding], action: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The strip's menu: `Select All`, the reveal item, labeled per platform, copying the targets'
-/// paths or names, the judgment groups with their checked state from the
-/// focused file's `state`, left out in a view-only folder, in the filter
-/// menu's order, then `Move to Trash…` and `Delete Permanently…`, naming the `count` targets when there
-/// are several and disabled while `trashing`. Each item shows its action's
-/// first key.
+/// The strip's menu: `Select All`, the reveal item, labeled per platform,
+/// copying the targets' paths or names, the judgment groups with their
+/// checked state from the focused file's `state`, left out in a view-only
+/// folder, in the filter menu's order, then `Move to Trash…` and
+/// `Delete Permanently…`, naming the `count` targets when there are several
+/// and disabled while `trashing`. Each item shows its action's first key.
 pub fn strip_groups(
     bindings: &[Binding],
     state: &State,
