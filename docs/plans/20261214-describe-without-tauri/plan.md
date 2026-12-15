@@ -315,3 +315,4 @@ Tauri `settings.json`.
 
 - (2026-12-16) Step 1 complete
 - (2026-12-16) Step 2 complete
+- (2026-12-16) Step 3 complete
