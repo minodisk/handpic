@@ -215,13 +215,13 @@ pub fn label_names_value(names: &LabelNames) -> Value {
 /// left alone rather than failing the open.
 pub const MAX_SIDECAR_BYTES: i64 = 4 * 1024 * 1024;
 
-/// A sidecar the folder-open pass could not use, reported to the frontend.
+/// A sidecar the folder-open pass could not use, which the app shows as a
+/// note.
 #[derive(Debug, serde::Serialize)]
 pub struct SidecarError {
-    /// The RAW file's path, not the sidecar's: it has to match the key the
-    /// `sidecar-error` event uses for a write failure so the frontend's
-    /// `ErrorList` replaces one with the other instead of showing both. The
-    /// sidecar's file name goes in `message`.
+    /// The RAW file's path, not the sidecar's, as `Writer::spawn`'s
+    /// `on_error` gets for a write failure. The sidecar's file name goes in
+    /// `message`.
     pub path: String,
     pub message: String,
 }
@@ -393,7 +393,7 @@ pub const DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
 /// and channel do not need one argument per field.
 ///
 /// `label_known` is false when the caller has not learned this path's label
-/// yet (e.g. a judgment made before the first `folder_entries` refresh, or
+/// yet (e.g. a judgment made before the folder's `entries` are read, or
 /// before a sidecar parse has landed); `label` is then ignored and the
 /// sidecar's own current label, read from disk, is kept instead of being
 /// cleared.
@@ -1367,8 +1367,8 @@ mod tests {
         );
     }
 
-    /// `reconcile_of` over a fresh listing of `dir`, as `scan_folder` hands it
-    /// the sidecars of its own single listing.
+    /// `reconcile_of` over a fresh listing of `dir`, as the app's
+    /// folder open hands it the sidecars of its own single listing.
     fn reconcile_listed(
         dir: &Path,
         index: &Arc<Mutex<Index>>,
@@ -2065,8 +2065,7 @@ mod tests {
         writer.flush(DRAIN_TIMEOUT);
     }
 
-    /// A TIFF shell whose IFD0 carries an Orientation and a preview of `body`,
-    /// as `commands`' tests build one.
+    /// A TIFF shell whose IFD0 carries an Orientation and a preview of `body`.
     fn arw_with_preview(orientation: u16, body: &[u8]) -> Vec<u8> {
         let mut buf = Vec::new();
         buf.extend_from_slice(b"II\x2a\x00");
@@ -2376,7 +2375,7 @@ mod tests {
         assert_eq!(dop::read_label(&bytes).unwrap().as_deref(), Some("Red"));
 
         // A judgment lands with the label unknown, mirroring `set_rating`
-        // called before `folder_entries` (or a sidecar parse) has learned it.
+        // called before an `entries` read (or a sidecar parse) has learned it.
         // There is no row for this path in a fresh index, but the guard must
         // hold even when one already exists.
         lock(&index)

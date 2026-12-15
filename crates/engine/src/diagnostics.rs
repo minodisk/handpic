@@ -1,6 +1,5 @@
-//! Failures that would otherwise leave no trace in `Handpic.log`: Rust panics,
-//! the frontend's uncaught errors and broken internal assumptions, each
-//! written under a fixed, greppable prefix.
+//! Failures that would otherwise leave no trace in `Handpic.log`: Rust panics
+//! and broken internal assumptions, each written under a fixed, greppable prefix.
 
 use std::backtrace::{Backtrace, BacktraceStatus};
 use std::panic::Location;
@@ -8,8 +7,8 @@ use std::panic::Location;
 /// Log every panic, on any thread, as one `panic:` line before the default
 /// hook prints it to stderr. Panics the core catches and turns into an `Err`
 /// (corrupt-file decodes) are logged too, so a `panic:` line is a crash only
-/// when no recovery follows. It is installed from `.setup()`, after the log
-/// plugin, so a panic before `setup` only reaches stderr.
+/// when no recovery follows. The app's `main` installs it right after the
+/// logger, so a panic before that only reaches stderr.
 pub fn install_panic_hook() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

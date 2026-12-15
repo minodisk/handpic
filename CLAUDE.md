@@ -123,8 +123,8 @@ from that same mesh, and, on every frame whose cue judged a face, the
 `full_eye_sharp` column with the sharpness of its eyes on the full JPEG (a
 second read; none when the file holds no JPEG larger than the preview) and
 `faces_group` with the gate count (the confident faces of the judged face's
-size, `allfaces::gate_count`), clearing the row's all-faces counts, and streams them as `faces-progress` /
-`faces-done` events, and the third pass, which the app runs after it:
+size, `allfaces::gate_count`), clearing the row's all-faces counts, and reports them through a
+progress callback, and the third pass, which the app runs after it:
 `allfaces_todo` (the rows past pass 2 whose `faces_group` is at least the
 given threshold and whose `allfaces_extractor` is not `ALLFACES_VERSION`)
 and `run_allfaces_scan`, which runs core's `extract_face_counts` over them
@@ -159,13 +159,13 @@ for the shown RAW file while the `f` overlay is on, as its mesh source and
 move behind the strip's `Move to Trash…` (it groups the given files of one
 folder, each RAW with the `.xmp` and `.dop` sidecars that exist for it and a
 JPEG alone, and moves them to the OS trash, RAW first, in chunks on Windows
-(`run_chunked`), reporting through a callback the app's `trash-progress`
+(`run_chunked`), reporting through a callback the app's `TrashProgress`
 events come from, recording every run that moved something in `Runs`, the
-newest 100, which `trash_rejected_undo` takes one from to restore its files,
+newest 100, which `undo_run` takes one from to restore its files,
 RAW before its sidecars, never overwriting, in chunks on Windows
 (`restore_chunked`), deleting the Recycle Bin's `$I` file of each file
 that came back on Windows, keeping what came back for
-`trash_rejected_redo` to move to the Trash again), `src/output.rs` which of a
+`redo_run` to move to the Trash again), `src/output.rs` which of a
 folder's files have an export in its `Output` or `Output-sequenced` subfolder,
 by file stem, with PhotoLab's copy and DeepPRIME suffixes (no answer without
 such a folder, an error when one cannot be read whole), `src/watch.rs` the open
@@ -380,7 +380,7 @@ orientation, `Face focus`, `Eyes`, `Output` and the per-folder EXIF groups
 (`Open`, `Closed`, `Unknown`) and the `group::shown` counts
 (`AnyoneClosed`, `AnyoneSoft`, a count of at least 1), a file passing
 when any checked item matches; `Stored`, the
-`filter_setting` rule over the stored `filter`, and back (`stored`,
+stored `filter` read by its rule, and back (`stored`,
 `setting`); `anchor_after_filter`, the
 file a refilter or a re-listing lands on; the listed files' `Facts` and
 `FILTERED_TEXT`), which the same `refilter` applies after the sort,

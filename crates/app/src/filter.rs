@@ -1490,8 +1490,6 @@ mod tests {
         assert!(judgment_passes(&s, &rejected()));
     }
 
-    // `commands.rs`'s three `filter_setting` tests.
-
     #[test]
     fn a_stored_filter_falls_back_to_empty() {
         let empty = Stored::default();

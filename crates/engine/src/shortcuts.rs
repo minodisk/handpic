@@ -96,11 +96,11 @@ const DEFAULTS: &[(&str, &[&str])] = &[
     ("clearall", &["c"]),
 ];
 
-/// macOS combinations owned by the app's menu (`app_menu::build` on top of
-/// `Menu::default`). The `Open Folder…`, `Undo`, `Redo` and `Select All`
-/// accelerators are deliberately absent: each is derived from its own
-/// action's keys, so it can never collide with another action, and once the
-/// action moves off a combination that combination is free again.
+/// macOS combinations refused as menu accelerators: settings, quit, hide,
+/// hide others, close, minimize, full screen, cut, copy and paste. The
+/// default keys of `open`, `undo`, `redo` and `selectAll` are deliberately
+/// absent: each is its own action's key, so once the action moves off a
+/// combination that combination is free again.
 const MACOS_MENU: &[&str] = &[
     "meta+,",
     "meta+q",
@@ -139,8 +139,8 @@ const MACOS_SYSTEM: &[&str] = &[
     "ctrl+arrowdown",
 ];
 
-/// Windows / Linux combinations owned by the app's menu; the keymap-derived
-/// accelerators are absent, as in `MACOS_MENU`.
+/// Windows / Linux combinations refused as menu accelerators; the actions'
+/// own default keys are absent, as in `MACOS_MENU`.
 const OTHER_MENU: &[&str] = &["ctrl+,", "ctrl+x", "ctrl+c", "ctrl+v", "ctrl+m", "alt+f4"];
 
 /// Windows / Linux combinations owned by the OS; every `meta+` name is too,
@@ -180,10 +180,10 @@ pub fn refusal(key: &str) -> Option<String> {
     forbidden(key, MACOS).map(|reason| format!("{key:?} {reason}"))
 }
 
-/// The muda accelerator string for a Handpic key name, or `None` when muda
-/// has no accelerator for it. A key held with no `ctrl`, `alt` or `meta` is
-/// `None` too: a modifier-less key equivalent would fire on every such key
-/// typed anywhere, text fields included, and double with the webview.
+/// The menu accelerator string for a Handpic key name (`Shift+Cmd+O` for
+/// `shift+meta+o`), or `None` when it has none. A key held with no `ctrl`,
+/// `alt` or `meta` is `None` too: a modifier-less key equivalent would fire
+/// on every such key typed anywhere, text fields included.
 pub fn accelerator(key: &str) -> Option<String> {
     let mut parts = key.split('+').peekable();
     let mut modifiers = Vec::new();

@@ -286,8 +286,7 @@ fn ms(d: Duration) -> String {
 }
 
 /// The overlay of `source` drawn at `width` x `height`: resized to that
-/// size first when it differs (bilinear, the nearest to a canvas
-/// `drawImage`).
+/// size first when it differs (bilinear).
 pub fn compute(source: &RenderImage, width: u32, height: u32) -> Overlay {
     overlay_of("peaking", source, width, height, peaking)
 }

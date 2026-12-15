@@ -59,16 +59,21 @@
   than the plan's "the 1.x releases": `CHANGELOG.md` starts at 0.1.0.
 - `shared-crates.md` cited the remove-tauri plan at its path from before the
   archive move; it now cites the `_archived/` one.
+- The removed frontend and its commands were also named without "Tauri" or a
+  `.ts` file (`style.css`, "the frontend", "the webview"), and fixing those
+  turned up more beside them: `.setup()` and the log plugin, managed state,
+  muda and `app_menu`, the `commands::*` names, `faces-progress` /
+  `sidecar-error` events, `File > Reload Folder`. Listing every backticked
+  name in the `crates` comments that occurs in no code line found the ones no
+  grep word covers.
+- Two comments were wrong for this app, not only worded for the old one: a
+  failed folder watch has no rescan on focus and no `File` menu to fall back
+  on (the tree menu's `Refresh` re-lists the open folder), and the panic hook
+  is installed in `main`, right after the logger.
 
 ## Deferred issues (todo candidates)
 
-- Comments still point at the removed web frontend under names the plan's
-  greps do not match, left alone by rewrite rule 4 ("do not hunt for
-  others"). In the app: `style.css`'s tokens in `crates/app/src/theme.rs`
-  (the `danger_hover` field and `DARK`) and `crates/app/src/perfgraph.rs`
-  (the color constants), and "`commands.rs`'s three `filter_setting` tests"
-  in `crates/app/src/filter.rs`'s tests. In the engine: "the frontend" in
-  `crates/engine/src/{diagnostics,exif,index,sidecar,trash,watch}.rs` (with
-  `scan_folder` and `openDir` in `watch.rs`, the `sidecar-error` event in
-  `sidecar.rs`) and "the webview" in `crates/engine/src/shortcuts.rs`. Basis:
-  the final whole-tree check of Step 3.
+- `Keymap::accelerator_for` and `accelerator` in
+  `crates/engine/src/shortcuts.rs` have no caller outside that file's tests:
+  the app has no menu bar. Decide whether to delete them with their tests.
+  Basis: rewriting their comments in Step 3.

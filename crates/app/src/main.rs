@@ -8202,7 +8202,7 @@ fn paint_strip(
         if cell.current {
             window.paint_quad(outline(cell_bounds, primary, Default::default()));
         } else if cell.selected {
-            // `.cell.selected`: `--muted` behind, a `--ring` border.
+            // The theme's muted color behind, its ring color as the border.
             window.paint_quad(fill(cell_bounds, muted));
             window.paint_quad(outline(cell_bounds, ring, Default::default()));
         }

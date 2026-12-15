@@ -243,8 +243,8 @@ pub const FACES_VERSION: i64 = 17;
 /// (`docs/plans/_archived/20261128-core-analysis-closeouts/measurement.md`).
 pub const ALLFACES_VERSION: i64 = 3;
 
-/// Files per transaction while scanning. `thumbnail` / `folder_entries` read
-/// through their own connection (`Index::open_reader`) and do not wait on
+/// Files per transaction while scanning. The app reads thumbnails and entries
+/// through their own connection (`Index::open_reader`), which does not wait on
 /// these transactions, so the size is set by what still shares the writer:
 /// quitting mid-scan loses at most one small batch, and `set_rating` and the
 /// sidecar writer thread, which take the writer mutex, wait behind at most
@@ -303,7 +303,7 @@ pub struct FileStat {
     pub mtime_ns: i64,
 }
 
-/// One indexed file, as the frontend sees it.
+/// One indexed file, as `entries` and `entry` give it.
 ///
 /// `has_sidecar` is whether a sidecar was on disk the last time the app read
 /// or wrote one (`ratings.xmp_size` is set), not a live stat.
@@ -327,7 +327,7 @@ pub struct IndexedFile {
     pub error: Option<String>,
 }
 
-/// The name the frontend uses for `flag`.
+/// The name of `flag` in JSON and in the MCP tools.
 pub fn flag_name(flag: Flag) -> &'static str {
     match flag {
         Flag::None => "none",
@@ -371,7 +371,7 @@ fn serialize_eyes<S: serde::Serializer>(state: &Option<EyeState>, s: S) -> Resul
     s.serialize_str(eyes_name(*state))
 }
 
-/// The name the frontend uses for an eye state, `unknown` for none.
+/// The name of an eye state in JSON, `unknown` for none.
 fn eyes_name(state: Option<EyeState>) -> &'static str {
     match state {
         Some(EyeState::Open) => "open",
@@ -773,7 +773,7 @@ pub struct ScanSummary {
     pub errors: usize,
 }
 
-/// One file the second pass has written, as `faces-progress` reports it:
+/// One file the second pass has written, as its progress callback reports it:
 /// its gate count with no all-faces counts, which the write cleared.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct FaceReady {
@@ -1628,7 +1628,7 @@ impl Index {
         tx.commit().map_err(|e| e.to_string())
     }
 
-    /// The indexed files of `dir`, in file-name order like `list_arw`.
+    /// The indexed files of `dir`, in file-name order.
     pub fn entries(&self, dir: &str) -> Result<Vec<IndexedFile>, String> {
         let mut stmt = self
             .conn
@@ -1995,8 +1995,8 @@ impl Index {
     /// this value in the sidecar.
     ///
     /// `label_known` is false when the caller has not yet learned this
-    /// path's label (e.g. a judgment made before the first `folder_entries`
-    /// refresh, or before the sidecar parse has stored it). The `label`
+    /// path's label (e.g. a judgment made before the folder's `entries`
+    /// are read, or before the sidecar parse has stored it). The `label`
     /// column is then left untouched rather than being set to `label`
     /// (typically `None`), so a later sidecar parse or read is still free to
     /// fill it in and the app-side row never asserts a label it does not

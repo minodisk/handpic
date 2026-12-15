@@ -87,8 +87,8 @@ struct Palette {
     muted_foreground: u32,
     /// `--destructive`.
     danger: u32,
-    /// `style.css`'s destructive button on hover, `--destructive` at 90 %
-    /// over the card.
+    /// The destructive button on hover, `--destructive` at 90 % over the
+    /// card.
     danger_hover: u32,
     danger_foreground: u32,
     border: u32,
@@ -97,13 +97,13 @@ struct Palette {
     ring: u32,
     /// The backdrop behind the dialogs.
     overlay: u32,
-    /// `.button.outline`'s fill.
+    /// The outline button's fill.
     button: u32,
     /// The off `Switch`'s track.
     switch: u32,
 }
 
-/// `style.css`'s Neutral dark tokens.
+/// shadcn/ui's Neutral dark tokens.
 const DARK: Palette = Palette {
     background: 0x0a0a0aff,
     foreground: 0xfafafaff,
