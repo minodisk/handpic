@@ -5,6 +5,7 @@ pub mod folders;
 pub mod foldersidecars;
 pub mod import;
 pub mod index;
+pub mod library;
 pub mod listing;
 pub mod mcp;
 pub mod ondemand;

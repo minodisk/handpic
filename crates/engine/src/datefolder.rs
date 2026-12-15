@@ -27,7 +27,8 @@ use serde::Serialize;
 use crate::index::{self, Index};
 use crate::listing::{canonicalize, read_listing};
 use crate::rename::{
-    apply, file_run, folder_target, same_entry, shared_xmps, Context, FilePlan, Op, Renamed,
+    add_warning, apply, file_run, folder_target, same_entry, shared_xmps, Context, FilePlan, Op,
+    Renamed,
 };
 use crate::sidecar::{existing_sidecar, SidecarFormat};
 use crate::trash::Failure;
@@ -423,8 +424,11 @@ pub enum Ran {
 /// the count `folders::list` gives it: one per listed file, its sidecars
 /// not counting), and the row of `dir`, keyed `caller`, is always deleted:
 /// gone with the folder when it is removed, and not guessed when undated
-/// files keep it (its next listing writes the true count). A failed index write after the
-/// moves still returns `Ok` with a warning, as in `rename_folder`.
+/// files keep it (its next listing writes the true count). Each of those date
+/// folders also takes the library label of `dir` (keyed `caller`) when it has
+/// one, and `dir`'s label row goes when the folder is removed. A failed index
+/// or label write after the moves still returns `Ok` with a warning, as in
+/// `rename_folder`.
 pub fn split_folder(cx: &Context, dir: &str, caller: &str, plan: &Plan) -> Result<Split, String> {
     let path = Path::new(dir);
     let parent = path
@@ -483,6 +487,16 @@ pub fn split_folder(cx: &Context, dir: &str, caller: &str, plan: &Plan) -> Resul
             ));
         }
     }
+    if let Some(library) = cx.library {
+        let into: Vec<String> = moved.iter().map(|m| m.path.clone()).collect();
+        if let Err(e) = index::lock(library).split_folder(caller, &into, removed) {
+            log::warn!("split folder {dir} but not its labels: {e}");
+            add_warning(
+                &mut warning,
+                format!("the files were moved but the folder's color label was not carried over to the date folders ({e})"),
+            );
+        }
+    }
     let split = Split {
         moved,
         failed,
@@ -497,6 +511,7 @@ pub fn split_folder(cx: &Context, dir: &str, caller: &str, plan: &Plan) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::Library;
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir =
@@ -916,6 +931,7 @@ mod tests {
             watch: &watch,
             trees: &trees,
             index: Some(&index),
+            library: None,
             runs: &runs,
         };
 
@@ -946,6 +962,92 @@ mod tests {
             index::lock(&index).folder_counts().unwrap(),
             [(s(&first), 2), (s(&second), 1)]
         );
+    }
+
+    /// Splits a folder of `a.ARW` (2026-10-31), `b.ARW` (2026-11-01) and,
+    /// when `undated`, `c.ARW` with no date, its label `color`, and gives the
+    /// split, the original's and the two date folders' paths and the
+    /// library's rows after it.
+    fn split_labeled(
+        name: &str,
+        undated: bool,
+        color: Option<&str>,
+    ) -> (Split, [String; 3], Vec<(String, String)>) {
+        let dir = folder(name);
+        let parent = dir.parent().unwrap().to_path_buf();
+        touch(&dir, &["a.ARW", "b.ARW"]);
+        let caller = dir.to_string_lossy().into_owned();
+        let canonical = canonicalize(&caller);
+        let mut files = vec![
+            file(Path::new(&canonical), "a.ARW", Some("2026-10-31")),
+            file(Path::new(&canonical), "b.ARW", Some("2026-11-01")),
+        ];
+        if undated {
+            touch(&dir, &["c.ARW"]);
+            files.push(file(Path::new(&canonical), "c.ARW", None));
+        }
+        let plan = plan(Path::new(&canonical), &files).unwrap();
+        let mut library = Library::open(&parent.join("library.sqlite"), false).unwrap();
+        library.set_label(&caller, color).unwrap();
+        let library = Mutex::new(library);
+        let watch = crate::watch::Watch::spawn(|_| {});
+        let trees = crate::treewatch::TreeWatch::spawn(|_| {});
+        let runs = crate::trash::Runs::default();
+        let cx = Context {
+            watch: &watch,
+            trees: &trees,
+            index: None,
+            library: Some(&library),
+            runs: &runs,
+        };
+
+        let split = split_folder(&cx, &canonical, &caller, &plan).unwrap();
+
+        let s = |p: PathBuf| p.to_string_lossy().into_owned();
+        let paths = [
+            caller,
+            s(parent.join("2026-10-31")),
+            s(parent.join("2026-11-01")),
+        ];
+        let rows = index::lock(&library).labels().unwrap();
+        (split, paths, rows)
+    }
+
+    fn rows(pairs: &[(&String, &str)]) -> Vec<(String, String)> {
+        let mut rows: Vec<_> = pairs
+            .iter()
+            .map(|(f, c)| (f.to_string(), c.to_string()))
+            .collect();
+        rows.sort();
+        rows
+    }
+
+    #[test]
+    fn a_split_gives_the_date_folders_the_label_and_keeps_the_remaining_original() {
+        let (split, [original, first, second], labels) =
+            split_labeled("split-label-kept", true, Some("Red"));
+        assert!(!split.removed);
+        assert_eq!(split.warning, None);
+        assert_eq!(
+            labels,
+            rows(&[(&original, "Red"), (&first, "Red"), (&second, "Red")])
+        );
+    }
+
+    #[test]
+    fn a_split_that_removes_the_original_drops_its_label() {
+        let (split, [_, first, second], labels) =
+            split_labeled("split-label-removed", false, Some("Blue"));
+        assert!(split.removed);
+        assert_eq!(split.warning, None);
+        assert_eq!(labels, rows(&[(&first, "Blue"), (&second, "Blue")]));
+    }
+
+    #[test]
+    fn a_split_of_a_folder_with_no_label_gives_none() {
+        let (split, _, labels) = split_labeled("split-label-none", false, None);
+        assert!(split.removed);
+        assert!(labels.is_empty());
     }
 
     fn read(path: &Path) -> Vec<u8> {
@@ -1138,6 +1240,7 @@ mod tests {
             watch: &watch,
             trees: &trees,
             index: Some(&index),
+            library: None,
             runs: &runs,
         };
 

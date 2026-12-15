@@ -24,10 +24,32 @@ pub fn settings_path(flag: Option<PathBuf>, config: Option<&Path>) -> Option<Pat
     flag.or_else(|| config.map(|config| config.join(IDENTIFIER).join("settings.sqlite")))
 }
 
+/// The library store: `flag` when given, else `library.sqlite` in the
+/// `<IDENTIFIER>` folder under `data`; `None` when neither is known.
+pub fn library_path(flag: Option<PathBuf>, data: Option<&Path>) -> Option<PathBuf> {
+    flag.or_else(|| data.map(|data| data.join(IDENTIFIER).join("library.sqlite")))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{IDENTIFIER, index_path, settings_path, update_staging};
+    use super::{IDENTIFIER, index_path, library_path, settings_path, update_staging};
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn the_library_flag_beats_the_default_under_the_data_dir() {
+        assert_eq!(
+            library_path(
+                Some(PathBuf::from("D:/t/l.sqlite")),
+                Some(Path::new("C:/data"))
+            ),
+            Some(PathBuf::from("D:/t/l.sqlite"))
+        );
+        assert_eq!(
+            library_path(None, Some(Path::new("C:/data"))),
+            Some(Path::new("C:/data").join(IDENTIFIER).join("library.sqlite"))
+        );
+        assert_eq!(library_path(None, None), None);
+    }
 
     #[test]
     fn the_settings_flag_beats_the_default_under_the_config_dir() {

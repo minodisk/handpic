@@ -182,6 +182,31 @@ fn node(path: &Path) -> FolderNode {
     }
 }
 
+/// Forward slashes, no trailing separator, and a lower-case drive letter, so
+/// `C:\Users` and `c:/Users/` compare equal. `/` becomes the empty string.
+pub fn normalize(path: &str) -> String {
+    let mut slashed = path.replace('\\', "/");
+    while slashed.ends_with('/') {
+        slashed.pop();
+    }
+    let b = slashed.as_bytes();
+    if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
+        slashed[..1].make_ascii_lowercase();
+    }
+    slashed
+}
+
+/// The key two spellings of one folder share: `normalize`d, and lower-cased
+/// as a whole with `ignore_case`. The folder tree compares its paths by it
+/// and the library store keys its rows by it.
+pub fn fold(path: &str, ignore_case: bool) -> String {
+    if ignore_case {
+        normalize(path).to_lowercase()
+    } else {
+        normalize(path)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

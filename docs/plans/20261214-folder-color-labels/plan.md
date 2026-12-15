@@ -46,7 +46,7 @@ accepted).
 
 ## Steps
 
-- [ ] Step 1: The library store, its path and `--library`, and labels that follow the app's folder rename and date split
+- [x] Step 1: The library store, its path and `--library`, and labels that follow the app's folder rename and date split
   - Done when:
     - The engine has a library store over one SQLite file with a folder path
       to color table. Unit tests cover: a missing or zero-byte file gets the
@@ -284,3 +284,5 @@ accepted).
   cases or one definition.
 
 ## Progress
+
+(2026-12-15) Step 1 complete

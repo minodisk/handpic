@@ -1428,8 +1428,49 @@ succeeds at once.
 - Rule: every debug or hand-check run passes `--settings` with a test store
   (a fresh `.sqlite` path in the test folder), and `--import-settings` with a
   test JSON when it needs seeded values, or it opens and seeds the user's real
-  store; and `--log` with a file in the test folder, or it appends to the
-  app's own `Handpic.log`.
+  store; `--library` with a fresh `.sqlite` path in the test folder, or it
+  reads and writes the user's folder labels; `--index` with a fresh file (see
+  the index's section); and `--log` with a file in the test folder, or it
+  appends to the app's own `Handpic.log`.
+
+### The three stores (Inferred)
+
+The app keeps three SQLite files, each for one kind of data:
+
+- `settings.sqlite` (`handpic_engine::store`, above): one value per app, the
+  settings and the last session's state (`lastFolder`, `windowBounds`,
+  `updateCheckedAt`). Never deleted or recreated.
+- `index.sqlite` (`handpic_engine::index`, the index's section below): a
+  cache of what the scan read from the files. Clear Cache and the eviction
+  drop its rows, and a file it cannot open is discarded and rebuilt.
+- `library.sqlite` (`handpic_engine::library`, `Library`): what the user said
+  about their folders, so far each folder's color label (the
+  `folder_labels` table, the folder tree's spelling of the path to one of the
+  seven color names the photos' labels use). It is `--library <path>`, else
+  `library.sqlite` in the `IDENTIFIER` folder under the data dir
+  (`datadir::library_path`, `dirs::data_dir()`, which is the config dir on
+  Windows and macOS and `~/.local/share` on Linux). Like the settings store it
+  is never deleted or recreated, and neither Clear Cache nor the eviction
+  touches it (it shares no file and no table with the index): a file that is
+  not a database, or one with a newer `user_version`, is an error left as it
+  was, logged with its path (`no library: <path>: …`), and the app runs
+  without it. Its open follows `Store::open`'s order (the version read before
+  the WAL switch, the schema in one immediate transaction) and seeds nothing.
+
+The library's keys are compared by `handpic_engine::folders::fold`, the
+folder tree's own rule (forward slashes, no trailing separator, a lower-case
+drive letter, the whole path lower-cased when `tree::IGNORE_CASE`), which
+`tree.rs` imports rather than keeping a copy, so another spelling of a stored
+folder finds and replaces its row. The view holds it as
+`Option<Arc<Mutex<Library>>>` (`open_main` takes it, so the UI tests open one
+in their temporary folder), and the folder operations hand it to
+`rename::Context`: `rename_folder` moves the rows of the folder and of the
+folders under it to the new path, and `split_folder` gives each date folder
+the original's label and drops the original's row when the folder is removed.
+A failed label write after a successful rename or split returns `Ok` with a
+warning after the index's, as a failed index write does. A rename or a
+removal outside the app leaves its row behind; nothing prunes it, since an
+unmounted volume's folders are not on disk either.
 
 ### The folder open reads the sidecars before pass 1 (Measured)
 
@@ -2005,7 +2046,8 @@ full-size eye measure says).
 - Rule: a test run with MCP on passes `--mcp-port` with a free port other
   than 41917 (an installed Handpic or an earlier Tauri build may hold it), seeds `"mcpEnabled": true`
   through `--import-settings` into a fresh `--settings` store, and passes
-  `--log` with a file in the test folder, next to `--index`.
+  `--library` with a fresh `.sqlite` path and `--log` with a file in the test
+  folder, next to `--index`.
 - Rule: a real-device run that clicks the folder tree checks the target row
   before each click. Test folders are siblings with similar names, so a
   mis-positioned click opens the folder menu of the neighbour. Verify the
@@ -3020,7 +3062,7 @@ call.
   To rehearse an offline launch, set `HTTPS_PROXY=http://127.0.0.1:9`
   on the copy under test: `ureq` 3 reads the proxy variables, so the check
   fails fast (`os error 10061`). A real network cut was not tried. Test copies
-  get their own `--settings`, `--index`, `--log` and `--mcp-port` (seeded with
+  get their own `--settings`, `--index`, `--library`, `--log` and `--mcp-port` (seeded with
   `--import-settings` of `{"mcpEnabled": true}` so `get_status` shows the
   `update` object), and are quit with `Process.CloseMainWindow` on their own
   PID, never by image name, which could hit the user's own Handpic.
@@ -4230,7 +4272,7 @@ Measured on 2026-11-22 (Windows 11, a 1440 px tall display) in
   ends before a posted key or a capture arrives. Take `ctrl+,` and `reading …`
   checks on a long one, such as a 500-JPEG import preview. Keep the material
   in copies and hardlinks outside the photo folders, and use a fresh
-  `--index`, `--settings` and `--log` per launch with `mcpAllowDestructive`
+  `--index`, `--settings`, `--library` and `--log` per launch with `mcpAllowDestructive`
   off so each folder operation opens its dialog
   (`docs/plans/_archived/20261127-windows-device-checks-folder-dialogs/learnings.md`).
 - Rule: measure layout by scanning pixel runs along a row or column of a window
@@ -4276,7 +4318,7 @@ Measured on 2026-11-22 (Windows 11, a 1440 px tall display) in
   with `mcpAllowDestructive` opens no dialog, so the dialog's keys and
   dimmed buttons stay open too. Colors, legibility and text size still need
   the user's eye on the running window.
-  Launch with a fresh `--index`, `--settings` and `--log`, a fixed
+  Launch with a fresh `--index`, `--settings`, `--library` and `--log`, a fixed
   `--mcp-port`, and `{"mcpEnabled": true}` (plus `"mcpAllowDestructive":
   true` where a run must be confirmed) through `--import-settings`
   ([the plan's learnings](../plans/_archived/20261123-windows-device-checks-mcp-visual/learnings.md)).
@@ -4286,7 +4328,7 @@ Measured on 2026-11-22 (Windows 11, a 1440 px tall display) in
   `stripHeight`").
 - Rule: to check the GUI subsystem (no console window) with test stores,
   start the release exe through `explorer.exe <file>.lnk`, a shortcut whose
-  arguments carry `--index`, `--settings` and `--log`. That launches it
+  arguments carry `--index`, `--settings`, `--library` and `--log`. That launches it
   through Explorer's ShellExecute, as a double-click does.
 - Rule: make many files or a long burst without copying data by hard-linking
   one RAW (`ln` in Git Bash on NTFS): 300 RAW plus `.xmp` links gave a

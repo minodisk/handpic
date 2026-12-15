@@ -23,7 +23,7 @@ use crate::{
     filter::Orientation,
     fitted_name, menu,
     meta::Shown,
-    open_index, open_main,
+    open_index, open_library, open_main,
     panewidths::PaneWidths,
     progress,
     scan::{Priorities, Running},
@@ -182,8 +182,8 @@ pub struct Ui {
 }
 
 impl Ui {
-    /// The main window over a new index and settings store in a temporary
-    /// folder, with no folder open.
+    /// The main window over a new index, library and settings store in a
+    /// temporary folder, with no folder open.
     pub fn open() -> Self {
         Self::open_with(Args::default())
     }
@@ -205,12 +205,14 @@ impl Ui {
         // The view's scan, watchers and writers are threads of their own, so
         // the scheduler may park while they work.
         cx.executor().allow_parking();
-        watchdog.set("opening the index and the settings");
+        watchdog.set("opening the index, the library and the settings");
         let index = open_index(Some(dir.path().join("index.sqlite")));
+        let library = open_library(Some(dir.path().join("library.sqlite")));
+        assert!(library.is_some(), "the test library did not open");
         let settings = settings::load(Some(dir.path().join("settings.sqlite")), None);
         watchdog.set("open_main");
         let (window, view) = cx
-            .update(|cx| open_main(args, index, settings, None, cx))
+            .update(|cx| open_main(args, index, library, settings, None, cx))
             .unwrap();
         let mut cx = VisualTestContext::from_window(window, &cx);
         watchdog.set("setting the scan priorities");
