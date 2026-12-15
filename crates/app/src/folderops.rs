@@ -55,7 +55,7 @@ use crate::scan::Event;
 use crate::sequence::{self, SequenceFlow};
 use crate::sidecars::{self, Kind, SidecarFlow, Target};
 use crate::tree::{self, IGNORE_CASE};
-use crate::{Handpic, HeldOp, TREE_ROW_HEIGHT, context, keys, palette, trash};
+use crate::{Handpic, HeldOp, TREE_ROW_HEIGHT, context, keys, labels, palette, trash};
 
 /// The folder operations' view state: the flows, the one dialog, laid out
 /// only while open, and the sequencing run under way.
@@ -124,6 +124,16 @@ impl FolderOps {
 
     pub fn dialog_open(&self) -> bool {
         self.dialog.is_some()
+    }
+
+    /// `path` is a folder whose rename or date split is in flight, or one
+    /// under it, so about to be at another path.
+    pub fn moving(&self, path: &str) -> bool {
+        self.renames.blocks(path, IGNORE_CASE)
+            || self
+                .date
+                .running()
+                .is_some_and(|dir| tree::relation(path, dir, IGNORE_CASE).is_some())
     }
 
     /// An inline rename is live.
@@ -1196,8 +1206,8 @@ impl Handpic {
     /// The run button: refused with the scan message if a listing or scan
     /// started while the dialog was open; else, the buttons disabled, on a
     /// background task in flight so no listing or scan starts under it: the
-    /// queued judgment stores and the sidecar writer flushed, the folder
-    /// planned again (the preview is not trusted across the dialog) and
+    /// queued judgment stores, the sidecar writer and the folder label writes
+    /// flushed, the folder planned again (the preview is not trusted across the dialog) and
     /// refused on a collision or a folder already named, then renamed to its
     /// one date or split into one folder per date. The folder watcher and the
     /// tree watches on it are released by the engine around the moves.
@@ -1224,11 +1234,12 @@ impl Handpic {
         if self.dir.is_some() {
             self.resync.hold();
         }
-        let (stores, writer, index, library, runs) = (
+        let (stores, writer, index, library, labels, runs) = (
             self.stores.clone(),
             self.writer.clone(),
             self.index.clone().ok(),
             self.library.clone(),
+            self.labels.clone(),
             self.runs.clone(),
         );
         let (watch, trees) = (self.watch.clone(), self.tree_watch.clone());
@@ -1241,6 +1252,7 @@ impl Handpic {
                     if let Some(writer) = &writer {
                         writer.flush(sidecar::DRAIN_TIMEOUT);
                     }
+                    drain_labels(labels.as_ref());
                     let canonical = canonicalize(&caller);
                     let index = index.as_deref();
                     let plan = datefolders::plan_of(index, &canonical)?;
@@ -1363,6 +1375,7 @@ impl Handpic {
         }
         self.tree_refresh(datefolder::parent_of(&dir), cx);
         self.read_folder_counts(cx);
+        self.read_folder_labels(cx);
         cx.notify();
     }
 
@@ -1396,6 +1409,7 @@ impl Handpic {
         self.tree_watched = None;
         self.tree_changed(cx);
         self.read_folder_counts(cx);
+        self.read_folder_labels(cx);
         let reopen = match self.deferred_open.take() {
             Some(folder) => Some(
                 moved(&folder.to_string_lossy())
@@ -2112,8 +2126,8 @@ impl Handpic {
     }
 
     /// Run a rename on a background task, in flight so no listing or scan
-    /// starts under it: the queued judgment stores and the sidecar writer
-    /// flushed, then the engine's folder rename, which releases the folder
+    /// starts under it: the queued judgment stores, the sidecar writer and the
+    /// folder label writes flushed, then the engine's folder rename, which releases the folder
     /// watcher and the tree watches around it. Until it settles, the folder
     /// and everything under it can be neither opened nor renamed. Refused
     /// when an import began while it was held; false when it did not start.
@@ -2136,11 +2150,12 @@ impl Handpic {
         if self.dir.is_some() {
             self.resync.hold();
         }
-        let (stores, writer, index, library, runs) = (
+        let (stores, writer, index, library, labels, runs) = (
             self.stores.clone(),
             self.writer.clone(),
             self.index.clone().ok(),
             self.library.clone(),
+            self.labels.clone(),
             self.runs.clone(),
         );
         let (watch, trees) = (self.watch.clone(), self.tree_watch.clone());
@@ -2153,6 +2168,7 @@ impl Handpic {
                     if let Some(writer) = &writer {
                         writer.flush(sidecar::DRAIN_TIMEOUT);
                     }
+                    drain_labels(labels.as_ref());
                     let old = canonicalize(&dir);
                     let moves = Moves {
                         watch: &watch,
@@ -2217,6 +2233,16 @@ impl Handpic {
     }
 }
 
+/// The folder label writes given before a rename or a split land before it
+/// moves the rows.
+fn drain_labels(labels: Option<&labels::Queue>) {
+    if let Some(labels) = labels
+        && !labels.drain(sidecar::DRAIN_TIMEOUT)
+    {
+        log::warn!("the folder label writes did not drain before the move");
+    }
+}
+
 /// What `get_status` reports of a folder rename that came back: the new
 /// path, and the warning the status shows, if any.
 fn renamed_text(renamed: &Renamed) -> String {
@@ -2239,7 +2265,7 @@ mod tests {
     use handpic_engine::datefolder::Moved;
 
     use super::*;
-    use crate::uitest::{Ui, hold_a_clear_past_the_idle_point};
+    use crate::uitest::{Ui, hold_a_clear_past_the_idle_point, stored_label};
 
     /// The surface's gap between the lines and the body (`modal.rs`'s
     /// `gap_2`, the component's `gap_y_2`).
@@ -2502,6 +2528,117 @@ mod tests {
             ui.dir().join("renamed").is_dir(),
             "no renamed folder, step note {note:?}"
         );
+    }
+
+    #[test]
+    fn a_label_chosen_just_before_a_rename_follows_the_folder() {
+        let mut ui = Ui::open();
+        let clicked = expanded_folder(&mut ui);
+        let inner = drawn_path(&ui, "inner");
+        // Another connection's write keeps the label's waiting at the store
+        // when the rename starts.
+        let library = ui.read(|view| view.library.clone().unwrap());
+        let (held, holding) = std::sync::mpsc::channel();
+        let holder = std::thread::spawn(move || {
+            let _library = handpic_engine::index::lock(&library);
+            held.send(()).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        });
+        holding.recv().unwrap();
+        ui.update(|view, cx| {
+            view.set_folder_label(clicked.clone(), Some("Red"), cx)
+                .detach();
+            view.set_folder_label(inner.clone(), Some("Blue"), cx)
+                .detach();
+            view.request_rename(clicked.clone(), "renamed".into(), cx);
+            assert!(view.gate.in_flight());
+        });
+        holder.join().unwrap();
+        ui.wait_until("the rename's end", |view| !view.gate.in_flight());
+        let renamed = drawn_path(&ui, "renamed");
+        let label = |name: &'static str| {
+            move |view: &Handpic| {
+                view.tree_rows
+                    .iter()
+                    .find(|row| row.name == name)
+                    .and_then(|row| row.label)
+            }
+        };
+        ui.update(|view, cx| view.read_folder_labels(cx));
+        ui.wait_until("the labels read back", |view| {
+            label("renamed")(view) == Some("Red") && label("inner")(view) == Some("Blue")
+        });
+        ui.read(|view| {
+            assert_eq!(stored_label(view, &renamed).as_deref(), Some("Red"));
+            let moved = drawn_path(&ui, "inner");
+            assert_eq!(stored_label(view, &moved).as_deref(), Some("Blue"));
+            assert_eq!(stored_label(view, &clicked), None);
+            assert_eq!(stored_label(view, &inner), None);
+        });
+    }
+
+    #[test]
+    fn a_label_is_refused_while_its_folder_is_being_moved() {
+        let mut ui = Ui::open();
+        let clicked = expanded_folder(&mut ui);
+        let inner = drawn_path(&ui, "inner");
+        ui.update(|view, cx| {
+            view.request_rename(clicked.clone(), "renamed".into(), cx);
+            for path in [&clicked, &inner] {
+                view.tree_note = None;
+                view.set_folder_label(path.clone(), Some("Red"), cx)
+                    .detach();
+                assert_eq!(view.tree_note.as_deref(), Some(RENAMING));
+                assert_eq!(row_of(view, path).label, None);
+            }
+        });
+        ui.wait_until("the rename's end", |view| !view.gate.in_flight());
+        ui.read(|view| {
+            let library = view.library.as_ref().unwrap();
+            assert_eq!(handpic_engine::index::lock(library).labels(), Ok(vec![]));
+        });
+
+        let renamed = drawn_path(&ui, "renamed");
+        ui.update(|view, cx| {
+            assert!(view.folderops.date.start(renamed.clone()));
+            assert!(!view.folderops.moving(&renamed));
+            assert!(view.folderops.date.previewed());
+            assert!(view.folderops.date.run().is_some());
+            view.set_folder_label(renamed.clone(), Some("Red"), cx)
+                .detach();
+            assert_eq!(row_of(view, &renamed).label, None);
+            view.folderops.date.end();
+            assert!(!view.folderops.moving(&renamed));
+        });
+    }
+
+    #[test]
+    fn the_date_folders_of_a_split_show_the_label_they_inherit() {
+        let mut ui = Ui::open();
+        expanded_folder(&mut ui);
+        let inner = drawn_path(&ui, "inner");
+        let date = Path::new(&inner)
+            .with_file_name("2026-11-27")
+            .to_string_lossy()
+            .into_owned();
+        ui.update(|view, cx| {
+            view.set_folder_label(inner.clone(), Some("Green"), cx)
+                .detach();
+            assert!(view.labels.as_ref().unwrap().drain(sidecar::DRAIN_TIMEOUT));
+            // The engine's part of the split, which the test's run skips.
+            handpic_engine::index::lock(view.library.as_ref().unwrap())
+                .split_folder(&inner, std::slice::from_ref(&date), true)
+                .unwrap();
+        });
+        split_inner_with_deferred(&mut ui, &inner, &inner);
+        ui.wait_until("the date folder's labeled row", |view| {
+            view.tree_rows
+                .iter()
+                .any(|row| row.path == date && row.label == Some("Green"))
+        });
+        ui.wait_until("the first date folder's open", |view| {
+            view.status_of().idle()
+        });
     }
 
     #[test]

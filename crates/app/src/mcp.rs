@@ -1,6 +1,7 @@
 //! The MCP companion's server, the engine's `mcp::Mcp` with every tool
-//! (and `with_screenshot` in a build with the `screenshot` feature) and
-//! the tree's home directory (`with_home`), on a tokio runtime of its
+//! (and `with_screenshot` in a build with the `screenshot` feature), the
+//! tree's home directory (`with_home`) and the library store
+//! (`with_library`), on a tokio runtime of its
 //! own on one named thread, spawned on the first switch on of
 //! `mcpEnabled` and kept for the session, which runs each switch in order
 //! and sends the state it returns as `Event::McpState`. A tool call reaches
@@ -17,6 +18,7 @@ use futures::channel::mpsc::UnboundedSender;
 use gpui_kit::App;
 use handpic_engine::{
     index::Index,
+    library::Library,
     mcp::{Bridge, MCP_PORT, Mcp, McpState},
 };
 use serde_json::Value;
@@ -44,6 +46,7 @@ pub struct Control {
     port: u16,
     events: UnboundedSender<Event>,
     index: Option<Arc<Mutex<Index>>>,
+    library: Option<Arc<Mutex<Library>>>,
     server: Option<Server>,
 }
 
@@ -54,12 +57,14 @@ impl Control {
         port: Option<u16>,
         events: UnboundedSender<Event>,
         index: Option<Arc<Mutex<Index>>>,
+        library: Option<Arc<Mutex<Library>>>,
         cx: &mut App,
     ) -> Self {
         let mut control = Control {
             port: port.unwrap_or(MCP_PORT),
             events,
             index,
+            library,
             server: None,
         };
         if enabled {
@@ -120,6 +125,7 @@ impl Control {
         });
         let mcp = Mcp::new(bridge, self.index.clone())
             .with_home(dirs::home_dir())
+            .with_library(self.library.clone())
             .with_port(self.port);
         #[cfg(feature = "screenshot")]
         let mcp = mcp.with_screenshot();

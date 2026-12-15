@@ -29,6 +29,7 @@ mod idle;
 mod import;
 mod judgment;
 mod keys;
+mod labels;
 mod logger;
 mod mark;
 mod mcp;
@@ -529,6 +530,8 @@ struct Handpic {
     count_reads: u64,
     /// The counts the tree learned, on their way to `folder_counts`.
     count_writes: CountWrites,
+    /// Bumped by every read of the folder labels, as `count_reads`.
+    label_reads: u64,
     tree_scroll: UniformListScrollHandle,
     /// The tree has the keyboard: a click in its pane gave it, `escape` or a
     /// press elsewhere hands it back to the photo.
@@ -591,6 +594,8 @@ struct Handpic {
     runs: Arc<handpic_engine::trash::Runs>,
     /// The library store, `None` when it did not open.
     library: Option<Arc<Mutex<Library>>>,
+    /// The folder labels' writes to it and reads of it, in order.
+    labels: Option<labels::Queue>,
     /// The undo entry whose restore or redo is out, so a second undo or
     /// redo does nothing until it comes back.
     trash_step: Option<u64>,
@@ -885,9 +890,26 @@ impl Handpic {
             })
             .detach();
         }
+        let labels = library.clone().map(labels::Queue::new);
+        if let Some(labels) = labels.clone() {
+            #[cfg(test)]
+            let timeouts = quit_timeouts.clone();
+            App::on_app_quit(cx, move |_| {
+                let drained = labels.drain(sidecar::DRAIN_TIMEOUT);
+                log::info!("quit: folder label writes drained={drained}");
+                #[cfg(test)]
+                note_timeouts(&timeouts, &[("folder label writes", drained)]);
+                async {}
+            })
+            .detach();
+        }
         Self::read_roots(cx);
         cx.spawn(async |this, cx| {
-            this.update(cx, |this, cx| this.read_folder_counts(cx)).ok();
+            this.update(cx, |this, cx| {
+                this.read_folder_counts(cx);
+                this.read_folder_labels(cx);
+            })
+            .ok();
         })
         .detach();
         // Every change of the view notifies it, so a `wait_for_idle` is
@@ -1055,6 +1077,7 @@ impl Handpic {
                 mcp_port,
                 events.clone(),
                 reader.clone(),
+                library.clone(),
                 cx,
             ),
             mcp_state: None,
@@ -1110,6 +1133,7 @@ impl Handpic {
             tree_open_row: None,
             count_reads: 0,
             count_writes: CountWrites::default(),
+            label_reads: 0,
             tree_scroll: UniformListScrollHandle::new(),
             tree_keys: false,
             tree_cursor: None,
@@ -1141,6 +1165,7 @@ impl Handpic {
             gate: idle::IdleGate::default(),
             runs: Arc::default(),
             library,
+            labels,
             trash_step: None,
             undo_progress: None,
             trashed_state: HashMap::new(),
@@ -1530,6 +1555,72 @@ impl Handpic {
         .detach();
     }
 
+    /// Read every stored folder label and hand them to the tree, the writes
+    /// given before it in; nothing without a library.
+    fn read_folder_labels(&mut self, cx: &mut Context<Self>) {
+        let Some(labels) = &self.labels else {
+            return;
+        };
+        self.label_reads += 1;
+        let read = self.label_reads;
+        let stored = labels.read();
+        cx.spawn(async move |this, cx| {
+            let stored = stored.await;
+            this.update(cx, |this, cx| {
+                if read != this.label_reads {
+                    return;
+                }
+                match stored {
+                    Ok(stored) => {
+                        this.tree.set_labels(stored, IGNORE_CASE);
+                        this.tree_changed(cx);
+                    }
+                    Err(e) => log::warn!("failed to read the folder labels: {e}"),
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Give the tree's folder `path` a color label, or clear it with `None`:
+    /// its row at once, the store in the order of the choices, then the
+    /// labels read back, so a failed write, which is reported, leaves the row
+    /// as stored. Refused while the folder is being moved, as its row's path
+    /// is about to go. The task ends with the write.
+    fn set_folder_label(
+        &mut self,
+        path: String,
+        color: Option<&'static str>,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(), String>> {
+        let Some(labels) = &self.labels else {
+            return Task::ready(Err(companion::NO_LIBRARY.to_owned()));
+        };
+        if self.folderops.moving(&path) {
+            self.tree_note = Some(rename::RENAMING.to_owned());
+            cx.notify();
+            return Task::ready(Err(rename::RENAMING.to_owned()));
+        }
+        let written = labels.set(path.clone(), color);
+        self.tree.set_label(&path, color, IGNORE_CASE);
+        self.tree_changed(cx);
+        self.read_folder_labels(cx);
+        cx.spawn(async move |this, cx| {
+            let written = written.await;
+            if let Err(e) = &written {
+                log::warn!("failed to set the color label of {path}: {e}");
+                let message = format!("could not set the color label: {e}");
+                this.update(cx, |this, cx| {
+                    this.write_failed(trash::Origin::Other, path, message);
+                    cx.notify();
+                })
+                .ok();
+            }
+            written
+        })
+    }
+
     fn roots_read(&mut self, roots: Vec<folders::FolderNode>, cx: &mut Context<Self>) {
         self.tree.add_roots(roots.into_iter().map(Child::from));
         self.roots_loaded = true;
@@ -1643,11 +1734,14 @@ impl Handpic {
         cx: &mut Context<Self>,
     ) {
         self.menus.close();
-        let root = self
-            .tree_rows
-            .iter()
-            .any(|row| row.path == path && row.depth == 0);
-        let groups = context::folder_groups(folders::REVEAL_LABEL, root);
+        let row = self.tree_rows.iter().find(|row| row.path == path);
+        let root = row.is_some_and(|row| row.depth == 0);
+        let label = if self.labels.is_some() {
+            context::FolderLabel::Stored(row.and_then(|row| row.label))
+        } else {
+            context::FolderLabel::Unavailable
+        };
+        let groups = context::folder_groups(folders::REVEAL_LABEL, root, label);
         self.open_context(
             at,
             context::Target::Folder { path, name },
@@ -2368,6 +2462,9 @@ impl Handpic {
                 cx.write_to_clipboard(ClipboardItem::new_string(name));
             }
             context::Action::RefreshFolder => self.tree_refresh(path, cx),
+            context::Action::LabelFolder(color) => {
+                self.set_folder_label(path, color, cx).detach();
+            }
             context::Action::ExpandAll => self.tree_expand_all(path, cx),
             context::Action::CollapseAll => {
                 self.tree.collapse_all(&path);
@@ -6072,8 +6169,8 @@ impl Handpic {
             )
     }
 
-    /// One row of the tree: the folder icon (open while expanded), the name
-    /// and the RAW count; the open folder selected, the keyboard cursor
+    /// One row of the tree: the folder icon (open while expanded), the name,
+    /// a dot in its color label's color and the RAW count; the open folder selected, the keyboard cursor
     /// outlined, a failed one's name in red. A left click goes through
     /// `tree_row_clicked`.
     fn tree_row(&self, at: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -6089,6 +6186,16 @@ impl Handpic {
             .size(px(TREE_ICON))
             .flex_none()
             .text_color(muted);
+        let label = row.label.map(|label| {
+            div()
+                .flex_none()
+                .size(px(TREE_LABEL_DOT))
+                .rounded_full()
+                .bg(palette::label(Tint::of(label)).background)
+                .when(at == 0, |s| {
+                    s.debug_selector(|| "tree-first-label".to_owned())
+                })
+        });
         let count = row.raw_count.filter(|count| *count > 0).map(|count| {
             div()
                 .flex_none()
@@ -6128,6 +6235,7 @@ impl Handpic {
                     .gap(px(4.))
                     .child(folder)
                     .child(self.tree_name(at, cx))
+                    .children(label)
                     .children(count),
             )
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -6721,6 +6829,7 @@ impl Handpic {
                 redo: this.undo.top(true),
                 trash_stepping: this.trash_step.is_some(),
                 tree: &this.tree_rows,
+                library: this.labels.is_some(),
                 tree_open: this.tree_open.as_deref(),
                 idle: this.status_of().idle(),
                 settings: &this.settings,
@@ -6741,6 +6850,24 @@ impl Handpic {
             }
             Ok(Some(companion::Action::Wait(timeout_ms))) => {
                 self.wait_idle(request.id, timeout_ms, cx);
+                return;
+            }
+            Ok(Some(companion::Action::Label { path, color })) => {
+                // Answered once the write is over, so a `list_folders` after
+                // the reply reads the label.
+                let written = self.set_folder_label(path, color, cx);
+                cx.spawn(async move |this, cx| {
+                    let written = written.await;
+                    this.update(cx, |this, cx| {
+                        let reply = written.map(|()| {
+                            companion::tree_reply(&view(this, cx), &request.args["path"])
+                        });
+                        this.mcp.reply(request.id, reply);
+                    })
+                    .ok();
+                })
+                .detach();
+                cx.notify();
                 return;
             }
             Ok(Some(companion::Action::Open(path))) if self.refuse_renaming(&path, cx) => {
@@ -7987,6 +8114,8 @@ fn strip_drag(cell: &StripCell, geometry: strip::Geometry, cx: &Context<Handpic>
 const TREE_TEXT: f32 = 12.8;
 const TREE_ROW_HEIGHT: f32 = 22.;
 const TREE_ICON: f32 = 14.;
+/// A folder's color label, right of its name.
+const TREE_LABEL_DOT: f32 = 10.;
 /// A burst badge's text size.
 const MARK_SIZE: f32 = 11.;
 /// Where a strip mark's one black copy sits under it, as the stars' outline.

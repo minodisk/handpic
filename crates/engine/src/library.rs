@@ -12,6 +12,7 @@
 //! per labeled folder), so they are compared over the loaded rows rather than
 //! in SQL.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
@@ -24,6 +25,11 @@ const SCHEMA_VERSION: i64 = 1;
 
 /// The color labels a folder can take, by the names the photos' labels use.
 pub const COLORS: [&str; 7] = ["Red", "Orange", "Yellow", "Green", "Blue", "Pink", "Purple"];
+
+/// The color label named `name`, `None` for any other name.
+pub fn color(name: &str) -> Option<&'static str> {
+    COLORS.into_iter().find(|color| *color == name)
+}
 
 pub struct Library {
     conn: Connection,
@@ -75,6 +81,18 @@ impl Library {
             .into_iter()
             .find(|(stored, _)| fold(stored, self.ignore_case) == key)
             .map(|(_, color)| color))
+    }
+
+    /// The label of each of `folders` in any spelling, in their order.
+    pub fn labels_of(&self, folders: &[&str]) -> Result<Vec<Option<String>>, String> {
+        let stored: HashMap<String, String> = rows(&self.conn)?
+            .into_iter()
+            .map(|(folder, color)| (fold(&folder, self.ignore_case), color))
+            .collect();
+        Ok(folders
+            .iter()
+            .map(|folder| stored.get(&fold(folder, self.ignore_case)).cloned())
+            .collect())
     }
 
     /// Give `folder` the label `color`, or clear it with `None`. The row of
@@ -160,7 +178,7 @@ impl Library {
 }
 
 fn check_color(color: &str) -> Result<(), String> {
-    if COLORS.contains(&color) {
+    if self::color(color).is_some() {
         Ok(())
     } else {
         Err(format!("not a color label: {color}"))
@@ -376,6 +394,28 @@ mod tests {
                     pairs(&[(r"C:\PHOTOS", "Green"), ("c:/Photos/", "Blue")])
                 );
             }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_labels_of_several_folders_come_in_their_order_by_the_key_rule() {
+        let dir = temp_dir("labels-of");
+        for ignore_case in [true, false] {
+            let path = dir.join(format!("library-{ignore_case}.sqlite"));
+            let mut library = Library::open(&path, ignore_case).unwrap();
+            library.set_label(r"C:\Photos", Some("Red")).unwrap();
+            library.set_label(r"C:\b", Some("Blue")).unwrap();
+            assert_eq!(
+                library
+                    .labels_of(&["c:/b/", "c:/none", r"C:\PHOTOS"])
+                    .unwrap(),
+                [
+                    Some("Blue".to_owned()),
+                    None,
+                    ignore_case.then(|| "Red".to_owned())
+                ]
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

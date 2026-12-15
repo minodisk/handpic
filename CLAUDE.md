@@ -104,7 +104,7 @@ formatting shared by the meta pane (`Metadata`, `metadata`, `read_metadata`) and
 PhotoLab database lookup that gives a fresh `.dop` the registered image's Source
 and master Item Uuids so PhotoLab does not import it as a virtual copy (see
 `docs/agents/photolab.md`), `src/shortcuts.rs` the keymap: the default keys
-and the user's overrides, persisted in the `shortcuts` key, `src/store.rs` the app's settings store (one key / JSON-value SQLite file, seeded once when new, never deleted or recreated), `src/library.rs` the library store (`Library`, one SQLite file of what the user said about their folders: each folder's color label in `folder_labels`, one of `COLORS`, keyed by the tree's spelling of the path and compared by `folders::fold`; never deleted or recreated and untouched by Clear Cache and the eviction; `rename_folder` and `split_folder` carry the labels along a folder rename and a date split), `src/index.rs` the SQLite folder index,
+and the user's overrides, persisted in the `shortcuts` key, `src/store.rs` the app's settings store (one key / JSON-value SQLite file, seeded once when new, never deleted or recreated), `src/library.rs` the library store (`Library`, one SQLite file of what the user said about their folders: each folder's color label in `folder_labels`, one of `COLORS`, keyed by the tree's spelling of the path and compared by `folders::fold`, `labels_of` several at once; never deleted or recreated and untouched by Clear Cache and the eviction; `rename_folder` and `split_folder` carry the labels along a folder rename and a date split), `src/index.rs` the SQLite folder index,
 which also keeps each folder's last viewed file in `folders.last_viewed`
 and the files shown in the preview in the separate `views` table (kept by
 eviction, dropped by Clear Cache), which spares a folder holding a viewed file or
@@ -203,7 +203,8 @@ stopped and switched on the caller's tokio runtime, each switch returning its
 `McpState`; `Bridge`, which hands each tool's `Request` to the app's send
 callback and waits for its `reply`, `wait_for_idle`'s call waiting up to
 `IDLE_WAIT_MAX`; the `get_photo` / `get_preview` reads and `list_folders`,
-over `folders` from the home directory `with_home` gives;
+over `folders` from the home directory `with_home` gives, each folder's
+color label from the library store `with_library` gives;
 `mcp_enabled_setting`, the stored `mcpEnabled` rule), `src/rename.rs` the
 folder and RAW file rename (`check_name`, `folder_target`, `file_plan` /
 `file_run`, and `rename_folder`, which releases the watcher and the tree
@@ -491,7 +492,7 @@ below the source's fit in the preview canvas, 8 for an unknown canvas;
 `serves`, whether a decoded image still covers a canvas, which a settled
 canvas change checks the image on screen and the ring against, re-reading
 what falls short; `scaled`, mozjpeg's `ceil(native * n / 8)`), `src/mcp.rs` the MCP
-companion's server (the engine's `Mcp` with all its tools and the tree's home directory on a tokio runtime of its own on one
+companion's server (the engine's `Mcp` with all its tools, the tree's home directory and the library store on a tokio runtime of its own on one
 `mcp` thread, `Control`, which spawns them on the first switch on of `mcpEnabled` and keeps them for the session, running each switch in order and sending its `McpState` as `scan::Event::McpState`, on `--mcp-port` for a test
 run, each tool call reaching the view as `scan::Event::Mcp`, stopped on quit;
 `with_screenshot` only in a build with the `screenshot` cargo feature, which
@@ -523,7 +524,8 @@ flipping only the `f`, `e`, `m` and `d` overlays and the grayscale latch that di
 by `get_view` (`filter`, `filter_offers`, `panes`, `overlays`), `open_folder`
 through `open_from_tree` (the open folder not reopened), `tree_folder` through
 `tree_toggle` and the tree menu's `folder_action` on the drawn row of the
-path, `reveal` through `folder_action` / `files_action`, `Status`, the
+path, `set_folder_label` through the menu's own `set_folder_label` on that row,
+answered once the label is stored (refused without a library), `reveal` through `folder_action` / `files_action`, `Status`, the
 `get_status` answer of the status line, the scan pass (pass 3's
 `checking faces` too), a listing or run under
 way, the notes and the failures (`pane_notes`, `pane_errors`) and the `Operation` under
@@ -638,8 +640,9 @@ keyed by the tree's own spelling, which an unlisted row shows until a listing
 or an open's `set_listed_count` gives its own; `CountWrites`, the coalescing
 of the counts the tree learns, and of the prunes of the child folders a
 listing no longer holds (`prune_keep`), on their way to that table in push
-order), the
-drawn `rows`, and the path spelling `ancestors_within`, `respell` and
+order), the folders' color labels (`set_labels`, `set_label`, carried along
+by `rename_folder`), the
+drawn `rows`, each with its label, and the path spelling `ancestors_within`, `respell` and
 `relation` compare by, case ignored on Windows and macOS), which the window
 draws as a `uniform_list`, fills from the engine's `folders`, expands
 down to the open folder on every open, keeps following the disk through the
@@ -648,6 +651,9 @@ re-reads the roots when the window becomes active, and its keyboard (the
 cursor's `step`, `tree_key`'s Space / Enter, the type-ahead's
 `append_typed` / `type_ahead`, and `collapse_all`), which the tree takes on a
 click in its pane and hands back on `escape` or a press elsewhere,
+`src/labels.rs` the folder color labels' writes to the library store and
+reads of it on one thread in the order given (`Queue`, drained before a
+folder rename or a date split and on quit),
 `src/treekeys.rs` the keymap actions that still run while the tree has the
 keyboard (`TREE_PASSTHROUGH`, `tree_gate`, after `treekeys.ts` but also
 letting the strip's `previous` / `next` through, so Left / Right page the
@@ -656,7 +662,9 @@ ahead of it in the window's handler),
 `src/context.rs` the
 right-click menus (a port of `context.ts`: the items with their action, label,
 shortcut (the keymap's key name, which the window draws as `Kbd` text), checked and disabled state, `folder_groups`, the tree's reveal,
-`Copy Path`, `Copy Folder Name`, `Refresh` and, off a root, `Expand All` /
+`Copy Path`, `Copy Folder Name`, `Refresh`, the color label group (the seven
+colors and `No label` as Tags, the folder's checked, disabled without a
+library) and, off a root, `Expand All` /
 `Collapse All`, `strip_groups`, the strip's `Select All`, reveal, `Copy Path`
 / `Copy File Name`, the judgment groups checked from the focused file (left
 out in a view-only folder; in the filter menu's order, the rating rows its

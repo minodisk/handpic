@@ -28,8 +28,9 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::exif::{read_metadata, Metadata};
-use crate::folders;
+use crate::folders::{self, FolderNode};
 use crate::index::{self, Focus, Index};
+use crate::library::{self, Library};
 use crate::ondemand::read_preview;
 use crate::rename;
 
@@ -72,7 +73,7 @@ to the sharpness score), the sharpness score, the AF point, the shooting \
 settings and the current stars, pick / reject flag and color label), look at a small copy of a \
 photo's preview, move through the photos and the bursts, select photos, set the sort, the \
 filter, the panes shown and the overlays (grayscale included), browse the folders, open one, \
-expand or collapse the folder tree, reveal a folder or photo in the file manager, read what is \
+expand or collapse the folder tree, set a folder's color label, reveal a folder or photo in the file manager, read what is \
 under way (a listing, a scan, a move to the trash, a folder operation, a cache clear) and wait \
 for it to end, read and change the settings, and record stars, picks / rejects and color \
 labels and undo or redo them the same way the user's keys do, so the app's undo and sidecar \
@@ -360,6 +361,16 @@ pub struct JudgmentArgs {
     label: Option<Option<String>>,
 }
 
+fn check_label(label: Option<&str>) -> Result<(), String> {
+    if label.is_some_and(|l| library::color(l).is_none()) {
+        return Err(format!(
+            "label must be one of {}, or null",
+            library::COLORS.join(", ")
+        ));
+    }
+    Ok(())
+}
+
 /// The `set_judgment` request for the main window, with only the fields
 /// given, checked against what the judgment keys can set.
 fn judgment(args: JudgmentArgs) -> Result<Value, String> {
@@ -377,15 +388,7 @@ fn judgment(args: JudgmentArgs) -> Result<Value, String> {
         request.insert("flag".into(), json!(flag));
     }
     if let Some(label) = args.label {
-        if label
-            .as_deref()
-            .is_some_and(|l| !crate::library::COLORS.contains(&l))
-        {
-            return Err(format!(
-                "label must be one of {}, or null",
-                crate::library::COLORS.join(", ")
-            ));
-        }
+        check_label(label.as_deref())?;
         request.insert("label".into(), json!(label));
     }
     if !["rating", "flag", "label"]
@@ -664,6 +667,31 @@ pub struct TreeArgs {
     action: TreeAction,
 }
 
+/// A field that may be `null` but not left out.
+fn nullable<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    serde::Deserialize::deserialize(d)
+}
+
+#[derive(Debug, serde::Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+// The derive leaves an `Option` field out of `required`.
+#[schemars(extend("required" = ["path", "label"]))]
+#[serde(deny_unknown_fields)]
+pub struct FolderLabelArgs {
+    /// The folder's absolute path, a row the tree shows.
+    path: String,
+    /// Red, Orange, Yellow, Green, Blue, Pink or Purple, or null to clear
+    /// it.
+    #[serde(deserialize_with = "nullable")]
+    label: Option<String>,
+}
+
+/// The `set_folder_label` request for the main window, its color checked.
+fn folder_label(args: FolderLabelArgs) -> Reply {
+    check_label(args.label.as_deref())?;
+    Ok(json!({ "path": args.path, "label": args.label }))
+}
+
 #[derive(Debug, serde::Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
@@ -773,16 +801,42 @@ fn folder(path: &str) -> Result<&Path, String> {
 
 /// `list_folders`: the roots the tree starts from (the home directory, then
 /// the volumes), or one folder's photo count and visible subfolders, as the
-/// tree lists them.
-fn list_folders(home: Option<PathBuf>, path: Option<String>) -> Reply {
+/// tree lists them, each folder with its color label in `library`, null when
+/// it has none or the store did not open.
+fn list_folders(
+    home: Option<PathBuf>,
+    library: Option<&Mutex<Library>>,
+    path: Option<String>,
+) -> Reply {
+    let labels = |folders: &[&str]| match library {
+        Some(library) => index::lock(library).labels_of(folders),
+        None => Ok(vec![None; folders.len()]),
+    };
+    let labeled = |nodes: Vec<FolderNode>| -> Reply {
+        let paths: Vec<&str> = nodes.iter().map(|node| node.path.as_str()).collect();
+        let labels = labels(&paths)?;
+        Ok(nodes
+            .iter()
+            .zip(labels)
+            .map(|(node, label)| {
+                json!({
+                    "name": node.name,
+                    "path": node.path,
+                    "is_link": node.is_link,
+                    "label": label,
+                })
+            })
+            .collect())
+    };
     let Some(path) = path else {
-        return Ok(json!({ "roots": folders::roots(home) }));
+        return Ok(json!({ "roots": labeled(folders::roots(home))? }));
     };
     let listed = folders::list(absolute(&path)?)?;
     Ok(json!({
         "path": path,
+        "label": labels(&[&path])?.pop().flatten(),
         "photo_count": listed.raw_count,
-        "children": listed.children,
+        "children": labeled(listed.children)?,
     }))
 }
 
@@ -1016,6 +1070,9 @@ pub struct Companion {
     /// The home directory `list_folders` starts the roots from, as the
     /// host's tree does.
     home: Option<PathBuf>,
+    /// The library store `list_folders` reads the color labels from, `None`
+    /// when it did not open.
+    library: Option<Arc<Mutex<Library>>>,
 }
 
 impl Companion {
@@ -1035,6 +1092,7 @@ impl Companion {
             tools: Self::tool_router() + Self::app_router(),
             instructions: INSTRUCTIONS,
             home: None,
+            library: None,
         }
     }
 
@@ -1347,12 +1405,14 @@ impl Companion {
     #[tool(
         description = "The folders Handpic's folder tree starts from (the home folder, then \
         the volumes) when `path` is omitted; else that folder's photo count (its RAW files, or \
-        its JPEGs when it holds no RAW) and its visible subfolders, as the tree lists them."
+        its JPEGs when it holds no RAW) and its visible subfolders, as the tree lists them. \
+        Each folder's `label` is its color label (Red, Orange, Yellow, Green, Blue, Pink or \
+        Purple; null when it has none), which `set_folder_label` sets."
     )]
     async fn list_folders(&self, Parameters(args): Parameters<FoldersArgs>) -> CallToolResult {
-        let home = self.home.clone();
+        let (home, library) = (self.home.clone(), self.library.clone());
         tool_result(
-            tokio::task::spawn_blocking(move || list_folders(home, args.path))
+            tokio::task::spawn_blocking(move || list_folders(home, library.as_deref(), args.path))
                 .await
                 .map_err(|e| e.to_string())
                 .and_then(|listed| listed),
@@ -1379,8 +1439,8 @@ impl Companion {
         right-click items do: `expand` (listing it again) or `collapse`, `refresh`, and below a \
         root `expand_all` (the folder and every subfolder) or `collapse_all` (every subfolder, \
         the folder itself kept). The folder must be a row the tree shows: expand its parents \
-        first. Returns its path as the tree spells it and whether it is expanded; listings \
-        finish after the reply."
+        first. Returns its path as the tree spells it, whether it is expanded and its color \
+        label; listings finish after the reply."
     )]
     async fn tree_folder(&self, Parameters(args): Parameters<TreeArgs>) -> CallToolResult {
         tool_result(
@@ -1391,6 +1451,24 @@ impl Companion {
                 )
                 .await,
         )
+    }
+
+    #[tool(
+        description = "Set a folder's color label in Handpic's folder tree, or clear it with \
+        null, as the tree's right-click menu does. It is the folder's own, kept in Handpic and \
+        unrelated to its photos' labels, and is not in the undo history. The folder must be a \
+        row the tree shows: expand its parents first with `tree_folder`. Returns, once the \
+        label is stored, the folder's path as the tree spells it, whether it is expanded and \
+        its label."
+    )]
+    async fn set_folder_label(
+        &self,
+        Parameters(args): Parameters<FolderLabelArgs>,
+    ) -> CallToolResult {
+        match folder_label(args) {
+            Ok(request) => tool_result(self.bridge.call("set_folder_label", request).await),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(e)]),
+        }
     }
 
     #[tool(
@@ -1705,6 +1783,16 @@ impl Mcp {
     pub fn with_home(self, home: Option<PathBuf>) -> Self {
         let companion = Companion {
             home,
+            ..self.companion
+        };
+        Mcp { companion, ..self }
+    }
+
+    /// The library store `list_folders` reads the folders' color labels
+    /// from.
+    pub fn with_library(self, library: Option<Arc<Mutex<Library>>>) -> Self {
+        let companion = Companion {
+            library,
             ..self.companion
         };
         Mcp { companion, ..self }
@@ -2079,6 +2167,7 @@ mod tests {
                 "select_photos",
                 "sequence_timestamps",
                 "set_filter",
+                "set_folder_label",
                 "set_judgment",
                 "set_overlays",
                 "set_panes",
@@ -2233,10 +2322,10 @@ mod tests {
         std::fs::create_dir_all(dir.join("A")).unwrap();
         std::fs::write(dir.join("x.ARW"), b"").unwrap();
         let home = dir.join("b");
-        let roots = list_folders(Some(home.clone()), None).unwrap();
+        let roots = list_folders(Some(home.clone()), None, None).unwrap();
         assert_eq!(roots["roots"][0]["path"], json!(home.to_string_lossy()));
         let path = dir.to_string_lossy().into_owned();
-        let listed = list_folders(None, Some(path.clone())).unwrap();
+        let listed = list_folders(None, None, Some(path.clone())).unwrap();
         assert_eq!(listed["path"], json!(path));
         assert_eq!(listed["photo_count"], json!(1));
         let names: Vec<&str> = listed["children"]
@@ -2250,12 +2339,77 @@ mod tests {
     }
 
     #[test]
+    fn list_folders_reports_each_folders_color_label() {
+        let dir = temp_dir("folder-labels");
+        for name in ["a", "b"] {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        let path = |p: &Path| p.to_string_lossy().into_owned();
+        let store = dir.join("library.sqlite");
+        let mut library = Library::open(&store, false).unwrap();
+        library.set_label(&path(&dir), Some("Red")).unwrap();
+        library
+            .set_label(&path(&dir.join("b")), Some("Blue"))
+            .unwrap();
+        let library = Mutex::new(library);
+
+        let roots = list_folders(Some(dir.join("b")), Some(&library), None).unwrap();
+        assert_eq!(roots["roots"][0]["label"], json!("Blue"));
+        // Another spelling of the stored folder.
+        let listed = list_folders(None, Some(&library), Some(format!("{}/", path(&dir)))).unwrap();
+        assert_eq!(listed["label"], json!("Red"));
+        assert_eq!(
+            listed["children"],
+            json!([
+                { "name": "a", "path": format!("{}/a", path(&dir)), "is_link": false, "label": null },
+                { "name": "b", "path": format!("{}/b", path(&dir)), "is_link": false, "label": "Blue" },
+            ])
+        );
+        let without = list_folders(None, None, Some(path(&dir))).unwrap();
+        assert_eq!(without["label"], Value::Null);
+        assert_eq!(without["children"][1]["label"], Value::Null);
+        drop(library);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn set_folder_label_takes_a_color_or_a_null_but_not_neither() {
+        let schema = silent()
+            .tools
+            .get("set_folder_label")
+            .unwrap()
+            .input_schema
+            .clone();
+        assert_eq!(schema["required"], json!(["path", "label"]), "{schema:?}");
+        assert_eq!(
+            schema["properties"]["label"]["type"],
+            json!(["string", "null"])
+        );
+        let args = |value: Value| serde_json::from_value::<FolderLabelArgs>(value);
+        for label in [json!("Purple"), Value::Null] {
+            let request = json!({ "path": "/d", "label": label });
+            assert_eq!(folder_label(args(request.clone()).unwrap()), Ok(request));
+        }
+        assert!(args(json!({ "path": "/d" }))
+            .unwrap_err()
+            .to_string()
+            .contains("missing field `label`"));
+        assert_eq!(
+            folder_label(args(json!({ "path": "/d", "label": "Teal" })).unwrap()),
+            Err(
+                "label must be one of Red, Orange, Yellow, Green, Blue, Pink, Purple, or null"
+                    .into()
+            )
+        );
+    }
+
+    #[test]
     fn a_folder_path_must_be_absolute_and_a_folder() {
         let dir = temp_dir("folder");
         let file = dir.join("x.ARW");
         std::fs::write(&file, b"").unwrap();
         assert_eq!(
-            list_folders(None, Some("photos".into())),
+            list_folders(None, None, Some("photos".into())),
             Err("photos is not an absolute path".into())
         );
         assert_eq!(

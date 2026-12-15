@@ -858,6 +858,7 @@ fn the_settings_key_opens_the_settings_from_the_tree_but_not_from_a_rename() {
                 expandable: false,
                 raw_count: None,
                 failed: None,
+                label: None,
             });
         }
         view.start_rename(path, None, window, cx);
@@ -1478,6 +1479,135 @@ fn the_tree_menu_takes_the_arrows_and_enter() {
     ui.cx.simulate_keystrokes("escape");
     assert!(view_has_keys(&mut ui));
     assert_eq!(ui.current(), "a.dng");
+}
+
+/// The color label the library store holds for `path`.
+pub(crate) fn stored_label(view: &Handpic, path: &str) -> Option<String> {
+    let library = view.library.as_ref().unwrap();
+    handpic_engine::index::lock(library).label(path).unwrap()
+}
+
+/// The first root's row as the tree holds it: its path, once the roots are
+/// read, and its color label.
+fn first_row(ui: &mut Ui) -> (String, Option<&'static str>) {
+    ui.wait_until("the tree's roots", |view| {
+        view.roots_loaded && !view.tree_rows.is_empty()
+    });
+    ui.read(|view| (view.tree_rows[0].path.clone(), view.tree_rows[0].label))
+}
+
+#[test]
+fn the_tree_menu_sets_and_clears_the_folders_color_label() {
+    let mut ui = Ui::open();
+    let (path, label) = first_row(&mut ui);
+    assert_eq!(label, None);
+    let press = |ui: &mut Ui, keys: &str| {
+        let row = ui
+            .cx
+            .debug_bounds("tree-first-row")
+            .expect("the tree's first row is not drawn");
+        right_press(ui, row, f32::from(row.size.width));
+        ui.cx.simulate_keystrokes(keys);
+        ui.cx.run_until_parked();
+    };
+    assert!(ui.cx.debug_bounds("tree-first-label").is_none());
+
+    // The reveal item, the two copy items and Refresh, then Red, Orange.
+    press(&mut ui, "down down down down down down enter");
+    assert_eq!(first_row(&mut ui).1, Some("Orange"));
+    assert!(ui.cx.debug_bounds("tree-first-label").is_some());
+    ui.wait_until("the stored label", |view| {
+        stored_label(view, &path).as_deref() == Some("Orange")
+    });
+
+    press(
+        &mut ui,
+        "down down down down down down down down down down down down enter",
+    );
+    assert_eq!(first_row(&mut ui).1, None);
+    ui.wait_until("the cleared label", |view| {
+        stored_label(view, &path).is_none()
+    });
+    assert!(ui.cx.debug_bounds("tree-first-label").is_none());
+}
+
+#[test]
+fn two_quick_folder_labels_land_in_their_order() {
+    let mut ui = Ui::open();
+    let (path, _) = first_row(&mut ui);
+    for (last, first) in [(Some("Blue"), Some("Red")), (None, Some("Pink"))] {
+        ui.update(|view, cx| {
+            view.set_folder_label(path.clone(), first, cx).detach();
+            view.set_folder_label(path.clone(), last, cx).detach();
+            assert_eq!(view.tree_rows[0].label, last);
+            assert!(view.labels.as_ref().unwrap().drain(WAIT));
+            assert_eq!(stored_label(view, &path).as_deref(), last);
+        });
+        assert_eq!(first_row(&mut ui).1, last);
+    }
+}
+
+#[test]
+fn a_failed_folder_label_is_reported_and_the_row_shows_the_stored_one() {
+    let mut ui = Ui::open();
+    let (path, _) = first_row(&mut ui);
+    ui.update(|view, cx| {
+        view.set_folder_label(path.clone(), Some("Green"), cx)
+            .detach();
+        // The store refuses a color it does not know.
+        view.set_folder_label(path.clone(), Some("Teal"), cx)
+            .detach();
+        assert_eq!(view.tree_rows[0].label, Some("Teal"));
+    });
+    ui.wait_until("the failure", |view| !view.pane_errors().is_empty());
+    ui.wait_until("the stored label's row", |view| {
+        view.tree_rows[0].label == Some("Green")
+    });
+    let errors = ui.read(|view| view.pane_errors());
+    assert!(
+        errors[0].ends_with("could not set the color label: not a color label: Teal"),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn an_mcp_folder_label_reaches_the_row_and_the_store() {
+    let mut ui = Ui::open();
+    let (path, _) = first_row(&mut ui);
+    ui.update(|view, cx| {
+        view.mcp_request(
+            handpic_engine::mcp::Request {
+                id: 1,
+                kind: "set_folder_label",
+                args: serde_json::json!({ "path": path, "label": "Purple" }),
+            },
+            cx,
+        );
+        assert_eq!(view.tree_rows[0].label, Some("Purple"));
+    });
+    ui.wait_until("the stored label", |view| {
+        stored_label(view, &path).as_deref() == Some("Purple")
+    });
+}
+
+#[test]
+fn a_cache_clear_keeps_the_folder_labels() {
+    let mut ui = Ui::open();
+    let (path, _) = first_row(&mut ui);
+    ui.update(|view, cx| {
+        view.set_folder_label(path.clone(), Some("Yellow"), cx)
+            .detach();
+        view.confirmed_clear(cx);
+        assert!(view.clear.running());
+    });
+    ui.wait_until("the clear's end", |view| !view.clear.running());
+    ui.cx.run_until_parked();
+    assert_eq!(first_row(&mut ui).1, Some("Yellow"));
+    ui.update(|view, cx| view.read_folder_labels(cx));
+    ui.wait_until("the stored label", |view| {
+        stored_label(view, &path).as_deref() == Some("Yellow")
+            && view.tree_rows[0].label == Some("Yellow")
+    });
 }
 
 /// The middle of the `at`th cell's box, in window coordinates.

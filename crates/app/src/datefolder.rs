@@ -161,6 +161,11 @@ impl DateFolderFlow {
         self.dir.as_deref()
     }
 
+    /// The folder whose run is moving its files.
+    pub fn running(&self) -> Option<&str> {
+        self.dir().filter(|_| self.phase == Phase::Running)
+    }
+
     /// The plan is being read.
     pub fn previewing(&self) -> bool {
         self.phase == Phase::Previewing

@@ -7,7 +7,7 @@
 //! stars.
 
 use handpic_core::Flag;
-use handpic_engine::shortcuts::Binding;
+use handpic_engine::{library, shortcuts::Binding};
 
 use crate::strip::Tint;
 use crate::{judgment::State, menu::Label};
@@ -18,6 +18,8 @@ pub enum Action {
     CopyPath,
     CopyFolderName,
     RefreshFolder,
+    /// The folder's color label, one of `library::COLORS`, or clear it.
+    LabelFolder(Option<&'static str>),
     ExpandAll,
     CollapseAll,
     RenameFolder,
@@ -71,12 +73,39 @@ fn label_tag(action: &str) -> Option<Option<Tint>> {
     }
 }
 
+/// A folder's color label, for its menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FolderLabel {
+    /// The label it has, if any.
+    Stored(Option<&'static str>),
+    /// The library store did not open, so the items are disabled.
+    Unavailable,
+}
+
+/// The label group of the folder tree's menu: the colors in the strip
+/// menu's order, then `No label`, each drawn as a Tag, the folder's checked.
+fn folder_labels(label: FolderLabel) -> Vec<Item> {
+    library::COLORS
+        .into_iter()
+        .map(Some)
+        .chain([None])
+        .map(|color| Item {
+            label: Label::Text(color.unwrap_or("No label")),
+            checked: Some(label == FolderLabel::Stored(color)),
+            disabled: label == FolderLabel::Unavailable,
+            tag: Some(color.map(Tint::of)),
+            ..command(Action::LabelFolder(color), "")
+        })
+        .collect()
+}
+
 /// The folder tree's menu: the reveal item, labeled per platform, then
-/// copying the folder's path or name, then re-listing it, then, not on a
+/// copying the folder's path or name, then re-listing it, then its color
+/// label, then, not on a
 /// root (home or a volume), renaming it and expanding or collapsing every
 /// subfolder under it, then rewriting or deleting its sidecars, sequencing
 /// its JPEG timestamps and importing it.
-pub fn folder_groups(reveal_label: &str, root: bool) -> Vec<Vec<Item>> {
+pub fn folder_groups(reveal_label: &str, root: bool, label: FolderLabel) -> Vec<Vec<Item>> {
     let mut groups = vec![
         vec![command(Action::RevealFolder, reveal_label)],
         vec![
@@ -84,6 +113,7 @@ pub fn folder_groups(reveal_label: &str, root: bool) -> Vec<Vec<Item>> {
             command(Action::CopyFolderName, "Copy Folder Name"),
         ],
         vec![command(Action::RefreshFolder, "Refresh")],
+        folder_labels(label),
     ];
     if !root {
         groups.push(vec![
@@ -283,12 +313,13 @@ mod tests {
     };
 
     const REVEAL: &str = "Reveal in Finder";
+    const UNLABELED: FolderLabel = FolderLabel::Stored(None);
 
     #[test]
-    fn folder_groups_hold_the_reveal_copy_refresh_rename_expand_sidecar_sequence_and_import_items()
-    {
+    fn folder_groups_hold_the_reveal_copy_refresh_label_rename_expand_sidecar_sequence_and_import_items()
+     {
         assert_eq!(
-            folder_groups(REVEAL, false),
+            folder_groups(REVEAL, false, UNLABELED),
             vec![
                 vec![command(Action::RevealFolder, REVEAL)],
                 vec![
@@ -296,6 +327,7 @@ mod tests {
                     command(Action::CopyFolderName, "Copy Folder Name"),
                 ],
                 vec![command(Action::RefreshFolder, "Refresh")],
+                folder_labels(UNLABELED),
                 vec![
                     command(Action::RenameFolder, "Rename…"),
                     command(Action::RenameByDate, "Rename by Capture Date…"),
@@ -319,7 +351,7 @@ mod tests {
 
     #[test]
     fn a_root_has_no_rename_or_expand_items_and_keeps_import() {
-        let actions: Vec<Vec<Action>> = folder_groups(REVEAL, true)
+        let actions: Vec<Vec<Action>> = folder_groups(REVEAL, true, UNLABELED)
             .into_iter()
             .map(|group| group.into_iter().map(|item| item.action).collect())
             .collect();
@@ -329,6 +361,7 @@ mod tests {
                 vec![Action::RevealFolder],
                 vec![Action::CopyPath, Action::CopyFolderName],
                 vec![Action::RefreshFolder],
+                LABELS.map(|(color, _)| Action::LabelFolder(color)).to_vec(),
                 vec![Action::RewriteSidecars, Action::DeleteSidecars],
                 vec![Action::SequenceTimestamps],
                 vec![Action::ImportFolder],
@@ -337,16 +370,72 @@ mod tests {
     }
 
     #[test]
-    fn folder_items_have_no_shortcut_or_checked_state() {
-        for item in folder_groups(REVEAL, false).into_iter().flatten() {
+    fn folder_items_have_no_shortcut_and_only_the_labels_a_checked_state_and_a_tag() {
+        for item in folder_groups(REVEAL, false, UNLABELED)
+            .into_iter()
+            .flatten()
+        {
+            let label = matches!(item.action, Action::LabelFolder(_));
             assert_eq!(item.shortcut, "");
-            assert_eq!(item.checked, None);
+            assert_eq!(item.checked.is_some(), label);
+            assert_eq!(item.tag.is_some(), label);
+        }
+    }
+
+    /// The label group's items in order, each with its tag's tint.
+    const LABELS: [(Option<&str>, Option<Tint>); 8] = [
+        (Some("Red"), Some(Tint::Red)),
+        (Some("Orange"), Some(Tint::Orange)),
+        (Some("Yellow"), Some(Tint::Yellow)),
+        (Some("Green"), Some(Tint::Green)),
+        (Some("Blue"), Some(Tint::Blue)),
+        (Some("Pink"), Some(Tint::Pink)),
+        (Some("Purple"), Some(Tint::Purple)),
+        (None, None),
+    ];
+
+    fn label_items(root: bool, label: FolderLabel) -> Vec<Item> {
+        folder_groups(REVEAL, root, label)
+            .into_iter()
+            .find(|group| matches!(group[0].action, Action::LabelFolder(_)))
+            .expect("a label group")
+    }
+
+    #[test]
+    fn the_label_group_holds_the_colors_and_no_label_as_tags_the_folders_checked() {
+        for root in [false, true] {
+            for current in [Some("Green"), None] {
+                let items: Vec<_> = label_items(root, FolderLabel::Stored(current))
+                    .into_iter()
+                    .map(|i| (i.action, i.label, i.checked, i.disabled, i.tag))
+                    .collect();
+                let expected = LABELS.map(|(color, tint)| {
+                    (
+                        Action::LabelFolder(color),
+                        Label::Text(color.unwrap_or("No label")),
+                        Some(color == current),
+                        false,
+                        Some(tint),
+                    )
+                });
+                assert_eq!(items, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn the_label_items_are_disabled_and_unchecked_without_a_library() {
+        let items = label_items(false, FolderLabel::Unavailable);
+        assert_eq!(items.len(), LABELS.len());
+        for item in items {
+            assert!(item.disabled);
+            assert_eq!(item.checked, Some(false));
         }
     }
 
     #[test]
     fn no_folder_item_is_disabled() {
-        let disabled: Vec<Action> = folder_groups(REVEAL, false)
+        let disabled: Vec<Action> = folder_groups(REVEAL, false, UNLABELED)
             .into_iter()
             .flatten()
             .filter(|item| item.disabled)
@@ -534,12 +623,6 @@ mod tests {
                 (Action::Judge("purple"), Some(Tint::Purple)),
                 (Action::Judge("clearlabel"), None),
             ]
-        );
-        assert!(
-            folder_groups(REVEAL, false)
-                .iter()
-                .flatten()
-                .all(|item| item.tag.is_none())
         );
     }
 

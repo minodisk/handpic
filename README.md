@@ -110,8 +110,9 @@ DxO PhotoLab.
 
 - **Folder tree**: the left pane browses home and the mounted volumes; click
   a folder to open it, or move through it from the keyboard. Right-click a
-  folder to reveal it, rename it, name it after its photos' capture date, or
-  rewrite or delete its sidecars ([details](./docs/humans/usage.md#features)).
+  folder to reveal it, give it a color label to tell shoots apart, rename it,
+  name it after its photos' capture date, or rewrite or delete its sidecars
+  ([details](./docs/humans/usage.md#features)).
 - **Import from a card**: right-click a memory card in the folder tree and
   choose `Import…` to copy its photos into one folder per capture date. The
   card is never modified and nothing is overwritten, and the first date folder

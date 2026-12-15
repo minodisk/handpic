@@ -47,6 +47,7 @@ use handpic_engine::shortcuts::Keymap;
 use handpic_engine::{
     import::{self as importer, ImportSettings},
     index::{flag_name, parse_flag},
+    library,
     ondemand::EyesJudgment,
 };
 use serde_json::{Map, Value, json};
@@ -85,6 +86,9 @@ const FILE_RENAME: &str = "file rename";
 /// The tools whose whole call is a feature not in the app yet.
 const UNPORTED_TOOLS: [(&str, &str); 1] = [("rename_file", FILE_RENAME)];
 const CLEAR_RUNNING: &str = "a Clear Cache is under way in Handpic; try again once it ends";
+/// The refusal of a folder label when the library store did not open.
+pub const NO_LIBRARY: &str = "Handpic could not open its library store, so folder color labels are \
+     unavailable until it is restarted; its log says why";
 const NOTHING_SHOWN: &str = "no photo is shown in Handpic";
 /// The refusal of a culling tool in a view-only folder.
 const VIEW_ONLY_REFUSAL: &str = "culling does not apply to a JPEG folder";
@@ -178,6 +182,7 @@ pub mod coverage {
         match action {
             A::RevealFolder | A::RevealFile => Coverage::Tool("reveal"),
             A::CopyPath | A::CopyFolderName | A::CopyFileName => Coverage::Excluded(CLIPBOARD),
+            A::LabelFolder(_) => Coverage::Tool("set_folder_label"),
             A::RefreshFolder | A::ExpandAll | A::CollapseAll => Coverage::Tool("tree_folder"),
             A::RenameFolder => Coverage::Tool("rename_folder"),
             A::RenameByDate => Coverage::Tool("rename_by_capture_date"),
@@ -351,7 +356,7 @@ const REDO_TRASH_OFF: &str = "the next redo moves files to the Trash again witho
      which needs mcp_allow_destructive, on the MCP page of Handpic's settings; only the user \
      can turn it on";
 /// The color labels the judgment keys set, as `State.label` holds them.
-const LABELS: [&str; 7] = ["Red", "Orange", "Yellow", "Green", "Blue", "Pink", "Purple"];
+const LABELS: [&str; 7] = library::COLORS;
 /// The `Output` items' names.
 const OUTPUTS: [(OutputState, &str); 2] =
     [(OutputState::Yes, "output"), (OutputState::No, "no_output")];
@@ -407,6 +412,8 @@ pub struct View<'a> {
     pub tree: &'a [Row],
     /// The folder the tree shows open, in its spelling.
     pub tree_open: Option<&'a str>,
+    /// The library store is open, so a folder can take a color label.
+    pub library: bool,
     /// Nothing is under way (`Status::idle`).
     pub idle: bool,
     pub settings: &'a Settings,
@@ -907,6 +914,13 @@ pub enum Action {
         path: String,
         op: TreeOp,
     },
+    /// Give the tree's row of this folder, by the tree's spelling, a color
+    /// label or clear it, as the tree menu's item does, and reply with
+    /// `tree_reply` once it is stored.
+    Label {
+        path: String,
+        color: Option<&'static str>,
+    },
     /// Reveal this folder, or this file of the open folder, in the OS file
     /// manager.
     Reveal {
@@ -993,6 +1007,7 @@ pub fn answer(kind: &str, args: &Value, view: &View) -> Result<Option<Action>, S
         "wait_for_idle" => wait_for_idle(view, &args["timeout_ms"]),
         "open_folder" => open_folder(view, &args["path"]),
         "tree_folder" => tree_folder(view, args),
+        "set_folder_label" => set_folder_label(view, args).map(Some),
         "reveal" => reveal(view, args).map(Some),
         "get_settings" => Ok(None),
         "set_settings" => set_settings(view, args),
@@ -1958,14 +1973,39 @@ fn tree_row<'v>(view: &'v View, path: &str) -> Option<&'v Row> {
         .find(|row| tree::relation(&row.path, path, IGNORE_CASE) == Some(Relation::Same))
 }
 
+fn shown_row<'v>(view: &'v View, path: &str) -> Result<&'v Row, String> {
+    tree_row(view, path)
+        .ok_or_else(|| format!("{path} is not a folder the tree shows; expand its parent first"))
+}
+
+/// The label a folder's row gets, `null` clearing it.
+fn set_folder_label(view: &View, args: &Value) -> Result<Action, String> {
+    let wanted = folder_path(&args["path"])?;
+    let color = match args.get("label") {
+        Some(Value::Null) => None,
+        label => Some(
+            label
+                .and_then(Value::as_str)
+                .and_then(library::color)
+                .ok_or_else(|| format!("label must be one of {}, or null", LABELS.join(", ")))?,
+        ),
+    };
+    let row = shown_row(view, &wanted)?;
+    if !view.library {
+        return Err(NO_LIBRARY.into());
+    }
+    Ok(Action::Label {
+        path: row.path.clone(),
+        color,
+    })
+}
+
 /// The row's action, nothing when it is already expanded or collapsed as
 /// asked; `Expand All` and `Collapse All` are the menu's below a root only.
 fn tree_folder(view: &View, args: &Value) -> Result<Option<Action>, String> {
     let wanted = folder_path(&args["path"])?;
     let action = args["action"].as_str().unwrap_or_default();
-    let row = tree_row(view, &wanted).ok_or_else(|| {
-        format!("{wanted} is not a folder the tree shows; expand its parent first")
-    })?;
+    let row = shown_row(view, &wanted)?;
     let op = match action {
         "expand" | "collapse" => {
             if row.expanded == (action == "expand") {
@@ -1993,14 +2033,16 @@ fn tree_folder(view: &View, args: &Value) -> Result<Option<Action>, String> {
     }))
 }
 
-/// `tree_folder`'s reply, also when it changed nothing: the row of `path`
-/// by the tree's spelling and whether it is expanded.
+/// `tree_folder`'s reply, also when it changed nothing, and
+/// `set_folder_label`'s: the row of `path` by the tree's spelling, whether it
+/// is expanded and its color label.
 pub fn tree_reply(view: &View, path: &Value) -> Value {
     let path = folder_path(path).unwrap_or_default();
     let row = tree_row(view, &path);
     json!({
         "path": row.map_or(path.as_str(), |row| row.path.as_str()),
         "expanded": row.is_some_and(|row| row.expanded),
+        "label": row.and_then(|row| row.label),
     })
 }
 
@@ -2417,8 +2459,8 @@ fn set_judgment(view: &View, args: &Value) -> Result<Action, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Action, Busy, Cancel, Change, FolderOp, Key, Op, OpState, Operation, Overlays, Pending,
-        Status, TreeOp, View, answer, awaiting,
+        Action, Busy, Cancel, Change, FolderOp, Key, NO_LIBRARY, Op, OpState, Operation, Overlays,
+        Pending, Status, TreeOp, View, answer, awaiting,
         coverage::{
             Coverage, KEYMAP, OTHER, context_coverage, folder_op_coverage, menu_coverage,
             page_coverage,
@@ -2500,6 +2542,7 @@ mod tests {
             trash_stepping: false,
             tree: &[],
             tree_open: None,
+            library: true,
             idle: true,
             settings: &DEFAULT_SETTINGS,
             folder_op: false,
@@ -3306,6 +3349,7 @@ mod tests {
                 ("set_overlays", json!({ "focus": true })),
                 ("open_folder", json!({ "path": "/e" })),
                 ("tree_folder", json!({ "path": "/d", "action": "refresh" })),
+                ("set_folder_label", json!({ "path": "/d", "label": "Red" })),
                 ("reveal", json!({ "path": "/d", "folder": true })),
                 ("trash_photos", json!({})),
                 ("clear_cache", json!({})),
@@ -4038,6 +4082,7 @@ mod tests {
                 context::Action::CopyPath,
                 context::Action::CopyFolderName,
                 context::Action::RefreshFolder,
+                context::Action::LabelFolder(Some("Red")),
                 context::Action::ExpandAll,
                 context::Action::CollapseAll,
                 context::Action::RenameFolder,
@@ -4251,6 +4296,7 @@ mod tests {
             expandable: true,
             raw_count: None,
             failed: None,
+            label: None,
         }
     }
 
@@ -4843,19 +4889,84 @@ mod tests {
     }
 
     #[test]
-    fn tree_reply_names_the_row_and_whether_it_is_expanded() {
-        let rows = [row("/r", 0, true)];
+    fn set_folder_label_sets_or_clears_the_label_of_a_row_by_its_spelling() {
+        let rows = [row("C:\\", 0, true), row("C:\\Photos", 1, false)];
+        let view = View {
+            tree: &rows,
+            ..view(&[])
+        };
+        for (path, label, color) in [
+            ("C:/Photos/", json!("Purple"), Some("Purple")),
+            ("C:\\", Value::Null, None),
+        ] {
+            assert_eq!(
+                ask(
+                    "set_folder_label",
+                    json!({ "path": path, "label": label }),
+                    &view
+                ),
+                Ok(Some(Action::Label {
+                    path: path.trim_end_matches('/').replace('/', "\\"),
+                    color
+                }))
+            );
+        }
+    }
+
+    #[test]
+    fn set_folder_label_refuses_an_unknown_color_a_hidden_row_and_no_library() {
+        let rows = [row("/r", 0, false)];
+        let shown = View {
+            tree: &rows,
+            ..view(&[])
+        };
+        let colors = "label must be one of Red, Orange, Yellow, Green, Blue, Pink, Purple, or null";
+        for args in [
+            json!({ "path": "/r", "label": "Teal" }),
+            json!({ "path": "/r", "label": "red" }),
+            json!({ "path": "/r" }),
+        ] {
+            assert_eq!(ask("set_folder_label", args, &shown), Err(colors.into()));
+        }
+        assert_eq!(
+            ask(
+                "set_folder_label",
+                json!({ "path": "/r/a", "label": "Red" }),
+                &shown
+            ),
+            Err("/r/a is not a folder the tree shows; expand its parent first".into())
+        );
+        let closed = View {
+            library: false,
+            ..shown
+        };
+        assert_eq!(
+            ask(
+                "set_folder_label",
+                json!({ "path": "/r", "label": "Red" }),
+                &closed
+            ),
+            Err(NO_LIBRARY.into())
+        );
+    }
+
+    #[test]
+    fn tree_reply_names_the_row_whether_it_is_expanded_and_its_label() {
+        let rows = [Row {
+            label: Some("Green"),
+            ..row("/r", 0, true)
+        }];
         let view = View {
             tree: &rows,
             ..view(&[])
         };
         assert_eq!(
             tree_reply(&view, &json!("/r/")),
-            json!({ "path": "/r", "expanded": true })
+            json!({ "path": "/r", "expanded": true, "label": "Green" })
         );
         assert_eq!(
             tree_reply(&view, &json!("/gone")),
-            json!({ "path": "/gone", "expanded": false })
+            json!({ "path": "/gone", "expanded": false, "label": null })
         );
     }
 
