@@ -77,3 +77,9 @@
   `crates/engine/src/shortcuts.rs` have no caller outside that file's tests:
   the app has no menu bar. Decide whether to delete them with their tests.
   Basis: rewriting their comments in Step 3.
+  Checked on 2026-12-16 with `git grep -n -w -E 'accelerator_for|accelerator'
+  -- crates`: the only non-test caller of `accelerator` is `accelerator_for`
+  itself. Done when: both functions and their tests are gone with
+  `mise run ci:local` passing (`forbidden` and its "is a menu accelerator"
+  refusal stay, the app uses them), or a comment on them says why they are
+  kept.
