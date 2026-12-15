@@ -670,7 +670,7 @@ it selects from the branch's changed paths (`tools/ci/local.sh`), runs only the
 link check for a Markdown-only change and clippy and the tests of only the
 changed crates for a Rust one, on this platform only. Two reasons: the full
 `mise run ci` in a fresh worktree was a cold build of the whole root
-workspace, then with the since-removed Tauri crate, close to 10 minutes, and
+workspace, then with the earlier app's crate in it, close to 10 minutes, and
 was killed twice by the host running out of memory; and the PR's GitHub checks
 (`lint`, `test` on three platforms, `app`) run all of it anyway, on free
 runners. What only those checks find now (a dependent crate's test, a

@@ -320,7 +320,7 @@ release `handpic-cli` (whose `eyes` and `bench` call it) by 4.97 MB and the
 release app binary of the time (which did not call it yet) by 8 KB. Measure a model's
 binary cost on a build where the app actually calls it.
 
-Once the removed Tauri app's `eyes_of` command called it, that release app binary grew from 47,499,776 B to
+Once the earlier app's `eyes_of` command called it, that app's release binary grew from 47,499,776 B to
 52,494,336 B (+4,994,560 B, +10.5%), about the ONNX file, so a model's full
 size lands on every binary that reaches it. Source:
 [closed-eyes-detection learnings, Step 3](../plans/_archived/20261007-closed-eyes-detection/learnings.md).

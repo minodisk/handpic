@@ -266,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn keeps_meta_ts_order_across_groups() {
+    fn keeps_the_row_order_across_groups() {
         let meta = Metadata {
             captured_at: Some("2026-11-10 10:00:00".into()),
             iso: Some("ISO 100".into()),

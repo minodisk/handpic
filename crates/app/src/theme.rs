@@ -87,8 +87,8 @@ struct Palette {
     muted_foreground: u32,
     /// `--destructive`.
     danger: u32,
-    /// `style.css`'s destructive button on hover, `--destructive` at 90 %
-    /// over the card.
+    /// The destructive button on hover, `--destructive` at 90 % over the
+    /// card.
     danger_hover: u32,
     danger_foreground: u32,
     border: u32,
@@ -97,13 +97,13 @@ struct Palette {
     ring: u32,
     /// The backdrop behind the dialogs.
     overlay: u32,
-    /// `.button.outline`'s fill.
+    /// The outline button's fill.
     button: u32,
     /// The off `Switch`'s track.
     switch: u32,
 }
 
-/// `style.css`'s Neutral dark tokens.
+/// shadcn/ui's Neutral dark tokens.
 const DARK: Palette = Palette {
     background: 0x0a0a0aff,
     foreground: 0xfafafaff,
@@ -164,10 +164,10 @@ pub struct Roles {
     /// A strip cell's file name off a label, and its scan failure.
     pub name: Hsla,
     pub failure: Hsla,
-    /// `.cell.burst::before`'s band, and the band of a rejected cell.
+    /// The burst band, and the band of a rejected cell.
     pub band: Hsla,
     pub band_dimmed: Hsla,
-    /// `.cell.rejected`'s `opacity: 0.45` over the strip's surface; black on a
+    /// The dim over a rejected cell, 0.45 opacity over the strip's surface; black on a
     /// light background, which the surface's own color would only wash out.
     pub rejected_dim: Hsla,
     /// The preview's surround behind the photo, the theme's darkest surface.

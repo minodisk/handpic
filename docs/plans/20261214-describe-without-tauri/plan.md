@@ -209,17 +209,26 @@ Tauri `settings.json`.
       keep the user's dated decision and describe the unread key as one a
       store already holds or `--import-settings` copies in.
 
-- [ ] Step 3: Rewrite `CLAUDE.md`, the remaining guides and the comments of
-      `crates/app/src/settings.rs`, and verify the whole tree
+- [x] Step 3: Rewrite `CLAUDE.md`, the remaining guides, the comments of
+      `crates/app/src/settings.rs` and the comments that still describe the
+      removed web frontend, and verify the whole tree
   - Done when:
     - `git grep -il tauri -- . ':!docs/plans' ':!CHANGELOG.md' ':!todo.md'`
       lists only `crates/app/Cargo.lock`, `docs/agents/app-log.md` and
       `docs/agents/shared-crates.md`.
     - In those two guides the remaining lines are only the plan paths
       `docs/plans/_archived/20261118-remove-tauri/...` in `app-log.md`
-      (line 64) and `shared-crates.md` (lines 1372 and 1820), which name a
+      (line 63) and `shared-crates.md` (lines 1372 and 1820), which name a
       folder that cannot be renamed.
-    - The diff of `crates/app/src/settings.rs` holds only comment lines.
+    - The diff of `crates/**/*.rs` holds only comment lines (and the blank
+      line after a deleted comment), except one test `fn` rename in
+      `crates/app/src/meta.rs` (`keeps_meta_ts_order_across_groups` to
+      `keeps_the_row_order_across_groups`), which dropped the removed `meta.ts`.
+    - `git grep -n -i -E 'style\.css|commands\.rs|frontend|webview' --
+      crates CLAUDE.md docs/agents CONTRIBUTING.md` lists only history kept
+      under rule 3: lines of `docs/agents/shared-crates.md` about the earlier
+      webview app, and the removed CI step's name in
+      `docs/agents/github-actions-workflows.md`.
     - `git grep -n -E '\b[a-z]+(\.test)?\.ts\b|index\.html' -- crates
       CLAUDE.md docs/agents` prints nothing.
     - `docs/humans/performance.md` and `docs/humans/performance.ja.md`
@@ -233,6 +242,16 @@ Tauri `settings.json`.
       ("the Tauri app's key"), the logged write failure ("as in the Tauri
       app") and the shortcuts write ("as the Tauri `update_keymap` saves
       them"). Describe the stored values and the rule itself.
+    - Comments that name the removed frontend without "Tauri" (added on
+      review; an exception to rule 4's "do not hunt for others"):
+      `theme.rs` and `perfgraph.rs` (`style.css`), `filter.rs`
+      (`commands.rs`'s tests), `main.rs` and `peaking.rs` (a CSS selector,
+      the canvas `drawImage`) in `crates/app/src`, and `diagnostics.rs`,
+      `exif.rs`, `import.rs`, `index.rs`, `shortcuts.rs`, `sidecar.rs`,
+      `trash.rs` and `watch.rs` in `crates/engine/src` ("the frontend", "the
+      webview", and the removed commands, events and menu beside them). Also
+      the same names in `CLAUDE.md` and `docs/agents/photolab.md`. Check each
+      against its caller in `crates/app`.
     - `CLAUDE.md`: about 45 lines hold a Tauri or `.ts` reference. Remove "a port of `X.ts`" / "the port of
       `X.ts`" / "after `index.html`'s ..." and the Tauri references from
       the module descriptions; each description already says what the
@@ -251,7 +270,8 @@ Tauri `settings.json`.
     - `docs/agents/app-log.md:22` (the log folder's shape: describe the
       shape, `data_local_dir()/<identifier>/logs`, which the sentence
       already does), `docs/agents/tract-onnx-inference.md:323`,
-      `CONTRIBUTING.md:126` ("the 1.x releases (up to 1.10.0)"),
+      `CONTRIBUTING.md:126` ("the earlier app's releases (up to 1.10.0)",
+      as its 0.x releases count too),
       `.claude/skills/develop/README.md:673`, `tools/app-icon/gen.py:27`
       (a comment naming the `tauri icon` command: describe the entry set
       kept instead).
@@ -295,3 +315,4 @@ Tauri `settings.json`.
 
 - (2026-12-16) Step 1 complete
 - (2026-12-16) Step 2 complete
+- (2026-12-16) Step 3 complete

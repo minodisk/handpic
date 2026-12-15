@@ -354,7 +354,7 @@ pub struct Totals {
     pub undated: usize,
 }
 
-/// What `import_preview` gives the dialog: the preview id the run takes
+/// What `summarize` gives the dialog: the preview id the run takes
 /// (`None` when refused), the source folder, the destination folders in
 /// date order, the undated file names, the totals, and why the import is
 /// refused, if it is.

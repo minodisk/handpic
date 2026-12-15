@@ -1,9 +1,8 @@
 //! The app's settings, kept in its own store
-//! (`handpic_engine::store`) and read with the engine's rules, so a
-//! judgment writes the same sidecars with the same label names and keys as
-//! the Tauri app did. A new store is seeded once from the JSON file
-//! `--import-settings` names, which is only ever read and never again once
-//! the store exists; without it a new store starts empty.
+//! (`handpic_engine::store`), the sidecar format, the label names and the
+//! keymap read with the engine's rules. A new store is seeded once from the
+//! JSON file `--import-settings` names, which is only ever read and never
+//! again once the store exists; without it a new store starts empty.
 
 use std::{
     path::{Path, PathBuf},
@@ -53,8 +52,8 @@ pub struct Settings {
     /// pattern, an invalid stored one read as the default.
     pub import_root: String,
     pub import_pattern: String,
-    /// The folder of the previous session (`lastFolder`, the Tauri app's
-    /// key), written on every open.
+    /// The folder of the previous session (`lastFolder`), written on
+    /// every open.
     pub last_folder: Option<String>,
     /// The window's geometry at the last quit (`windowBounds`).
     pub window: Option<Geometry>,
@@ -86,7 +85,7 @@ enum Write {
 
 /// The settings writes, applied to the store by one thread in the order they
 /// were given, so two quick changes of one key cannot land reversed. A failed
-/// write is logged and the in-memory value stands, as in the Tauri app.
+/// write is logged and the in-memory value stands.
 #[derive(Clone)]
 pub struct Writes {
     writer: Option<Arc<Writer>>,
@@ -164,7 +163,7 @@ impl Writes {
     }
 
     /// `keymap`'s overrides under `shortcuts`, the key deleted when there are
-    /// none, as the Tauri `update_keymap` saves them.
+    /// none.
     pub fn shortcuts(&self, keymap: &Keymap) {
         let overrides = keymap.overrides();
         if overrides.as_object().is_some_and(|o| o.is_empty()) {

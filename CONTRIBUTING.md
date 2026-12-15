@@ -123,8 +123,8 @@ the app's releases (2.0.0 on), people download the `.dmg`, the
 `-setup.exe`, `install.sh` and the `.deb`; only the updater fetches the
 macOS `.tar.gz` and the `-setup.exe.zip`; and both fetch the portable
 `-windows-x64.zip` and the Linux `-linux-x64.tar.gz`, so those counts mix
-the two (`SHA256SUMS` is fetched by both as well). In the Tauri releases (up
-to 1.10.0) people downloaded the installers (`.dmg`, `-setup.exe`, `.msi`,
+the two (`SHA256SUMS` is fetched by both as well). In the earlier app's
+releases (up to 1.10.0) people downloaded the installers (`.dmg`, `-setup.exe`, `.msi`,
 `.AppImage`, `.deb`, `.rpm`), the updater fetched `latest.json`, the
 `.app.tar.gz` and the `.sig` files, and on Windows the same `-setup.exe`
 users install from, so that count covers both.

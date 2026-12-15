@@ -8,37 +8,37 @@ use serde_json::{Map, Value};
 
 const MACOS: bool = cfg!(target_os = "macos");
 
-/// The default key of `open`, the accelerator of `File > Open Folder…`.
+/// The default key of `open`.
 const OPEN_DEFAULT: &str = if MACOS { "meta+o" } else { "ctrl+o" };
 
-/// The default key of `undo`, the accelerator of `Edit > Undo`.
+/// The default key of `undo`.
 const UNDO_DEFAULT: &str = if MACOS { "meta+z" } else { "ctrl+z" };
 
-/// The default key of `selectAll`, the accelerator of `Edit > Select All`.
+/// The default key of `selectAll`.
 const SELECT_ALL_DEFAULT: &str = if MACOS { "meta+a" } else { "ctrl+a" };
 
-/// The default key of `redo`, the accelerator of `Edit > Redo`.
+/// The default key of `redo`.
 const REDO_DEFAULT: &str = if MACOS {
     "shift+meta+z"
 } else {
     "ctrl+shift+z"
 };
 
-/// The default key of `toggleLeft`, the accelerator of `View > Folders`.
+/// The default key of `toggleLeft`.
 const TOGGLE_LEFT_DEFAULT: &str = if MACOS {
     "alt+meta+arrowleft"
 } else {
     "ctrl+alt+arrowleft"
 };
 
-/// The default key of `toggleRight`, the accelerator of `View > Metadata`.
+/// The default key of `toggleRight`.
 const TOGGLE_RIGHT_DEFAULT: &str = if MACOS {
     "alt+meta+arrowright"
 } else {
     "ctrl+alt+arrowright"
 };
 
-/// The default key of `toggleStrip`, the accelerator of `View > Filmstrip`.
+/// The default key of `toggleStrip`.
 const TOGGLE_STRIP_DEFAULT: &str = if MACOS {
     "alt+meta+arrowdown"
 } else {
@@ -46,11 +46,9 @@ const TOGGLE_STRIP_DEFAULT: &str = if MACOS {
 };
 
 /// Every action in the order the shortcuts panel shows them, with its
-/// default keys. A plain key is `event.key` lower-cased, with `" "` as
-/// `"space"`. With a modifier held, the name is `ctrl+alt+shift+meta+` (only
-/// the modifiers held, in that order) and the key named from `event.code`
-/// (`Digit1` -> `1`, `Comma` -> `,`), as Option and Shift change
-/// `event.key`.
+/// default keys. Key names follow `crates/app/src/keys.rs`'s `key_name`: the
+/// modifiers held, in `ctrl+alt+shift+meta+` order, then the key lower-cased,
+/// the arrows as `arrowleft` and so on, the space bar as `space`.
 const DEFAULTS: &[(&str, &[&str])] = &[
     ("previous", &["arrowleft"]),
     ("next", &["arrowright"]),
@@ -96,11 +94,11 @@ const DEFAULTS: &[(&str, &[&str])] = &[
     ("clearall", &["c"]),
 ];
 
-/// macOS combinations owned by the app's menu (`app_menu::build` on top of
-/// `Menu::default`). The `Open Folder…`, `Undo`, `Redo` and `Select All`
-/// accelerators are deliberately absent: each is derived from its own
-/// action's keys, so it can never collide with another action, and once the
-/// action moves off a combination that combination is free again.
+/// macOS combinations refused as menu accelerators: settings, quit, hide,
+/// hide others, close, minimize, full screen, cut, copy and paste. The
+/// default keys of `open`, `undo`, `redo` and `selectAll` are deliberately
+/// absent: each is its own action's key, so once the action moves off a
+/// combination that combination is free again.
 const MACOS_MENU: &[&str] = &[
     "meta+,",
     "meta+q",
@@ -139,8 +137,8 @@ const MACOS_SYSTEM: &[&str] = &[
     "ctrl+arrowdown",
 ];
 
-/// Windows / Linux combinations owned by the app's menu; the keymap-derived
-/// accelerators are absent, as in `MACOS_MENU`.
+/// Windows / Linux combinations refused as menu accelerators; the actions'
+/// own default keys are absent, as in `MACOS_MENU`.
 const OTHER_MENU: &[&str] = &["ctrl+,", "ctrl+x", "ctrl+c", "ctrl+v", "ctrl+m", "alt+f4"];
 
 /// Windows / Linux combinations owned by the OS; every `meta+` name is too,
@@ -180,10 +178,10 @@ pub fn refusal(key: &str) -> Option<String> {
     forbidden(key, MACOS).map(|reason| format!("{key:?} {reason}"))
 }
 
-/// The muda accelerator string for a Handpic key name, or `None` when muda
-/// has no accelerator for it. A key held with no `ctrl`, `alt` or `meta` is
-/// `None` too: a modifier-less key equivalent would fire on every such key
-/// typed anywhere, text fields included, and double with the webview.
+/// The menu accelerator string for a Handpic key name (`Shift+Cmd+O` for
+/// `shift+meta+o`), or `None` when it has none. A key held with no `ctrl`,
+/// `alt` or `meta` is `None` too: a modifier-less key equivalent would fire
+/// on every such key typed anywhere, text fields included.
 pub fn accelerator(key: &str) -> Option<String> {
     let mut parts = key.split('+').peekable();
     let mut modifiers = Vec::new();
@@ -242,7 +240,7 @@ pub fn accelerator(key: &str) -> Option<String> {
     Some(modifiers.join("+"))
 }
 
-/// One action and the keys bound to it, as the `shortcuts` command returns.
+/// One action and the keys bound to it, as `Keymap::bindings` gives it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Binding {
     pub action: &'static str,
@@ -422,7 +420,7 @@ impl Keymap {
             .map(|b| b.action)
     }
 
-    /// The accelerator of `action`'s menu item: the first of its keys, in
+    /// The accelerator of `action`: the first of its keys, in
     /// stored order, that converts to one. `None` when no key converts, or
     /// for an unknown action.
     pub fn accelerator_for(&self, action: &str) -> Option<String> {

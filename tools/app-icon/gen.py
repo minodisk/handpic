@@ -24,7 +24,7 @@
 # gpt-image.
 #
 # `icon.ico` and `icon.icns` are written by hand rather than with Pillow's
-# writers, to keep the entry set and order of the files `tauri icon` made:
+# writers, to keep the committed files' entry set and order:
 # Pillow's ICNS writer would drop the legacy `il32` / `is32` entries, the only
 # native 16 px representation.
 

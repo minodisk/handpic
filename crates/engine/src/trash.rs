@@ -1,19 +1,16 @@
 //! Moving files of a folder to the OS trash, RAW first and its sidecars
 //! after. The grouping and the per-file loop are pure so they can be tested
-//! without touching the real Trash; only `trash_listed` and `redo_run` (for
-//! `commands::trash_files` and `commands::trash_rejected_redo`) supply the
-//! mover that calls into the `trash` crate.
+//! without touching the real Trash; only `trash_listed`, `redo_run` and `foldersidecars::delete_run`
+//! supply the mover that calls into the `trash` crate.
 //! Each run that moved something is recorded in `Runs`, and `restore` puts
-//! a recorded run back for `undo_run` (`commands::trash_rejected_undo`),
-//! again through closures so the tests never touch the real Trash. What an
-//! undo brought back is kept in `Runs` too, and `redo` moves exactly those
-//! files to the Trash again.
+//! a recorded run back for `undo_run`, again through closures so the tests
+//! never touch the real Trash. What an undo brought back is kept in `Runs`
+//! too, and `redo` moves exactly those files to the Trash again.
 //! Both a Move to Trash and `delete_for_good` group the files through
 //! `run_listed`, which keeps a `.xmp` shared by stem with a RAW that stays
 //! and moves one several moved RAWs share once, after all of them went.
 //! `delete_for_good` runs that with a remover instead of a mover, for
-//! `delete_listed` (`commands::delete_files`): nothing is recorded, as
-//! nothing can come back.
+//! `delete_listed`: nothing is recorded, as nothing can come back.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -45,8 +42,7 @@ pub struct Failure {
 pub struct Summary {
     pub moved: Vec<String>,
     pub failed: Vec<Failure>,
-    /// The recorded run `trash_rejected_undo` takes back, `None` when nothing
-    /// moved.
+    /// The recorded run `undo_run` takes back, `None` when nothing moved.
     pub run_id: Option<u64>,
 }
 
@@ -87,18 +83,18 @@ pub struct TrashRun {
     pub moved: Vec<Trashed>,
 }
 
-/// How many runs `Runs` keeps, the frontend's undo history limit.
+/// How many runs `Runs` keeps, as many as the app's undo history
+/// (`history.rs`'s `LIMIT`).
 pub const MAX_RUNS: usize = 100;
 
-/// The error `trash_rejected_undo` returns for a run `Runs` no longer holds.
+/// The error `undo_run` returns for a run `Runs` no longer holds.
 pub const RUN_GONE: &str = "this run can no longer be undone";
-/// The error `trash_rejected_redo` returns for an undone run `Runs` no longer
-/// holds.
+/// The error `redo_run` returns for an undone run `Runs` no longer holds.
 pub const UNDONE_GONE: &str = "this run can no longer be redone";
 /// The failure of a file redo finds gone from where the undo put it back.
 pub const GONE: &str = "no longer at its location";
 
-/// The recorded runs, the newest `MAX_RUNS`, managed as app state, and as
+/// The recorded runs, the newest `MAX_RUNS`, held by the app, and as
 /// many undone runs, each holding only the files its undo brought back. The
 /// ids come from a counter, so a forgotten run's id is never handed out
 /// again.
@@ -209,8 +205,8 @@ impl Runs {
     }
 }
 
-/// What `trash_rejected_undo` returns: the RAWs (or, for a run of
-/// `trash_files` in a JPEG folder, the JPEGs) that came back and every file,
+/// What `undo_run` returns: the RAWs (or, for a run of
+/// `trash_listed` in a JPEG folder, the JPEGs) that came back and every file,
 /// RAW, JPEG or sidecar, that did not, with the reason.
 #[derive(Debug, Default, Serialize)]
 pub struct Restored {
@@ -290,7 +286,7 @@ pub fn sidecars_of<'a>(
 }
 
 /// One group per path of `paths` that lives directly in `dir`, in their
-/// order, for `commands::trash_files`: a RAW with the `.xmp` and `.dop`
+/// order, for `trash_listed`: a RAW with the `.xmp` and `.dop`
 /// sidecars of `sidecars` (the listing of `dir`) that exist for it, whatever
 /// format is selected, and a JPEG alone, since nothing next to a JPEG is read
 /// or written. A path of another folder is returned as a `Failure` and not
@@ -387,8 +383,7 @@ pub fn run(
     (summary, moved)
 }
 
-/// The remover of `commands::delete_files`: the file is gone, not in the
-/// Trash.
+/// The remover of `delete_listed`: the file is gone, not in the Trash.
 pub fn remove_one(path: &Path) -> Result<Option<PathBuf>, String> {
     std::fs::remove_file(path)
         .map(|()| None)

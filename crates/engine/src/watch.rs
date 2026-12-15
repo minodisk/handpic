@@ -1,8 +1,8 @@
 //! Watching the open folder so files copied in or deleted outside the app
-//! show up without waiting for the window to regain focus.
+//! show up without a manual refresh.
 //!
 //! The events are only a trigger: what changed is always re-derived by the
-//! frontend's rescan (a fresh listing plus `scan_folder`), never read out of
+//! app's re-listing (a fresh listing and its scan), never read out of
 //! the event. A burst is collapsed into one `on_changed` call, made
 //! `DEBOUNCE` after the last event of the burst, or `MAX_WAIT` after its
 //! first event if it goes on that long; the next event starts a new burst.
@@ -32,8 +32,7 @@ const DEBOUNCE: Duration = Duration::from_millis(500);
 /// so the folder fills while the copy runs.
 const MAX_WAIT: Duration = Duration::from_secs(2);
 
-/// The folder currently watched and the watcher holding it. Managed state, one
-/// per app.
+/// The folder currently watched and the watcher holding it, one per app.
 pub struct Watch(Mutex<State>);
 
 struct State {
@@ -66,22 +65,20 @@ impl Watch {
 }
 
 /// Watch `dir` (the canonicalized path `notify` needs), replacing a watch on
-/// another folder and leaving one on the same folder alone. `owner` is
-/// what `on_changed` gets instead of `dir`: it is the caller's own
-/// string for the folder (what the frontend holds as `openDir`), which can
-/// differ from the canonicalized `dir` (a verbatim `\\?\` path on Windows, a
-/// resolved symlink on macOS) and would otherwise never match the frontend's
-/// comparison. Failing to watch (a network volume, say) is logged and
-/// ignored: the rescan on focus and `File > Reload Folder` is the fallback,
-/// and the folder must still open.
+/// another folder and leaving one on the same folder alone. `owner` is what
+/// `on_changed` gets instead of `dir`: it is the caller's own string for the
+/// folder, which can differ from the canonicalized `dir` (a verbatim `\\?\`
+/// path on Windows, a resolved symlink on macOS), so it can compare what it
+/// gets with the folder it has open. Failing to watch (a network volume, say)
+/// is logged and ignored: the tree menu's `Refresh` of the open folder is the
+/// fallback, and the folder must still open.
 ///
 /// `owner` is refreshed even on the "same folder" early return: the same
-/// canonical `dir` can be reopened under a different caller string (a
-/// trailing slash, `/tmp/x` vs `/private/tmp/x`, a stale recent-folders
-/// entry), and the watcher must keep passing on the *current* string rather
-/// than the one it started with. The refresh goes through a shared cell so
-/// it does not require dropping and re-creating the watcher (and, on
-/// Windows, the directory handle that would cost).
+/// canonical `dir` can be reopened under a different caller string (a trailing
+/// slash, `/tmp/x` vs `/private/tmp/x`), and the watcher must keep passing on
+/// the *current* string rather than the one it started with. The refresh goes
+/// through a shared cell so it does not require dropping and re-creating the
+/// watcher (and, on Windows, the directory handle that would cost).
 pub fn set(watch: &Watch, dir: &str, owner: &str) {
     let mut state = crate::index::lock(&watch.0);
     *crate::index::lock(&state.owner) = owner.to_string();

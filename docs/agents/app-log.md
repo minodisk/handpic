@@ -19,8 +19,7 @@ macro).
 
 - `logger.rs`'s `log_path` builds these: `~/Library/Logs/<identifier>` on
   macOS, `dirs::data_local_dir()/<identifier>/logs` elsewhere (on Linux that
-  honors `$XDG_DATA_HOME`), the shape of Tauri's `app_log_dir`, which the
-  earlier app used.
+  honors `$XDG_DATA_HOME`).
 - `--log <path>` names the file instead; every debug or hand-check run passes
   it (see `app.md`). A file that cannot be opened is reported once on
   stderr and the app runs with stderr only, which on a Windows release build

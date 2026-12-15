@@ -43,3 +43,37 @@
   with JavaScript's `toFixed` / `Math.round` (the meta pane's numbers, which a
   test name also mentions) and "the DOM's `detail`" in the delete dialog's
   rule.
+
+## Step 3
+
+- The two greps miss names that came with a reference here too. Listing every
+  backticked camelCase or snake_case word of `CLAUDE.md` that occurs nowhere
+  in `crates`, `tools` or the root scripts found `metaGroups`, `toggleZoom`,
+  `requestCrop` and `burstOf`; all are gone.
+- Corrected against the code rather than only reworded: `CLAUDE.md` said the
+  no-folder message had no drop clause, while `empty.rs`'s `OPEN_TEXT` starts
+  with "Drop a folder onto the window"; and the `Analysis` rows left to
+  "`metaGroups`' rows" are now named (the eye state with its openness, the
+  head pose), as `meta::analysis` lists them.
+- `CONTRIBUTING.md` says "the earlier app's releases (up to 1.10.0)" rather
+  than the plan's "the 1.x releases": `CHANGELOG.md` starts at 0.1.0.
+- `shared-crates.md` cited the remove-tauri plan at its path from before the
+  archive move; it now cites the `_archived/` one.
+- The removed frontend and its commands were also named without "Tauri" or a
+  `.ts` file (`style.css`, "the frontend", "the webview"), and fixing those
+  turned up more beside them: `.setup()` and the log plugin, managed state,
+  muda and `app_menu`, the `commands::*` names, `faces-progress` /
+  `sidecar-error` events, `File > Reload Folder`. Listing every backticked
+  name in the `crates` comments that occurs in no code line found the ones no
+  grep word covers.
+- Two comments were wrong for this app, not only worded for the old one: a
+  failed folder watch has no rescan on focus and no `File` menu to fall back
+  on (the tree menu's `Refresh` re-lists the open folder), and the panic hook
+  is installed in `main`, right after the logger.
+
+## Deferred issues (todo candidates)
+
+- `Keymap::accelerator_for` and `accelerator` in
+  `crates/engine/src/shortcuts.rs` have no caller outside that file's tests:
+  the app has no menu bar. Decide whether to delete them with their tests.
+  Basis: rewriting their comments in Step 3.

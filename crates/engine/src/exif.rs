@@ -14,8 +14,7 @@ pub struct Labeled {
 
 /// The shooting settings of one file, formatted for display. Fields the file
 /// does not carry are `None`. The Maker note fields are left out of the JSON
-/// when `None`: the folder listing sends one per file and the frontend never
-/// reads them off it.
+/// when `None`.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
 pub struct Exif {
     pub camera: Option<String>,
@@ -349,7 +348,7 @@ pub fn exif(shot: &Shot) -> Exif {
 }
 
 /// The metadata shown in the right pane: the file name plus the shooting
-/// settings, already formatted for display so the frontend only lays them out.
+/// settings, already formatted for display so the pane only lays them out.
 /// Fields the file does not carry are `None` and are left out of the pane.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Metadata {

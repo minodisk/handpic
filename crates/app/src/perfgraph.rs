@@ -24,8 +24,8 @@ pub const HEIGHT: f32 = 120.;
 const HEADER: f32 = 16.;
 const SWATCH: f32 = 14.;
 const TEXT_SIZE: f32 = 11.;
-/// `style.css`'s `--card` at 0.85 alpha, `--border`, `--muted-foreground`
-/// and the `--chart-*` tokens.
+/// The Neutral dark theme's card at 0.85 alpha, border and muted foreground,
+/// then the CPU lines' blue, the disk lines' green and the latency bars' red.
 const BACKGROUND: u32 = 0x171717d9;
 const BORDER: u32 = 0xffffff1a;
 const MUTED: u32 = 0xa1a1a1;
