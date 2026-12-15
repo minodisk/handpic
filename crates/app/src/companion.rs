@@ -1,5 +1,5 @@
-//! The answering side of the MCP companion, a port of `companion.ts` over a
-//! snapshot of the view, extended with the app's own tools: the
+//! The answering side of the MCP companion over a snapshot of the view,
+//! with tools for the app's own features: the
 //! moves, Select All, Reject Rest, undo and redo, each the `Key` its keymap
 //! action runs, and the sort, the filter, the panes and the overlays, each
 //! set to a given state rather than toggled, and the folder tree's opens,
@@ -79,14 +79,14 @@ use crate::{
     viewonly, wrap,
 };
 
-/// The Tauri app's features Handpic does not have yet, each with its
-/// tool, which refuses with `not_in_app` (D6).
+/// The features Handpic does not have yet whose tools are kept, each
+/// refusing with `not_in_app` (D6).
 const FILE_RENAME: &str = "file rename";
 /// The tools whose whole call is a feature not in the app yet.
 const UNPORTED_TOOLS: [(&str, &str); 1] = [("rename_file", FILE_RENAME)];
 const CLEAR_RUNNING: &str = "a Clear Cache is under way in Handpic; try again once it ends";
 const NOTHING_SHOWN: &str = "no photo is shown in Handpic";
-/// `viewonly.ts`'s `VIEW_ONLY_REFUSAL`.
+/// The refusal of a culling tool in a view-only folder.
 const VIEW_ONLY_REFUSAL: &str = "culling does not apply to a JPEG folder";
 
 /// The one refusal of a feature the app does not have yet.
@@ -1414,7 +1414,7 @@ fn cancel_operation(view: &View) -> Result<Action, String> {
     }
 }
 
-/// `companion.ts`'s `burstOf`: the current file's burst in capture order,
+/// The current file's burst in capture order,
 /// positions 1-based; empty when the file is a burst of its own. A frame the
 /// filter hides is listed with `visible: false`. Each frame carries its
 /// `eye_sharpness` (the stored `full_eye_sharp`) and its `rank` by
@@ -2350,7 +2350,7 @@ fn given(args: &Value) -> Result<Given, String> {
     })
 }
 
-/// `companion.ts`'s `setJudgment`: the given fields over each photo's own
+/// `set_judgment`: the given fields over each photo's own
 /// state, on the given paths or else the selection's targets, as a
 /// judgment key's. Only the photos it
 /// changes go into `changes`, each with its label known as a key's store

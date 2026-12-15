@@ -9,8 +9,7 @@ pub const SCAN_FOCUS_DELAY: Duration = Duration::from_millis(100);
 /// files the user is looking at before the rest of the folder: the current
 /// file first, then the files of the strip's range `[first, last]` nearest to
 /// it first, the earlier side before the later at the same distance. The
-/// range caps the list; the current file leads it even when it is outside. A
-/// port of the Tauri frontend's `scanFocusPaths`.
+/// range caps the list; the current file leads it even when it is outside.
 pub fn scan_focus_paths<T: Clone>(
     files: &[T],
     current: usize,

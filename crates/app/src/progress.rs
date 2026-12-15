@@ -1,7 +1,7 @@
 //! The status row's task indicators: every running task in a fixed kind
 //! order (`tasks`), the slot each kind's indicator takes (`slots`), how
-//! full a counted one's circle is, a port of `progress.ts`'s
-//! `progressWidth`, and the task popover's model: its open state (`Popover`),
+//! full a counted one's circle is (`fraction`), and the task popover's
+//! model: its open state (`Popover`),
 //! a finished task lingering in its list (`Ended`) and the failure lines with
 //! the source a dismiss clears (`failures`).
 

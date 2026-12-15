@@ -1,6 +1,6 @@
 //! One file's judgment as the view keeps it: the stars, the pick / reject
-//! flag and the color label; what a judgment key makes of it, a port of the
-//! Tauri `judge` and `advance.ts`; and `store`, the row-then-writer order the
+//! flag and the color label; what a judgment key makes of it and whether it
+//! advances; and `store`, the row-then-writer order the
 //! key's background task follows.
 
 use std::{
@@ -143,8 +143,8 @@ pub fn advances_after(cmd: Command) -> bool {
     )
 }
 
-/// Whether a judgment key moves on to the next file, as `advance.ts`'s
-/// `shouldAdvance`: one file addressed (changed or already holding the
+/// Whether a judgment key moves on to the next file: one file addressed
+/// (changed or already holding the
 /// value), Auto-advance on, an advancing command, and the judged file still
 /// current (a file the judgment filtered out already moved the cursor).
 pub fn should_advance(
@@ -156,8 +156,8 @@ pub fn should_advance(
     targets == 1 && auto_advance && advances_after(cmd) && still_current
 }
 
-/// The `ratings` row, then the writer, as the Tauri `set_rating` orders
-/// them, so a crash between the two leaves the row dirty for the next open.
+/// The `ratings` row, then the writer, in that order, so a crash between
+/// the two leaves the row dirty for the next open.
 #[allow(clippy::too_many_arguments)]
 pub fn store(
     index: &Arc<Mutex<Index>>,
@@ -493,8 +493,7 @@ mod tests {
         }
     }
 
-    // `advance.test.ts`'s `shouldAdvance` cases; Compare is not in the
-    // app.
+    // `should_advance`; there is no Compare in the app.
 
     #[test]
     fn should_advance_when_the_file_already_holds_the_value() {

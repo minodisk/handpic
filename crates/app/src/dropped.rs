@@ -1,6 +1,5 @@
-//! A folder dropped onto the window, a port of the Tauri `tauri://drag-drop`
-//! listener and `dropped_dir`: one path is taken, a directory as is and a
-//! file by its parent.
+//! A folder dropped onto the window: one path is taken, a directory as is
+//! and a file by its parent.
 
 use std::path::{Path, PathBuf};
 

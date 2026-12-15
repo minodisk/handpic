@@ -79,7 +79,7 @@ value, or a value given through `--import-settings`, with no Tauri
 
 ## Steps
 
-- [ ] Step 1: Rewrite the comments and test names in `crates/app/src` (and
+- [x] Step 1: Rewrite the comments and test names in `crates/app/src` (and
       one engine comment)
   - Done when:
     - `git grep -il tauri -- crates` lists only `crates/app/Cargo.lock`,
@@ -306,3 +306,5 @@ value, or a value given through `--import-settings`, with no Tauri
   already states one.
 
 ## Progress
+
+- (2026-12-16) Step 1 complete

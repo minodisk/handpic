@@ -12,8 +12,8 @@ use crate::datadir::IDENTIFIER;
 
 pub const LOG_FILE: &str = "Handpic.log";
 
-/// The Tauri app's `max_file_size`: the next write that would pass it starts
-/// the file anew, as its `RotationStrategy::KeepOne` did.
+/// The log file's size limit: the next write that would pass it starts the
+/// file anew, no earlier file kept.
 pub const MAX_FILE_SIZE: u64 = 1_000_000;
 
 /// Writes `[target][LEVEL] message` lines to stderr, so the engine's
@@ -121,7 +121,7 @@ pub fn install(flag: Option<PathBuf>) {
 }
 
 /// The log file: `flag` when given, else `Handpic.log` in the
-/// `<IDENTIFIER>` folder in the shape of the `app_log_dir` the Tauri app used
+/// `<IDENTIFIER>` folder's log location
 /// (`<base>/<id>` on macOS, `base` being `~/Library/Logs`; `<base>/<id>/logs`
 /// elsewhere, `base` being the local data dir); `None` when neither is known.
 pub fn log_path(flag: Option<PathBuf>, base: Option<&Path>) -> Option<PathBuf> {
@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn the_default_is_the_identifier_folder_in_the_tauri_log_dir_shape() {
+    fn the_default_is_the_identifier_folders_log_location() {
         let dir = Path::new("C:/d").join("dev.minodisk.handpic");
         let dir = if cfg!(target_os = "macos") {
             dir

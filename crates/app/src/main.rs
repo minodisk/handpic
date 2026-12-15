@@ -434,8 +434,7 @@ struct RestartNotice;
 
 struct Handpic {
     focus: FocusHandle,
-    /// The listing in natural order, narrowed by `--size` / `--max`: the
-    /// Tauri `allFiles`.
+    /// The listing in natural order, narrowed by `--size` / `--max`.
     all: Vec<String>,
     /// `all` in the order in force, narrowed by the filter: what the pager,
     /// the strip and the pane index into; only the open and `refilter`
@@ -513,7 +512,7 @@ struct Handpic {
     /// Bumped by every open, without a lock: a listing or a reveal of an
     /// earlier open is dropped.
     opens: Arc<AtomicU64>,
-    /// Bumped by every drop, a port of `dropCounter`: a drop whose path
+    /// Bumped by every drop: a drop whose path
     /// resolves after a later drop opens nothing.
     drops: u64,
     /// Taken by a listing's background task around "the counter still equals
@@ -1658,8 +1657,8 @@ impl Handpic {
         );
     }
 
-    /// A right-click on the strip at `at`, `x` from its left edge, as the
-    /// Tauri strip's `contextmenu` handler: a cell outside the selection
+    /// A right-click on the strip at `at`, `x` from its left edge: a cell
+    /// outside the selection
     /// becomes the selection alone, one inside keeps it, the focus moves to
     /// the cell, and the menu opens on the selection's targets. The strip's
     /// empty area opens nothing.
@@ -1975,7 +1974,7 @@ impl Handpic {
     /// a canceled scan left, or open the folder asked for meanwhile.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the Tauri `trashed`'s parameters"
+        reason = "a run's folders, mode, kind, owner, redo and result"
     )]
     fn trashed(
         &mut self,
@@ -2379,8 +2378,8 @@ impl Handpic {
     }
 
     /// The menu's `Expand All`: expand `path` and every subfolder under it,
-    /// listing each as `Space` on a collapsed row does, one listing at a time, as
-    /// `folders.ts`'s `expandAll`. A branch stops once a folder on its chain
+    /// listing each as `Space` on a collapsed row does, one listing at a
+    /// time. A branch stops once a folder on its chain
     /// was collapsed or dropped meanwhile; a folder that fails to list is
     /// marked and reported and the rest go on; a link is not descended into,
     /// since it can loop back on an ancestor.
@@ -2450,11 +2449,11 @@ impl Handpic {
         cx.notify();
     }
 
-    /// A key while the tree has the keyboard, as `folders.ts`'s `keydown`:
+    /// A key while the tree has the keyboard:
     /// `escape` hands the keys back, up / down and `home` / `end` move the
     /// cursor, `space` toggles its row and `enter` opens it, and a printable
     /// key without Ctrl / Alt / Meta is type-ahead. Left / right are not taken
-    /// (unlike `folders.ts`), so the strip's previous / next run. False when
+    /// (they are not tree keys), so the strip's previous / next run. False when
     /// the tree did not consume the key.
     fn tree_key_down(&mut self, keystroke: &Keystroke, name: &str, cx: &mut Context<Self>) -> bool {
         let step = match name {
@@ -2644,8 +2643,8 @@ impl Handpic {
 
     /// Expand and list the chain from the root holding `path` (a root added
     /// for a folder none holds) down to it, respelling the chain from the
-    /// listings, then highlight it and scroll it into view, as `folders.ts`'s
-    /// `reveal`; the chain's end is left collapsed and unlisted when a row
+    /// listings, then highlight it and scroll it into view; the chain's end
+    /// is left collapsed and unlisted when a row
     /// click collapsed it (`reveal_collapsed`). A later open owns the tree:
     /// this one stops at its next step.
     fn reveal(&mut self, path: String, cx: &mut Context<Self>) {
@@ -3174,7 +3173,7 @@ impl Handpic {
     /// `format` at once; off the main thread, one switch at a time, the
     /// judgments queued before it reach the writer and `sidecar::switch_to`
     /// drains, persists and resets the index; then the open folder is listed
-    /// again, its histories cleared as the Tauri reopen clears them.
+    /// again, its histories cleared as a reopen clears them.
     fn switch_format(&mut self, format: SidecarFormat, cx: &mut Context<Self>) {
         if format == self.settings.format {
             return;
@@ -3235,7 +3234,7 @@ impl Handpic {
 
     /// Runs `job` off the main thread, one at a time with the other sidecar
     /// switches; when it did its switch (`Ok(true)`) the open folder is
-    /// listed again, its histories cleared as the Tauri reopen clears them.
+    /// listed again, its histories cleared as a reopen clears them.
     /// A failure goes to the settings' status line, with no re-listing.
     fn reset_sidecars(
         &mut self,
@@ -3437,7 +3436,7 @@ impl Handpic {
 
     /// Open the settings modal, from `OPEN_KEY` or the title bar's button.
     /// Not while the settings, a trash, folder-operation or cache dialog is
-    /// open, nor while a folder flow is under way, as in the Tauri app: the
+    /// open, nor while a folder flow is under way: the
     /// dialog would open over the settings and the run would read a format
     /// changed meanwhile. The title bar's gear stays pressable under a
     /// dialog, so this is what keeps it from opening them there.
@@ -3800,7 +3799,7 @@ impl Handpic {
     }
 
     /// Rebuild `files` from `all` in the order in force, narrowed by the
-    /// filter, as the Tauri `refilter`, landing on `anchor_after_filter`'s
+    /// filter, landing on `anchor_after_filter`'s
     /// file. `keep_scroll` keeps the same files in view; otherwise the
     /// current file is scrolled into view. `previous`, the list shown before
     /// a re-listing, rebuilds even an unchanged list, and its caller reads
@@ -4124,8 +4123,7 @@ impl Handpic {
         };
         let action = self.bindings.action_for(&name);
         log::debug!("key: {name} action={action:?}");
-        // Any key closes the right-click menu; only `escape` stops there, as
-        // in the Tauri app's keydown handler.
+        // Any key closes the right-click menu; only `escape` stops there.
         if self.context.take().is_some() {
             window.focus(&self.focus, cx);
             cx.notify();
@@ -4144,7 +4142,7 @@ impl Handpic {
             ("home", _) => self.perform(companion::Key::First, cx),
             ("end", _) => self.perform(companion::Key::Last, cx),
             ("q", _) => self.quit(cx),
-            // Not while a folder flow is under way, as in the Tauri app: the
+            // Not while a folder flow is under way: the
             // dialog would open over the settings and the run would read a
             // format changed meanwhile.
             (name, _) if name == settingsmodal::OPEN_KEY => self.open_settings(window, cx),
@@ -4527,7 +4525,7 @@ impl Handpic {
         }
     }
 
-    /// The Tauri `moveBurst` / `moveBurstFrame`: `step` over the shown
+    /// The burst moves: `step` over the shown
     /// files' burst ids, a file not grouped yet its own id.
     fn move_burst(
         &mut self,
@@ -4793,7 +4791,7 @@ impl Handpic {
         cx.notify();
     }
 
-    /// A press on a cell, as `main.ts`'s strip click handler: a toggle only
+    /// A press on a cell: a toggle only
     /// changes the selection; a range or a plain click also moves the focus
     /// to the clicked file. A plain press inside a multi-selection keeps it
     /// for a drag, until `strip_released`.
@@ -4837,7 +4835,7 @@ impl Handpic {
         entries
     }
 
-    /// A vertical wheel scrolls the strip sideways too, as the Tauri strip's.
+    /// A vertical wheel scrolls the strip sideways too.
     fn strip_scrolled(&mut self, e: &ScrollEvent, window: &Window, cx: &mut Context<Self>) {
         let delta = e.delta.pixel_delta(window.line_height());
         let delta = if delta.x != px(0.) { delta.x } else { delta.y };
@@ -4907,8 +4905,7 @@ impl Handpic {
         }
     }
 
-    /// Take the current file from the ring, then point the ring at it, as
-    /// `show()` in `main.ts`.
+    /// Take the current file from the ring, then point the ring at it.
     fn take_held(&mut self, cx: &mut Context<Self>) -> Option<Held> {
         let path = self.current_path()?;
         let index = self.pager.current();
@@ -6631,12 +6628,12 @@ impl Handpic {
 
     /// The open right-click menu at the pointer, drawn after the rest of the
     /// window and over it; `anchored`'s default fit flips it to the
-    /// pointer's other side near an edge, as the Tauri `menuPosition`.
+    /// pointer's other side near an edge.
     fn context_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let open = self.context.as_ref()?;
         let view = cx.entity().downgrade();
         // A press on the menu is one outside the tree, also where the menu is
-        // drawn over the pane, as a Tauri menu button takes the focus. Tested
+        // drawn over the pane, so the tree hands the keys back. Tested
         // by its bounds in the capture phase, since the menu occludes every
         // hitbox under it, its wrapper's too.
         let hand_back = canvas(
@@ -7514,7 +7511,7 @@ fn trash_dialog(
 }
 
 /// The settings' `Clear Cache` confirmation, inside `modal`'s shell: the
-/// title, the Tauri message, and `Clear` and Cancel on the focus handles
+/// title, its message, and `Clear` and Cancel on the focus handles
 /// `buttons` holds. Its keys reach `clear_key_down` before the focused
 /// button sees them, so Escape cancels it and not the settings under it.
 fn cache_dialog(dialog: Dialog, this: &WeakEntity<Handpic>, buttons: &[FocusHandle; 2]) -> Dialog {
@@ -7628,7 +7625,7 @@ fn strip_handle(cx: &Context<Handpic>) -> ResizeHandle<StripDrag, StripDrag> {
         )
 }
 
-/// The Tauri `body.dragging #main` outline, laid over the main area while an
+/// The drag outline, laid over the main area while an
 /// OS file drag is over the window. Its own `drag_over` gives it the hitbox
 /// the window group's style is applied through.
 fn drop_outline(ring: Hsla) -> impl IntoElement {
@@ -8018,8 +8015,7 @@ const NO_TASKS_TEXT: &str = "Nothing running";
 /// 16 px rem) and its horizontal padding (0.5 rem).
 const MENU_ROW: f32 = 26.;
 const MENU_PAD: f32 = 8.;
-/// Every mark's icon size, on the strip and in the menus, as the Tauri
-/// `.face`.
+/// Every mark's icon size, on the strip and in the menus.
 const MARK_ICON: f32 = 12.;
 /// The pick or reject dot's diameter, on the strip and in the menus.
 const MARK_DOT: f32 = 7.;
@@ -8301,7 +8297,7 @@ fn paint_burst_badge(
 }
 
 /// The star icons right-aligned at the image box's top-right and the pick
-/// or reject dot at its top-left, as the Tauri cell's badges, each over its
+/// or reject dot at its top-left, each over its
 /// one dark copy.
 fn paint_marks(marks: &Marks, image_box: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
     let inset = px(2.);
@@ -8395,7 +8391,7 @@ fn fit_in(source: (u32, u32), bounds: Bounds<Pixels>) -> Bounds<Pixels> {
 }
 
 /// The writer and the read-only connection, and the file they opened; the
-/// writer stands in for a reader that does not open, as in the Tauri app.
+/// writer stands in for a reader that does not open.
 type Indexes = (Arc<Mutex<Index>>, Arc<Mutex<Index>>, PathBuf);
 
 fn open_index(flag: Option<PathBuf>) -> Result<Indexes, String> {

@@ -1,4 +1,4 @@
-//! The strip's multi-selection, a port of `selection.ts`: which files a
+//! The strip's multi-selection: which files a
 //! judgment applies to. Keyed by listed path, because `refilter` rebuilds
 //! `files`; the focused file (`files[focused]`) is always a member.
 

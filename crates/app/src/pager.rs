@@ -109,11 +109,11 @@ pub enum Finished {
     Dropped,
 }
 
-/// The status bar's `n / shown`: the current file over the shown list, as the
-/// Tauri `positionEl`, so a refilter that hides the file on screen moves it at
-/// once. `listed`, the whole listing while a filter is active, follows in
-/// parentheses, and ` · K selected` while more than one file is selected, as
-/// the Tauri `renderMeta`. Nothing while no file is shown.
+/// The status bar's `n / shown`: the current file over the shown list, so a
+/// refilter that hides the file on screen moves it at once. `listed`, the
+/// whole listing while a filter is active, follows in parentheses, and
+/// ` · K selected` while more than one file is selected. Nothing while no
+/// file is shown.
 pub fn position(
     current: usize,
     shown: usize,

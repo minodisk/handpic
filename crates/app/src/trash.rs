@@ -1,8 +1,8 @@
 //! The strip's `Move to Trash…` and `Delete Permanently…`, kept pure: the
 //! confirmation dialog's text and flow, which keys and clicks it takes, and
 //! what the pane says during the run and once it comes back, and what an
-//! undo of a run brings back into the open folder. A port of the Tauri app's
-//! `trash.ts`; the window draws the dialog and runs the engine's
+//! undo of a run brings back into the open folder; the window draws the
+//! dialog and runs the engine's
 //! `trash::trash_listed`, `trash::delete_listed`, `trash::undo_run` or
 //! `trash::redo_run`.
 
@@ -539,7 +539,6 @@ mod tests {
         );
     }
 
-    /// `trash.test.ts`'s `sidecar runs` cases.
     #[test]
     fn trashed_status_counts_the_sidecars_moved() {
         assert_eq!(

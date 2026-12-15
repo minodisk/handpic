@@ -1,6 +1,6 @@
 //! An operation pressed while the open folder is listed or scanned waits for
-//! that scan's end instead of being refused. A port of the Tauri app's
-//! `idle.ts`: one slot, a later request replacing (and so canceling) the held
+//! that scan's end instead of being refused: one slot, a later request
+//! replacing (and so canceling) the held
 //! operation, `drain` at the scan's end, and an in-flight count while one
 //! runs.
 
@@ -51,7 +51,7 @@ impl<T> IdleGate<T> {
         self.held.as_ref().map(|(label, op)| (*label, op))
     }
 
-    /// A count rather than a flag, as in `idle.ts`: two operations can
+    /// A count rather than a flag: two operations can
     /// overlap, and the first to settle must not clear the other's.
     pub fn enter_in_flight(&mut self) {
         self.in_flight += 1;
@@ -134,8 +134,8 @@ mod tests {
         assert_eq!(gate.waiting(), None);
     }
 
-    /// `idle.test.ts`'s "a held operation replaced by a later request fires
-    /// its cancel once": the view's `gate_request` discards first, so a held
+    /// A held operation replaced by a later request fires its cancel once:
+    /// the view's `gate_request` discards first, so a held
     /// rename replaced by a later request is handed back once, to clear its
     /// pending name and say it was canceled.
     #[test]
@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(gate.discard(), None);
     }
 
-    /// `idle.test.ts`'s "drain runs without firing cancel": a drained rename
+    /// A drain runs without firing the cancel: a drained rename
     /// is not handed back to a later discard (a folder switch).
     #[test]
     fn a_drained_rename_is_not_handed_back_to_a_later_discard() {

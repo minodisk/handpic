@@ -1,7 +1,6 @@
-//! The filter menu's per-folder EXIF groups, a port of `exif.ts` and
-//! `main.ts`'s `rebuildExifMenu`: each group's key of one file (the label to
-//! show and match, the order to sort by), the focal length bucketed into a
-//! range, and the folder's labels per group in display order.
+//! The filter menu's per-folder EXIF groups: each group's key of one file
+//! (the label to show and match, the order to sort by), the focal length
+//! bucketed into a range, and the folder's labels per group in display order.
 
 use std::cmp::Ordering;
 
@@ -194,8 +193,7 @@ fn text_key(text: &str) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
 
 #[cfg(test)]
 mod tests {
-    //! `exif.test.ts`, then the group build `rebuildExifMenu` does, which has
-    //! no Tauri test.
+    //! Each group's key of one file, then the folder's labels per group.
 
     use super::*;
     use handpic_engine::exif::Labeled;

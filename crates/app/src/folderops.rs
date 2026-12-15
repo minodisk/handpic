@@ -608,9 +608,8 @@ impl Handpic {
     }
 
     /// A run of sidecars to the Trash, or its redo, came back: when it moved
-    /// something out of the open folder, the strip's judgments go, as
-    /// `clearShownJudgments` drops them, and the re-listing reads the
-    /// cleared rows back.
+    /// something out of the open folder, the strip's judgments go, and the
+    /// re-listing reads the cleared rows back.
     pub(crate) fn sidecars_trashed(&mut self, dirs: &[String], summary: &TrashSummary) {
         let opens = self
             .dir
@@ -1368,8 +1367,8 @@ impl Handpic {
     }
 
     /// The folder `path` (the tree's spelling) is now `new_path`, its
-    /// canonical path going from `canonical.0` to `canonical.1`, as
-    /// `main.ts`'s `folderRenamed`: the tree renames the node in place with
+    /// canonical path going from `canonical.0` to `canonical.1`: the tree
+    /// renames the node in place with
     /// its state, its open row and cursor follow, the trash runs of both
     /// histories follow (the engine's recorded runs already did), and the
     /// tree's watched set is handed over afresh. When the open folder is the
@@ -1719,8 +1718,7 @@ fn folder_dialog(
         )
 }
 
-/// The tree's inline rename, a port of `folders.ts`'s editor and
-/// `main.ts`'s `renameFolder` / `holdRename`.
+/// The tree's inline rename: its editor, the rename and its hold.
 impl Handpic {
     /// A folder rename in flight moves the open folder: it is the renamed
     /// folder or under it. The open folder is tested by the tree's spelling
@@ -1930,8 +1928,7 @@ impl Handpic {
 
     /// A lost focus ends the edit by `InlineRename::implicit` (`commit`), but
     /// does nothing while the window is inactive: the edit waits for the
-    /// window to come back, as the Tauri editor's blur checks
-    /// `document.hasFocus()`.
+    /// window to come back.
     fn rename_event_blur(&mut self, commit: bool, window: &mut Window, cx: &mut Context<Self>) {
         if !window.is_window_active() {
             return;

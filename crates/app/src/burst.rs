@@ -1,6 +1,6 @@
-//! Burst grouping, a port of `burst.ts`: consecutive frames whose capture
-//! times lie within a gap of each other. An impossible date (a month 00, a
-//! day 32) is no capture time here, where `Date.UTC` rolls it over.
+//! Burst grouping: consecutive frames whose capture times lie within a gap
+//! of each other. An impossible date (a month 00, a day 32) is no capture
+//! time here, not rolled over into a valid one.
 
 use std::collections::{HashMap, HashSet};
 
@@ -253,7 +253,7 @@ pub fn reject_rest(
         .collect()
 }
 
-/// `burst.test.ts`.
+/// The grouping, the bands, the badges and the moves.
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
@@ -394,7 +394,7 @@ mod tests {
         );
     }
 
-    /// Not in `burst.test.ts`: the deliberate difference from `Date.UTC`.
+    /// An impossible date is not rolled over into a valid one.
     #[test]
     fn an_impossible_date_is_no_capture_time() {
         let got = grouped(

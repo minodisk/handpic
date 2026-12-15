@@ -1,4 +1,4 @@
-//! The performance overlay's data, a port of `perf.ts`: the CPU and disk
+//! The performance overlay's data: the CPU and disk
 //! samples and the per-switch preview latencies of the last `WINDOW`, each
 //! stamped on the main thread's clock. No GPUI types, so `perfgraph.rs` draws
 //! `view()`'s output.

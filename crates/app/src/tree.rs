@@ -1,7 +1,7 @@
 //! The folder tree's state, kept pure: which folders are known, listed and
 //! expanded, the path spelling its nodes are keyed by, and where its keyboard
-//! moves the cursor. A port of the Tauri app's `tree.ts` less the
-//! multi-folder selection; the window draws `rows` and fills the tree from
+//! moves the cursor, with no multi-folder selection; the window draws `rows`
+//! and fills the tree from
 //! `handpic_engine::folders`.
 
 use std::{
@@ -376,8 +376,7 @@ impl Tree {
     /// child or node already under `new_path` is dropped only where the old
     /// folder is there to take its place: a parent re-listed before the
     /// rename arrived keeps its child at `new_path`, and a node at `new_path`
-    /// stays when no node at `old_path` moves onto it. `tree.ts`'s
-    /// `renameFolder`.
+    /// stays when no node at `old_path` moves onto it.
     pub fn rename_folder(
         &mut self,
         old_path: &str,
@@ -483,8 +482,8 @@ pub enum TreeCommand {
 
 /// What `Space` / `Enter` do on the cursor row, or `None` when the key does
 /// nothing there (or the cursor is not among the drawn rows). `Space` toggles
-/// an expandable row. Unlike `tree.ts`, Left / Right are not tree keys: they
-/// page the strip while the tree has the keyboard.
+/// an expandable row. Left / Right are not tree keys: they page the strip
+/// while the tree has the keyboard.
 pub fn tree_key(rows: &[Row], cursor: Option<&str>, key: TreeKey) -> Option<TreeCommand> {
     let row = rows.iter().find(|row| Some(row.path.as_str()) == cursor)?;
     match key {
@@ -711,8 +710,7 @@ pub fn rebase(path: &str, old_dir: &str, new_dir: &str, ignore_case: bool) -> Op
     Some(rebased)
 }
 
-/// Ported from `tree.test.ts`. Left out: the multi-folder selection
-/// (`clickSelect`, `pruneSelection`).
+/// The tree's state, rows and keys; the tree has no multi-folder selection.
 #[cfg(test)]
 mod tests {
     use super::*;

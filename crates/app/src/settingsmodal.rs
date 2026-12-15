@@ -1,5 +1,5 @@
 //! The settings modal's pure model: its open state and the shortcut row
-//! waiting for a key, the key rule of `modal.ts`'s `SettingsModal`, the
+//! waiting for a key, its key rule, the
 //! pages' order and titles, and the Keyboard Shortcuts page's edits of the
 //! keymap.
 
@@ -17,8 +17,7 @@ use crate::{
     theme::{self, Mode},
 };
 
-/// The key that opens the modal, the Tauri app menu's `Settings…`
-/// accelerator, which the keymap refuses to bind.
+/// The key that opens the modal, which the keymap refuses to bind.
 pub const OPEN_KEY: &str = if cfg!(target_os = "macos") {
     "meta+,"
 } else {
@@ -28,7 +27,7 @@ pub const OPEN_KEY: &str = if cfg!(target_os = "macos") {
 /// The title bar button's tooltip: the action and the key that opens it.
 pub const OPEN_TIP: (&str, &str) = ("Settings", OPEN_KEY);
 
-/// The Sidecar tab's choices, in the Tauri order.
+/// The Sidecar tab's choices, in their order.
 pub const FORMATS: [(SidecarFormat, &str); 3] = [
     (SidecarFormat::Xmp, "Lightroom (.xmp)"),
     (SidecarFormat::Dop, "PhotoLab (.dop)"),
@@ -46,13 +45,13 @@ pub fn writes_xmp(format: SidecarFormat) -> bool {
     format.kinds().contains(&SidecarFormat::Xmp)
 }
 
-/// The Tauri paragraph over the label name fields.
+/// The paragraph over the label name fields.
 pub const LABEL_NAMES_NOTE: &str = "The xmp:Label written for each color. These must match the names \
      in Lightroom's color label set. Either edit them here to match your set (Reset fills in \
      Lightroom's default set for the language chosen below), or change your set to these names in \
      Lightroom Classic under Metadata > Color Label Set > Edit.";
 
-/// The five name fields' colors, in the Tauri order.
+/// The five name fields' colors, in their order.
 pub const LABEL_COLORS: [&str; 5] = ["Red", "Yellow", "Green", "Blue", "Purple"];
 
 /// `names` in `LABEL_COLORS` order, as the fields show them.
@@ -127,12 +126,12 @@ pub fn theme_change(
     })
 }
 
-/// The Tauri paragraph at the top of the Import tab.
+/// The paragraph at the top of the Import tab.
 pub const IMPORT_NOTE: &str = "Import\u{2026} in the folder tree copies the photos of a folder, \
      such as a memory card, into one folder per capture date under the destination root.";
 
-/// The folder pattern's specifiers, `importsettings.ts`'s
-/// `IMPORT_SPECIFIERS`: the specifier, its meaning and its text for 24
+/// The folder pattern's specifiers: the specifier, its meaning and its text
+/// for 24
 /// October 2026.
 pub const IMPORT_SPECIFIERS: [(&str, &str, &str); 11] = [
     ("%Y", "Year", "2026"),
@@ -151,8 +150,7 @@ pub const IMPORT_SPECIFIERS: [(&str, &str, &str); 11] = [
 /// The patterns offered as buttons, the default first.
 pub const IMPORT_PATTERN_EXAMPLES: [&str; 4] = ["%Y/%F", "%F", "%Y/%m/%d", "%Y/%m"];
 
-/// Shown under the root while no destination root is set,
-/// `importsettings.ts`'s `rootNote`.
+/// Shown under the root while no destination root is set.
 pub fn root_note(root: &str) -> Option<&'static str> {
     root.is_empty()
         .then_some("Choose the folder imports are copied into.")
@@ -328,7 +326,7 @@ pub fn unassigned(keys: &[String]) -> Option<&'static str> {
     keys.is_empty().then_some(UNASSIGNED)
 }
 
-/// A shortcut row's label, `settings.ts`'s `shortcutLabels`, else the
+/// A shortcut row's label, else the
 /// action's own name.
 pub fn shortcut_label(action: &'static str) -> &'static str {
     match action {
@@ -451,7 +449,7 @@ fn known_group(action: &str) -> Option<ShortcutGroup> {
 }
 
 /// A key as the keymap spells it in running text, such as the empty state's
-/// "Or press …" sentence, `keys.ts`'s `displayKey`. The Keyboard Shortcuts
+/// "Or press …" sentence. The Keyboard Shortcuts
 /// chips use `Kbd::format` instead.
 pub fn display_key(key: &str) -> &str {
     if key == "space" { "Space" } else { key }
@@ -469,8 +467,7 @@ pub enum Tab {
     Updates,
 }
 
-/// The pages in the Tauri order, less the Debug one, then the app's
-/// own Appearance and Updates.
+/// The pages in the sidebar's order.
 pub const TABS: [Tab; 8] = [
     Tab::Sidecar,
     Tab::Culling,
@@ -703,7 +700,7 @@ mod tests {
     }
 
     #[test]
-    fn a_preset_fills_the_fields_in_the_tauri_order() {
+    fn a_preset_fills_the_fields_in_color_order() {
         let ja = handpic_core::i18n::preset("ja").unwrap();
         assert_eq!(
             label_texts(&ja.names),
@@ -950,7 +947,7 @@ mod tests {
     }
 
     #[test]
-    fn every_action_has_its_tauri_label() {
+    fn every_action_has_its_label() {
         for binding in Keymap::defaults().bindings() {
             assert_ne!(
                 shortcut_label(binding.action),
@@ -1118,7 +1115,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tabs_are_in_the_tauri_order() {
+    fn the_tabs_are_in_order() {
         let labels: Vec<_> = TABS.iter().map(|t| t.label()).collect();
         assert_eq!(
             labels,
@@ -1191,7 +1188,7 @@ mod tests {
     }
 
     #[test]
-    fn the_formats_are_the_tauri_radios_in_order() {
+    fn the_formats_are_the_radios_in_order() {
         let labels: Vec<_> = FORMATS.iter().map(|(_, label)| *label).collect();
         assert_eq!(
             labels,

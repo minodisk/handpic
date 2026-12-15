@@ -1,7 +1,6 @@
 //! The folder tree's `Sequence JPEG Timestamps…`, kept pure: the dialog's
-//! text and the flow from the menu item through the dialog to the run's end.
-//! A port of the Tauri app's `sequence.ts`; the window runs the engine's
-//! `sequence`.
+//! text and the flow from the menu item through the dialog to the run's end;
+//! the window runs the engine's `sequence`.
 
 use handpic_engine::sequence::{Failure, Preview, Ran, Row};
 
@@ -246,11 +245,8 @@ impl SequenceFlow {
     }
 }
 
-/// Ported from `sequence.test.ts`. Its `picking` phase, `started`, the
-/// `done` kept until `started` and the cancel passed on by `started` are left
-/// out: the Tauri run id comes back after the run's events can, while here
-/// `run` hands the id out before the run starts, so none of those cases can
-/// occur.
+/// The sequencing flow. `run` hands the id out before the run starts, so no
+/// case covers an event that comes before the id is known.
 #[cfg(test)]
 mod tests {
     use super::*;

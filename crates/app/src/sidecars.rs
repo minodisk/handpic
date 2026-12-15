@@ -1,7 +1,7 @@
 //! The folder tree's `Rewrite Sidecars from Index…` and `Delete Sidecars…`,
 //! kept pure: the confirmation dialog's text and the flow from the menu item
-//! through the dialog to the run's end. A port of the Tauri app's
-//! `sidecars.ts`; the window runs the engine's `foldersidecars`.
+//! through the dialog to the run's end; the window runs the engine's
+//! `foldersidecars`.
 
 use handpic_engine::foldersidecars::{DeletePreview, Preview, Summary};
 use handpic_engine::sidecar::MAX_SIDECAR_BYTES;

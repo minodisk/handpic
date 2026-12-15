@@ -1,8 +1,6 @@
-//! The strip bar's sort and filter menus, after `index.html`'s `#sort-menu`
-//! and `#filter-menu`: their rows, each item's checked state, what a click on
-//! it does, and which menu is open. The filter menu differs from the HTML on
-//! purpose: every section has a heading (the HTML has none over the flags,
-//! the rating, the labels and the orientation), the rating rows run from 5
+//! The strip bar's sort and filter menus: their rows, each item's checked
+//! state, what a click on it does, and which menu is open. In the filter
+//! menu every section has a heading, the rating rows run from 5
 //! stars down to the unrated, and the labels, orientations, face focus and
 //! eyes lead with their own shapes. The `Face focus` `?` help is left out (the user's
 //! decision), and so are the `Recommended` sort and the `Genre` section,
@@ -278,10 +276,9 @@ pub fn apply(filter: &mut FilterState, sort: &mut SortKey, action: Action) {
     }
 }
 
-/// Which menu is open. A press outside the open menu closes it, as the
-/// Tauri `mousedown` listener; the press that closed a menu from its own
-/// button (outside the popover, so it closes first) does not open it again,
-/// as the Tauri toggle sits inside the menu's `#sort` / `#filter` box.
+/// Which menu is open. A press outside the open menu closes it; the press
+/// that closed a menu from its own button (outside the popover, so it closes
+/// first) does not open it again, so the button toggles its menu.
 #[derive(Debug, Default)]
 pub struct Menus {
     open: Option<Which>,
@@ -819,7 +816,7 @@ mod tests {
     }
 
     #[test]
-    fn every_exif_heading_follows_the_tauri_names() {
+    fn every_exif_heading_has_its_name() {
         let groups = Groups(
             GROUPS
                 .iter()

@@ -26,24 +26,21 @@ use crate::{
     mark::{self, FaceMark, FocusMark},
 };
 
-/// The crosshair's arm length and the gap left around the point, as the
-/// Tauri app's `FOCUS_MARK_ARM` / `FOCUS_MARK_GAP`.
+/// The crosshair's arm length and the gap left around the point.
 const ARM: f32 = 8.;
 const GAP: f32 = 4.;
 const OUTLINE_WIDTH: f32 = 4.;
 const LINE_WIDTH: f32 = 2.;
-/// The face boxes' color and their landmark dots' radius, as the Tauri app's
-/// `FACE_MARK_COLOR` / `FACE_MARK_EYE_RADIUS`.
+/// The face boxes' color and their landmark dots' radius.
 const FACE_COLOR: u32 = 0x33ffff;
 const DOT_RADIUS: f32 = 2.5;
-/// The face mesh's color and line widths, as the Tauri app's
-/// `FACE_MESH_COLOR` / `FACE_MESH_OUTLINE_WIDTH` / `FACE_MESH_LINE_WIDTH`.
+/// The face mesh's color and its outline and line widths.
 const MESH_COLOR: u32 = 0xff33ff;
 const MESH_OUTLINE_WIDTH: f32 = 3.;
 const MESH_LINE_WIDTH: f32 = 1.5;
 const LABEL_SIZE: f32 = 11.;
-/// The offsets of the label's dark copies under it, standing in for the
-/// Tauri label's 3 px stroke, which GPUI cannot draw.
+/// The offsets of the label's dark copies under it, standing in for a 3 px
+/// stroke around the text, which GPUI cannot draw.
 pub const HALO: [(f32, f32); 8] = [
     (-1., -1.),
     (0., -1.),
@@ -519,7 +516,7 @@ fn at(p: (f32, f32), orientation: u16, center: Point<Pixels>) -> Point<Pixels> {
 
 /// The four crosshair arms on the unrotated drawing. GPUI's stroke has butt
 /// caps, so each arm is lengthened by half the stroke `width` at both ends,
-/// where the Tauri mark's square caps reach.
+/// where square caps would reach.
 fn segments(m: &FocusMark, width: f32) -> [((f32, f32), (f32, f32)); 4] {
     let (x, y, cap) = (m.x, m.y, width / 2.);
     let (near, far) = (GAP - cap, GAP + ARM + cap);

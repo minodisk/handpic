@@ -1,9 +1,9 @@
 //! Which keymap actions still run while the folder tree has the keyboard:
 //! those about the window or the folder, and the strip's previous / next.
 //! Keyed by action name so it holds however the keys are rebound; an action
-//! missing here (including one added later) is swallowed. After
-//! `treekeys.ts`, but unlike it lets `previous` / `next` through, so Left /
-//! Right page the strip while the tree keeps the keyboard.
+//! missing here (including one added later) is swallowed. `previous` /
+//! `next` pass, so Left / Right page the strip while the tree keeps the
+//! keyboard.
 
 pub const TREE_PASSTHROUGH: [&str; 7] = [
     "open",
@@ -28,7 +28,7 @@ pub fn tree_gate(action: Option<&str>) -> Gate {
     }
 }
 
-/// After `treekeys.test.ts`, with `previous` / `next` passing.
+/// Which actions pass, `previous` / `next` among them.
 #[cfg(test)]
 mod tests {
     use super::*;

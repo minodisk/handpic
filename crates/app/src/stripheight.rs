@@ -9,8 +9,7 @@ use serde_json::{Value, json};
 use crate::strip::STRIP_PADDING;
 use crate::theme::SCROLLBAR_TRACK;
 
-/// The Tauri strip's height, the height before any drag: a 144 x 96 image
-/// box.
+/// The strip's height before any drag: a 144 x 96 image box.
 pub const DEFAULT: f32 = 128.;
 /// A 96 x 64 image box.
 pub const MIN: f32 = 96.;

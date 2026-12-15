@@ -12,7 +12,7 @@ use image::{
 use crate::Handpic;
 
 /// A pixel is lit when `|gx| + |gy|` of the 3x3 Sobel on its luminance
-/// reaches this, as the Tauri app's.
+/// reaches this.
 pub const PEAKING_THRESHOLD: f64 = 160.;
 /// The lit pixels' color, as RGB.
 pub const PEAKING_COLOR: [u8; 3] = [255, 32, 32];
@@ -20,7 +20,7 @@ pub const PEAKING_COLOR: [u8; 3] = [255, 32, 32];
 /// The focus peaking overlay of a `width` x `height` BGRA image: BGRA of the
 /// same size, opaque `PEAKING_COLOR` where the edge clears
 /// `PEAKING_THRESHOLD` and transparent elsewhere, the one-pixel border
-/// unlit. The same arithmetic as the Tauri `peaking.ts`.
+/// unlit.
 pub fn peaking(bgra: &[u8], width: usize, height: usize) -> Vec<u8> {
     let mut overlay = vec![0u8; width * height * 4];
     if width < 3 || height < 3 {
@@ -92,7 +92,7 @@ struct Layer<S, O> {
     overlay: Option<O>,
 }
 
-/// The peaking layers, a port of the Tauri `peakingOverlay`: one per view,
+/// The peaking layers: one per view,
 /// keyed by its source image and drawn size, with one job in flight. A layer
 /// replaced while a job is out is never sent, and its overlay is handed out
 /// only for the source and size it was computed for.

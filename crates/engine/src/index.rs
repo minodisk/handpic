@@ -487,7 +487,7 @@ impl StoredEyes {
     /// Whether the frame is a good photo: a judged face whose eyes are sharp
     /// at full size, open and toward the camera, with the mesh on the face
     /// and the face not cut by the frame's edge, every value present and
-    /// inside its cut. `focus.ts`'s tier has the one value `good`; the AF
+    /// inside its cut. The tier has the one value `good`; the AF
     /// point and manual focus play no part.
     pub fn photo_tier(&self) -> bool {
         self.full_eye_sharp

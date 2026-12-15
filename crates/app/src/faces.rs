@@ -1,5 +1,5 @@
 //! The faces the `f` overlay draws, detected on demand per file and kept for
-//! the session. A port of the Tauri frontend's `faces.ts` (`FaceCache`).
+//! the session.
 
 use std::{
     collections::{HashMap, HashSet},
