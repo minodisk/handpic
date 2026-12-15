@@ -221,7 +221,9 @@ Tauri `settings.json`.
       (line 63) and `shared-crates.md` (lines 1372 and 1820), which name a
       folder that cannot be renamed.
     - The diff of `crates/**/*.rs` holds only comment lines (and the blank
-      line after a deleted comment).
+      line after a deleted comment), except one test `fn` rename in
+      `crates/app/src/meta.rs` (`keeps_meta_ts_order_across_groups` to
+      `keeps_the_row_order_across_groups`), which dropped the removed `meta.ts`.
     - `git grep -n -i -E 'style\.css|commands\.rs|frontend|webview' --
       crates CLAUDE.md docs/agents CONTRIBUTING.md` lists only history kept
       under rule 3: lines of `docs/agents/shared-crates.md` about the earlier

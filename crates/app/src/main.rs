@@ -8110,7 +8110,7 @@ fn strip_drag(cell: &StripCell, geometry: strip::Geometry, cx: &Context<Handpic>
         .into_any_element()
 }
 
-/// `#folders`' 0.8 rem text in a 1.4 line, and `.folder`'s 2 px padding.
+/// The tree rows' text size and height.
 const TREE_TEXT: f32 = 12.8;
 const TREE_ROW_HEIGHT: f32 = 22.;
 const TREE_ICON: f32 = 14.;
@@ -8120,7 +8120,7 @@ const TREE_LABEL_DOT: f32 = 10.;
 const MARK_SIZE: f32 = 11.;
 /// Where a strip mark's one black copy sits under it, as the stars' outline.
 const MARK_SHADOW: (f32, f32) = (1., 1.);
-/// `.cell.burst::before`'s end radius.
+/// The burst band's end radius.
 const BAND_RADIUS: f32 = 6.;
 const NAME_FONT_SIZE: f32 = 11.;
 /// Kept clear on each side of a shortened strip name, as `truncate_line`
@@ -8290,11 +8290,11 @@ fn fitted_name(name: &SharedString, width: Pixels, window: &Window, cx: &App) ->
     text
 }
 
-/// `.cell.burst::before`: a tint around the cell at `origin`, measured from
+/// The burst band: a tint around the cell at `origin`, measured from
 /// its padding box 5 px above and below and 1 px right, on a member after
 /// another left across the gap, 2 px out with rounded corners at the band's
-/// ends. A rejected member's band is dimmed with its cell, as `.cell.rejected`'s
-/// opacity covers the `::before`.
+/// ends. A rejected member's band is dimmed with its cell, as the reject's
+/// opacity covers the band.
 fn paint_burst_band(
     mark: &BurstMark,
     dimmed: bool,

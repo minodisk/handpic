@@ -164,10 +164,10 @@ pub struct Roles {
     /// A strip cell's file name off a label, and its scan failure.
     pub name: Hsla,
     pub failure: Hsla,
-    /// `.cell.burst::before`'s band, and the band of a rejected cell.
+    /// The burst band, and the band of a rejected cell.
     pub band: Hsla,
     pub band_dimmed: Hsla,
-    /// `.cell.rejected`'s `opacity: 0.45` over the strip's surface; black on a
+    /// The dim over a rejected cell, 0.45 opacity over the strip's surface; black on a
     /// light background, which the surface's own color would only wash out.
     pub rejected_dim: Hsla,
     /// The preview's surround behind the photo, the theme's darkest surface.

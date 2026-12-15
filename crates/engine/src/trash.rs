@@ -1,6 +1,6 @@
 //! Moving files of a folder to the OS trash, RAW first and its sidecars
 //! after. The grouping and the per-file loop are pure so they can be tested
-//! without touching the real Trash; only `trash_listed` and `redo_run`
+//! without touching the real Trash; only `trash_listed`, `redo_run` and `foldersidecars::delete_run`
 //! supply the mover that calls into the `trash` crate.
 //! Each run that moved something is recorded in `Runs`, and `restore` puts
 //! a recorded run back for `undo_run`, again through closures so the tests

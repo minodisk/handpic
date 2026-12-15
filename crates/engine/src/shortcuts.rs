@@ -8,37 +8,37 @@ use serde_json::{Map, Value};
 
 const MACOS: bool = cfg!(target_os = "macos");
 
-/// The default key of `open`, the accelerator of `File > Open Folder…`.
+/// The default key of `open`.
 const OPEN_DEFAULT: &str = if MACOS { "meta+o" } else { "ctrl+o" };
 
-/// The default key of `undo`, the accelerator of `Edit > Undo`.
+/// The default key of `undo`.
 const UNDO_DEFAULT: &str = if MACOS { "meta+z" } else { "ctrl+z" };
 
-/// The default key of `selectAll`, the accelerator of `Edit > Select All`.
+/// The default key of `selectAll`.
 const SELECT_ALL_DEFAULT: &str = if MACOS { "meta+a" } else { "ctrl+a" };
 
-/// The default key of `redo`, the accelerator of `Edit > Redo`.
+/// The default key of `redo`.
 const REDO_DEFAULT: &str = if MACOS {
     "shift+meta+z"
 } else {
     "ctrl+shift+z"
 };
 
-/// The default key of `toggleLeft`, the accelerator of `View > Folders`.
+/// The default key of `toggleLeft`.
 const TOGGLE_LEFT_DEFAULT: &str = if MACOS {
     "alt+meta+arrowleft"
 } else {
     "ctrl+alt+arrowleft"
 };
 
-/// The default key of `toggleRight`, the accelerator of `View > Metadata`.
+/// The default key of `toggleRight`.
 const TOGGLE_RIGHT_DEFAULT: &str = if MACOS {
     "alt+meta+arrowright"
 } else {
     "ctrl+alt+arrowright"
 };
 
-/// The default key of `toggleStrip`, the accelerator of `View > Filmstrip`.
+/// The default key of `toggleStrip`.
 const TOGGLE_STRIP_DEFAULT: &str = if MACOS {
     "alt+meta+arrowdown"
 } else {
@@ -46,11 +46,11 @@ const TOGGLE_STRIP_DEFAULT: &str = if MACOS {
 };
 
 /// Every action in the order the shortcuts panel shows them, with its
-/// default keys. A plain key is `event.key` lower-cased, with `" "` as
-/// `"space"`. With a modifier held, the name is `ctrl+alt+shift+meta+` (only
-/// the modifiers held, in that order) and the key named from `event.code`
-/// (`Digit1` -> `1`, `Comma` -> `,`), as Option and Shift change
-/// `event.key`.
+/// default keys. Key names follow `crates/app/src/keys.rs`'s `key_name`: a
+/// plain key is lower-cased, with `" "` as `"space"`; with a modifier held,
+/// the name is `ctrl+alt+shift+meta+` (only the modifiers held, in that
+/// order) and the key, named from its physical key (`Digit1` -> `1`,
+/// `Comma` -> `,`), as Option and Shift change the typed character.
 const DEFAULTS: &[(&str, &[&str])] = &[
     ("previous", &["arrowleft"]),
     ("next", &["arrowright"]),
@@ -242,7 +242,7 @@ pub fn accelerator(key: &str) -> Option<String> {
     Some(modifiers.join("+"))
 }
 
-/// One action and the keys bound to it, as the `shortcuts` command returns.
+/// One action and the keys bound to it, as `Keymap::bindings` gives it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Binding {
     pub action: &'static str,
@@ -422,7 +422,7 @@ impl Keymap {
             .map(|b| b.action)
     }
 
-    /// The accelerator of `action`'s menu item: the first of its keys, in
+    /// The accelerator of `action`: the first of its keys, in
     /// stored order, that converts to one. `None` when no key converts, or
     /// for an unknown action.
     pub fn accelerator_for(&self, action: &str) -> Option<String> {
