@@ -1001,3 +1001,13 @@ With a folder open and nothing changing it, the app re-lists it over and over on
 #### TODO
 
 - [ ] On any platform, in any build, right-click a folder in the folder tree, choose a color, then right-click it again; also right-click a row near the window's bottom. Expect the label group to read as the strip menu's label group does (the names as Tags, the current one checked) and the menu to fit the window. Not runnable here: a right press and the judgment by eye are the user's.
+
+### Engine: `Keymap::accelerator_for` and `accelerator` have no caller outside their own tests (describe-without-tauri)
+
+#### Background
+
+The `describe-without-tauri` feature rewrote the comments of `crates/engine/src/shortcuts.rs` and found that `Keymap::accelerator_for` and `accelerator` have no caller outside that file's tests, because the app has no menu bar. `git grep -n -w -E 'accelerator_for|accelerator' -- crates` shows the only non-test caller of `accelerator` is `accelerator_for` itself. `forbidden` and its "is a menu accelerator" refusal are used by the app (`crates/app/src/settingsmodal.rs`) and are not part of this item. Plan: `docs/plans/_archived/20261214-describe-without-tauri/plan.md`. Files: `crates/engine/src/shortcuts.rs`.
+
+#### TODO
+
+- [ ] Decide whether to delete `accelerator_for` and `accelerator` with their tests. Done when both functions and their tests are gone with `mise run ci:local` passing (`forbidden` and its "is a menu accelerator" refusal stay), or a comment on them says why they are kept.
