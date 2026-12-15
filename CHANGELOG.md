@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.7.0](https://github.com/minodisk/handpic/compare/v2.6.0...v2.7.0) (2026-12-15)
+
+
+### Features
+
+* **app:** show and set folder color labels in the folder tree and over MCP ([#1423](https://github.com/minodisk/handpic/issues/1423)) ([7215a4f](https://github.com/minodisk/handpic/commit/7215a4f2c11bb117c007b5505c948866a048c5f9))
+* **app:** stop seeding a new settings store from the earlier app's settings.json ([#1419](https://github.com/minodisk/handpic/issues/1419)) ([561d0b1](https://github.com/minodisk/handpic/commit/561d0b1fce2a5fd9ac3e80f542748d1e42edf06c))
+* **engine:** add the library store for folder color labels ([#1421](https://github.com/minodisk/handpic/issues/1421)) ([3709cf6](https://github.com/minodisk/handpic/commit/3709cf6764337c5243deddf501b0d9d013c880dd))
+
 ## [2.6.0](https://github.com/minodisk/handpic/compare/v2.5.0...v2.6.0) (2026-12-02)
 
 
