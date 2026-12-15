@@ -3704,7 +3704,9 @@ whole scene, and no stale or blank frame was seen on screen after captures
 is implemented (D3D11), on macOS through Metal (it captured through MCP on
 a Mac, arm64, on 2026-11-26), on Linux
 it fails with "not implemented", which the tool returns as its error; a lost
-device is an error too.
+device is an error too. On Linux, launch the app with `WAYLAND_DISPLAY` empty
+so its window is an X11 one, and read that window with `XGetImage`
+(`docs/plans/_archived/20261214-folder-color-labels/results.md`).
 
 A next-frame callback runs before that frame's draw, so the view's
 `screenshot` registers one inside another: the inner one captures after the
@@ -5640,6 +5642,12 @@ colors and `No label` as Tags, the folder's checked, on a root too, after
   go. A date split confirmed over MCP has no dialog, so the menu can be opened
   during it. The quit drains the queue too.
 - A label change is not a judgment and is not in the undo history.
+
+Seen in the running app on Linux (WSLg, under XWayland) on 2026-12-16: the dot
+stood out from the row on the Neutral dark and light themes and on the
+selected row, and the labels stayed through a rename, a date split, a Clear
+Cache and a relaunch on a fresh index
+(`docs/plans/_archived/20261214-folder-color-labels/results.md`).
 
 ### The folder tree is not gpui-component's `Tree` (Inferred)
 

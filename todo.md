@@ -981,3 +981,23 @@ The `focus-mask` feature added a second overlay, the focus mask on `m`: a semi-t
 
 - [ ] On Windows 11, run a `mise run app:dev:screenshot` build on a folder of test photos with a clear in-focus subject and a blurred background, and drive it through the MCP server. (1) `set_overlays {"mask": true}` in the fit view, `screenshot`: expect the mask to cover the sharp subject as a green area and leave the blurred background mostly clear. If the fit view's mask cannot separate subject from background at all, stop and bring it back to the user. (2) `set_view` to the 1:1 crop, `screenshot`: expect the same at 1:1. (3) `set_overlays {"peaking": true}` too: expect the red peaking pixels on top of the green mask. (4) `set_panes` to change the canvas size, `screenshot`: expect the mask redrawn at the new size. (5) Check that a half-transparent mask pixel looks blended (not too bright, not washed out), confirming straight alpha. (6) Read the `mask WxH resize= compute=` lines in `Handpic.log` for a fit view and a 1024x1024 crop; if clearly worse than peaking's 25-60 ms, compute at a reduced size. (7) Tune `MASK_THRESHOLD`, `MASK_RAMP`, `MASK_OPACITY`, `MASK_COLOR`, `FIT_RADIUS_DIVISOR` / `FIT_RADIUS_MIN` and `CROP_RADIUS` in `crates/app/src/focusmask.rs` on the screenshots, and record the values and what was seen in a `learnings.md`. Not runnable here: needs the user's own photos (the repository holds no test set of a sharp subject on a blurred background) and the user's by-eye judgment of the tuned look.
 - [ ] On macOS and Linux, with a dev build, `set_overlays {"mask": true}` in the fit view and at 1:1, and check a half-transparent mask pixel looks blended (not too bright, not washed out): the alpha convention was read only from the Windows backend. Not runnable here: another OS than the host's (Windows).
+
+### App: an open folder is re-listed about every 0.5 s on Linux (folder-color-labels)
+
+#### Background
+
+With a folder open and nothing changing it, the app re-lists it over and over on Linux. Reproduced in the running app on 2026-12-16 (WSL2, a debug build of main at `7215a4f2`, a folder of four ARWs under `/tmp`): `Handpic.log` had a `resync: dir=...` line about every 0.5 s, each followed by a listing and a scan with nothing to do. First seen in the log of a failed UI test. The cause is a guess: `crates/engine/src/watch.rs`'s handler (`set`, `triggers`) looks only at an event's paths, not its kind, and inotify also reports opens, so a re-listing's own `read_dir` could trigger the next one. Not checked on Windows or macOS. Results: `docs/plans/_archived/20261214-folder-color-labels/results.md`. Files: `crates/engine/src/watch.rs`, `crates/app/src/resync.rs`.
+
+#### TODO
+
+- [ ] On Linux, log the kinds of the events the open folder's watcher gets while the folder sits idle, and confirm which one starts the next re-listing. Then ignore the kinds that change nothing (an access or an open), with a test that a `read_dir` of the watched folder reports nothing and that a created, a removed and a rewritten file still do. Done when an idle open folder logs no `resync:` line for 10 s, and a check of `crates/engine/src/treewatch.rs` says whether the tree's watches need the same.
+
+### App: real-device check of the tree menu's color label group (folder-color-labels)
+
+#### Background
+
+`folder-color-labels` gave the folder tree a color label per folder: a dot on the row, set from the tree's right-click menu or the MCP `set_folder_label`, kept in the library store. The dot, the rename, the date split, Clear Cache and a relaunch were checked in the running app on Linux through MCP on 2026-12-16 (`docs/plans/_archived/20261214-folder-color-labels/results.md`), and a UI test sets and clears a label through the menu. Nobody has looked at the menu itself. Plan: `docs/plans/_archived/20261214-folder-color-labels/plan.md`. Files: `crates/app/src/context.rs`, `crates/app/src/main.rs`.
+
+#### TODO
+
+- [ ] On any platform, in any build, right-click a folder in the folder tree, choose a color, then right-click it again; also right-click a row near the window's bottom. Expect the label group to read as the strip menu's label group does (the names as Tags, the current one checked) and the menu to fit the window. Not runnable here: a right press and the judgment by eye are the user's.
