@@ -68,7 +68,7 @@ now apply to the crates.io `gpui-pre` crates' dependencies on them (Zed at
 `khronos-egl`, ...) are not needed by `gpui-pre` / `gpui-pre-platform`.
 
 - Rule: do not copy the others. These two stayed out of the root workspace
-  while the Tauri app lived there (both crates were in its lock, so a
+  while the earlier app lived there (both crates were in its lock, so a
   workspace patch would have swapped them for Zed's forks in the shipped
   app); moving them belongs to the workspace merge, which re-checks the root
   lock's users of both crates first.
@@ -773,8 +773,8 @@ CI job's macOS leg bundles the debug build with the `screenshot` feature (see
 "The macOS bundle step reuses the test build") and checks it (`plutil -lint`,
 the executable and the `.icns` present).
 
-- Rule: the bundle identifier and the Linux `app_id` are `IDENTIFIER`, the
-  one the Tauri app had, which the app replaced. `datadir.rs`'s
+- Rule: the bundle identifier and the Linux `app_id` are `IDENTIFIER`
+  (`dev.minodisk.handpic`). `datadir.rs`'s
   tests check that `Info.plist` and the `.desktop` file agree with
   `IDENTIFIER` and the binary's name; change them together.
 - Rule: the `app` CI job's macOS leg runs `mise run app:bundle:macos
@@ -1026,7 +1026,7 @@ packages the built `target/release` binary with a script under
   Not measured on a Vulkan-less machine.
   The deb and the tarball need glibc 2.39 or later (Ubuntu 24.04, Debian
   13); an older distribution needs an older build image.
-- Rule: the deb's `Package` is `handpic`. The Tauri v1.10.0 deb was
+- Rule: the deb's `Package` is `handpic`. The v1.10.0 deb was
   `Package: riffle` (read from `Riffle_1.10.0_amd64.deb`), so the app deb
   does not upgrade it in place, and the control has no `Conflicts` /
   `Replaces` against `riffle`. Handpic and Riffle are separate products
@@ -1076,7 +1076,7 @@ the names `crates/engine/src/update.rs` asks for. It has two ways in:
   --latest`) only after every asset is attached. A failed build leaves a
   draft, which neither the updater nor `/releases/latest` sees. This path
   first runs at the real release; it restores the draft-then-publish shape
-  of the pre-removal Tauri workflow (#364).
+  of the 1.x releases' workflow (#364).
 
 The jobs, shared by both ways in:
 
@@ -1196,7 +1196,7 @@ Each of these is the user's call; an agent runs one only when asked.
   arguments name another repository and verifying key: `verify-release.sh
   v2.0.0-rc.2 minodisk/handpic-update-test
   crates/app/packaging/test/update.pub` reported `STATUS=ok` on 2026-11-21,
-  and `v1.10.0` of `minodisk/handpic`, a Tauri release, `STATUS=incomplete`.
+  and `v1.10.0` of `minodisk/handpic`, a 1.x release, `STATUS=incomplete`.
 - **Delete a release candidate.** `gh release delete v<version>
   --cleanup-tag --yes` removes the prerelease and its tag. Never delete a
   final release this way: installs pin its tag.
@@ -1226,10 +1226,10 @@ every CI job) stays without it. An edit under `crates/app`, `crates/core` or
 
 ## Engine
 
-### The engine names no event and no `AppHandle` (Inferred)
+### The engine names no event and no GUI type (Inferred)
 
 `handpic-engine` knows no GUI, so it reports through callbacks (it served the
-Tauri app and the app alike until the Tauri app was removed):
+earlier app and this one alike until the earlier app was removed):
 `watch::Watch::spawn` takes `on_changed`, and `watch::set` / `release_under`
 take the `&Watch`; the tree's watcher is
 `treewatch::TreeWatch::spawn(on_changed)`, `TreeWatch::set(dirs)` and
@@ -1244,9 +1244,8 @@ The folder operations' bodies take their state the same way:
 `&Runs`), `datefolder::plan_of` the optional index, and
 `foldersidecars::delete_run` the index, the `&Runs` and a `progress(done,
 total)` callback, as `foldersidecars::rewrite` does. None of them checks
-for a scan or drains the sidecar writer: the Tauri app's wrappers flushed the
-writer and held a `Scans` lock across the call, and the app guards the
-call with its own gate.
+for a scan or drains the sidecar writer: the app drains the writer before the
+call and guards it with its own gate.
 The MCP companion's server (`mcp::Mcp`) takes a `Bridge` built over a send
 callback and returns each switch's `McpState`. The server
 spawns its tasks with a bare `tokio::spawn`, so `Mcp::switch` and `Mcp::stop`
@@ -1290,7 +1289,7 @@ as it does `handpic-core`. A dependency added to the engine also lands in
 - Rule: do not cap `ci:local` with `--jobs` and do not reach for the full root
   workspace to be safe. `cargo clippy -p` / `cargo test -p` of `handpic-core`,
   `handpic-engine` or `handpic-cli` compiled 161 / 317 / 169 crates against
-  537 for the Tauri app's package, measured while it was in the workspace. The
+  537 for the earlier app's package, measured while it was in the workspace. The
   largest check's process-tree peak was 5.5 GB (the app test) and a cold
   `crates/core` change peaked at 3.3 GB, so the earlier out-of-memory kills
   came from the full root workspace, not from `ci:local`. The selected root
@@ -1344,18 +1343,18 @@ as it does `handpic-core`. A dependency added to the engine also lands in
   folder rename's release path (see "A folder rename releases the watches,
   then follows in the tree and reopens").
 
-### The pieces both apps needed live in the engine (Inferred)
+### What the app calls from the engine and what it keeps (Inferred)
 
 The folder-open sidecar pass (`sidecar::reconcile_of`, with `SidecarError`
 and `MAX_SIDECAR_BYTES`), the meta pane's formatting (`exif::Metadata` and
 `exif::metadata(name, &shot)`), the stored `labelNames` value
 (`sidecar::label_names_setting` / `label_names_value`), the metadata and
 preview reads (`exif::read_metadata`, `ondemand::read_preview`) and the stored
-`mcpEnabled` value (`mcp::mcp_enabled_setting`) moved out of the Tauri
-app's commands into the engine so the app could call them. The
-app's view-only rule is `viewonly.rs`, a port of the Tauri
-frontend's `viewonly.ts`. The folder tree's listing (`folders::roots(home)`,
-`list(dir)`, `REVEAL_LABEL`, `is_hidden`) moved the same way; the home
+`mcpEnabled` value (`mcp::mcp_enabled_setting`) are in the engine, which
+the app calls. The
+app's view-only rule is its own, in `viewonly.rs`.
+The folder tree's listing (`folders::roots(home)`,
+`list(dir)`, `REVEAL_LABEL`, `is_hidden`) is the engine's too; the home
 directory is the caller's, and the reveal itself is the app's (GPUI's
 `App::reveal_path`).
 
@@ -1372,8 +1371,8 @@ values (`sidecarFormat`, `labelNames`, `shortcuts`, `autoAdvance`, `wrapAtEnds`,
 rules (`SidecarFormat::from_setting`, `sidecar::label_names_setting`,
 `Keymap::from_overrides`, `autoAdvance` on unless a boolean says off,
 `wrap::Mode::from_setting`, `hold` unless `always` or `never`,
-`SortKey::from_setting`, the Tauri `parse_sort_order` with `recommended` read
-as capture order and left stored as it is, `Stored::from_setting`, a string
+`SortKey::from_setting`, with `recommended`, a value an earlier version
+stored, read as capture order and left stored as it is, `Stored::from_setting`, a string
 `lastFolder`, `session::Geometry::from_setting`).
 
 Only a new store (no schema yet: a missing file or a zero-byte one left by a
@@ -1407,7 +1406,7 @@ Every write goes through `Settings::writes` (`settings::Writes`): a
 which applies them to the store in the order given, so two quick changes of
 one key cannot land reversed, and never on the main thread. A failed write is
 logged (`settings store: failed to write <key>`) and the in-memory value
-stands, as in the Tauri app. `App::on_app_quit` drains them (`drain`, at most
+stands. `App::on_app_quit` drains them (`drain`, at most
 `settings::DRAIN_TIMEOUT`) in a handler of its own, registered whether or not
 the index opened (`quit: settings writes drained=…`). One thread with a
 channel was taken over `viewed.rs`'s `Latest`: a `Latest` per key would need
@@ -1477,7 +1476,7 @@ unmounted volume's folders are not on disk either.
 `scan::list` lists with `read_listing(dir, Some(format))`, and
 `Scan::prepare` runs `stat_sidecars` and `sidecar::reconcile_of` right after
 `reconcile`, on the open's background task and before the scan thread starts,
-as the Tauri `scan_folder` ordered them, logging `scan sidecars: dir=…
+logging `scan sidecars: dir=…
 dirty=N changed=N in …ms`; a view-only folder skips it. The sidecars it could
 not read go to the task popover's failures as `<name>: <message>`. On a copied folder of
 8 DNGs with XMP and `.dop` sidecars and a fresh index, the first open logged
@@ -1496,7 +1495,7 @@ no sidecar's mtime moved.
 A judgment key on the strip's selection (none in a view-only folder) applies
 `judgment::apply` to the view's map and the strip's cells at once, then on
 `cx.background_spawn` runs `judgment::store`: `Index::set_rating` on the
-writer connection, then `Writer::set`, the Tauri `set_rating`'s order, so a
+writer connection, then `Writer::set`, in that order, so a
 crash between the two leaves the row dirty. A failure of either puts the
 file's previous state back (while the folder is still open) and goes to the
 task popover's failures, as does the writer's `on_error` through `Event::SidecarError`,
@@ -1516,7 +1515,7 @@ back; a new key then `Ctrl+Shift+Z` did nothing; after `q` and a new index
 - Rule: the view keeps `seen` (the paths the index last returned an entry for,
   which make the label known) apart from `judgments`, and `touched` (the
   paths judged since the open), whose state a later `entries` read, such as
-  the one at pass 1's `Done`, does not replace, as the Tauri `touched` set.
+  the one at pass 1's `Done`, does not replace.
 - Rule: undo and redo go through the same path. A judgment that writes
   records its files' states before it as one `history::Undo` entry (a batch
   over the selection's targets) and clears the redo history; `Ctrl+Z` /
@@ -1525,17 +1524,17 @@ back; a new key then `Ctrl+Shift+Z` did nothing; after `q` and a new index
   move to the file of a one-file entry, selecting it alone when the focus
   moves (`selection::restore`); an entry of several files leaves the current
   file and notes `Undid N files` / `Redid N files`. Each entry has an id, so a failed store drops its file
-  from the entry it belongs to (`Undo::forget`, the Tauri `forgetOnFail`).
+  from the entry it belongs to (`Undo::forget`).
   Another folder's open drops the judgment batches of both histories and
   keeps the trash runs; a re-listing keeps them and a step drops the files
   no longer listed.
-- Rule: `label_known` for a store follows the Tauri `send` rule: the entry was
+- Rule: `label_known` for a store is true when the entry was
   seen, or (for an undo / redo, which has no command) the restored label
   differs from the current one. A `ClearAll` on a file whose entry was not seen
-  still goes out when it changes nothing (`forceLabel`), so `judgment.rs` has
+  still goes out when it changes nothing, so `judgment.rs` has
   `writes` next to `changed`; do not fold the two into one test. A failed
   undo / redo store also drops its file from the entry it pushed onto the
-  other history (the Tauri `step` passed no `onFail` for that entry).
+  other history.
 - Rule: `rejectRest` is not a `judgment::Command`: the selection neither
   widens nor narrows it. `burst::reject_rest` builds its changes, every other
   member of the current file's burst over `all` (a member the filter hides
@@ -1553,19 +1552,19 @@ back; a new key then `Ctrl+Shift+Z` did nothing; after `q` and a new index
 
 ### The selection is keyed by path and ends every `refilter` (Inferred)
 
-`selection.rs` is `selection.ts` over the app's `judgment` types: a
+`selection.rs` holds the strip's multi-selection: a
 `Selection { selected, anchor }` of listed paths, the current file always a
 member. The view holds one; `set_selection` hands its paths to the strip
 (`Strip::set_selected`, indices through the strip's `index_of`), which paints
-a selected cell other than the current one as `.cell.selected` (the `--muted`
-fill and a `--ring` border), so nothing maps paths per frame.
+a selected cell other than the current one with the theme's `muted`
+fill and a `ring` border, so nothing maps paths per frame.
 
 - Rule: `go` (paging, `home` / `end`, auto-advance, a one-file undo) selects
-  the landed file alone only when the current file changed, as `main.ts`'s
-  `move`; `focus_on` is the move without touching the selection, which a
+  the landed file alone only when the current file changed;
+  `focus_on` is the move without touching the selection, which a
   Ctrl / Shift click, `extendPrevious` / `extendNext` and the MCP `show`
   use after setting the selection themselves. A Ctrl click (Cmd on macOS;
-  either modifier, as `strip.ts` reads `metaKey || ctrlKey`) toggles the cell
+  `Modifiers::toggle`, set by either modifier) toggles the cell
   and keeps the focus; a Shift click selects the range from the anchor and
   moves the focus to the clicked cell; a plain click selects it alone, also
   on the current cell. `selectAll` selects every shown file with the focus
@@ -1679,9 +1678,7 @@ with the file selected alone for `show_photo` or with
 `delete_sidecars`, `sequence_timestamps`, `import_folder`,
 `rename_by_capture_date`, `rename_folder`, `cancel_operation`, `clear_cache`,
 `rename_file`), with `INSTRUCTIONS`, through a `ToolRouter` field the
-`#[tool_handler(router = self.tools)]` handler reads. The removed Tauri app
-listed only the seven, with instructions of their own; that mode went with the
-AI features.
+`#[tool_handler(router = self.tools)]` handler reads.
 
 `screenshot` is listed only in a build with `crates/app`'s `screenshot` cargo
 feature, where `mcp.rs` calls `with_screenshot`. Without the feature nothing
@@ -1949,7 +1946,7 @@ click). `get_view` still answers, so `get_photo` and `get_preview`, which
 resolve their path through it, keep working. `get_photo`, `get_preview` and
 `list_folders` never reach the view: the engine reads them on tokio's
 blocking pool, the photo reads against the index's read-only connection,
-outside `ReadSlots`, as in the Tauri app.
+outside `ReadSlots`.
 
 `clear_cache` is the Cache page's `Clear Cache`, confirmed as D1 decides
 (`Op::ClearCache`, refused while a clear is held, asked or running,
@@ -1976,8 +1973,8 @@ test compares with `Keymap::defaults()`; `context_coverage`,
 without its entry; and `OTHER`, the rest. A test asks the companion for every
 tool the table names and fails on `unknown request`.
 
-The features the Tauri app had and the app does not have yet keep
-their tools (D6), refused with one message, `not_in_app`'s "`<feature>` is
+The features the app does not have yet whose tools are kept (D6)
+are refused with one message, `not_in_app`'s "`<feature>` is
 not implemented in Handpic yet", which a test checks for each: file
 rename (`rename_file`). Compare is not among them: on the user's decision
 (2026-11-23) it left the keymap and the MCP surface, so `set_view` takes
@@ -2013,11 +2010,11 @@ Excluded, each with its reason (the table's `Excluded` entries):
 `set_judgment` goes the judgment keys' way: `companion.rs` merges the given
 fields over each photo's own state (an omitted field kept, a rating of 0 and a
 null label clearing), keeps only the photos it changes, with the label known
-when the entry was seen or the call changed the label (the Tauri `send`
-rule), and `judge_paths` records them as one `history::Undo` entry, marks them
+when the entry was seen or the call changed the label,
+and `judge_paths` records them as one `history::Undo` entry, marks them
 `touched`, applies them, refilters once with the current file kept, and stores
 each under that entry's id. There is no auto-advance, and a view-only folder
-refuses with `viewonly.ts`'s message. The reply lists every given photo's
+refuses with `VIEW_ONLY_REFUSAL`. The reply lists every given photo's
 resulting stars, flag and label, the unchanged ones too. The tool's English
 color names are what `judgment::State.label` holds, so no mapping is needed.
 A `curl` check on test copies found the stars, the pick and the label in each
@@ -2027,12 +2024,11 @@ A `curl` check on test copies found the stars, the pick and the label in each
 the current file alone when one or none is selected), which a `set_judgment`
 without `paths` judges, as a judgment key does, and `current.eyes` comes from the file's stored `Facts.focus.eyes` once pass 2
 has stored an eye state, else from the `f` overlay's on-demand judgment
-(`View.eyes`), and is absent until one of the two has judged the file. The stored row cannot tell "pass 2 has not reached the file" from "pass 2 meshed no face" (both are a default `StoredEyes`), so a test of the absent case tells them apart only by whether the preview's sharpness score is set. `burst` is the Tauri `burstOf` over the view's `bursts` (empty for a
+(`View.eyes`), and is absent until one of the two has judged the file. The stored row cannot tell "pass 2 has not reached the file" from "pass 2 meshed no face" (both are a default `StoredEyes`), so a test of the absent case tells them apart only by whether the preview's sharpness score is set. `burst` is the current file's burst from the view's `bursts` (empty for a
 burst of one, else every member in position order, a hidden one with
 `visible: false`); each frame's `sharpness` is `Facts.sharpness`, set from the
-entries read and patched by pass 2's `ready` files (`apply_face_ready`), as
-the Tauri `sharpness` map was filled from `folder_entries` and patched by
-`faces-progress` (`applySharpnessReady`). Each frame also carries
+entries read and patched by pass 2's `ready` files (`apply_face_ready`).
+Each frame also carries
 `eye_sharpness`, its `Facts.focus.eyes.full_eye_sharp` (null without it), and
 `rank`, `burst::burst_ranks` over every member, the hidden ones included:
 the frames with a `full_eye_sharp` by it, higher first, then the frames with
@@ -2044,7 +2040,7 @@ sharpness, not a best-of-burst pick (see `shared-crates.md` on what the
 full-size eye measure says).
 
 - Rule: a test run with MCP on passes `--mcp-port` with a free port other
-  than 41917 (an installed Handpic or an earlier Tauri build may hold it), seeds `"mcpEnabled": true`
+  than 41917 (an installed Handpic or an earlier build may hold it), seeds `"mcpEnabled": true`
   through `--import-settings` into a fresh `--settings` store, and passes
   `--library` with a fresh `.sqlite` path and `--log` with a file in the test
   folder, next to `--index`.
@@ -2105,7 +2101,7 @@ report back; while events keep arriving the reports land exactly every
 `MAX_WAIT` (`watch::step` over the pending `Burst`, pure, which the tests
 drive with a synthetic clock). `resync.rs` defers a change that
 arrives while a listing or its scan runs to that scan's end, one pending at
-most, as the Tauri frontend's `resyncPending`: a re-listing mid-scan would
+most: a re-listing mid-scan would
 cancel and restart it. A re-listing carries the current file by path, the
 strip's offset (`carried_offset`) and the loaded thumbnails
 (`carried_indices`), bumps a listing counter that drops the previous listing's
@@ -2122,7 +2118,7 @@ preview reads, and always reads the current preview again.
 ### The listing and the shown list are two lists, rebuilt by one `refilter` (Measured)
 
 The view keeps `all` (the listing in natural order narrowed by `--size` /
-`--max`, the Tauri `allFiles`) apart from `files` (`all` in the sort in force,
+`--max`) apart from `files` (`all` in the sort in force,
 later also filtered), which the pager, the strip, the thumbnails, the hot
 list, `current_path` and the status bar's position index into.
 The order reads `facts` (each listed file's orientation, capture time, subsec
@@ -2153,8 +2149,8 @@ last, and a JPEG folder under `"name"` paged in capture order.
   passing. The open resumes at `anchor_after_filter`'s file for the
   remembered `last_viewed`, so a remembered file the filter hides resumes at
   its passing neighbour.
-- Rule: undo / redo's `listed` is over `all`, not `files` (the Tauri
-  `allFiles.includes`), so a judgment on a hidden file is still undone. A
+- Rule: undo / redo's `listed` is over `all`, not `files`,
+  so a judgment on a hidden file is still undone. A
   one-file step anchors on its file when it passes, else on the file shown
   before it, and notes `Undid <name> (hidden by the filter)` when the file is
   not in `files`. Auto-advance after a judgment needs the judged file to be
@@ -2171,12 +2167,12 @@ last, and a JPEG folder under `"name"` paged in capture order.
   screen is not the current file's. `listing` still guards the index reads,
   so a judgment's reorder does not drop the entries read of pass 1's `Done`.
 - Rule: a judgment's, a failed store's revert and a step's `refilter` scroll the current file into view
-  (the Tauri `keepScroll` false); `Done` and a re-listing keep the same files in
+  (`refilter`'s `keep_scroll` false); `Done` and a re-listing keep the same files in
   view (`carried_offset`).
 - Measured: `order_files` over 1,000 paths takes 0.4-0.5 ms in a release
   test build and 13-17 ms in the debug one (natord dominates the name order).
 - Rule: pass 2's `FacesProgress` patches each written file's `Focus` in
-  `facts` (`filter::apply_face_ready`, the Tauri `applyFaceReady`: a file
+  `facts` (`filter::apply_face_ready`: a file
   without facts or without a focus is left alone) and refilters with the
   current file as anchor and the scroll kept only while a `Face focus` or
   `Eyes` item is checked; `FacesDone` reads nothing. On a fresh index under
@@ -2198,7 +2194,7 @@ last, and a JPEG folder under `"name"` paged in capture order.
 - Rule: the EXIF sections' groups (`exif::groups_of`, per group its labels in
   display order) are built from the same `Index::entries` rows on the same
   background task as `facts` (`entries_of`), in the index's order so a label
-  two files share takes the last one's order as in Tauri, never per page.
+  two files share takes the last one's order, never per page.
   `set_entries` stores them and prunes the EXIF checks against them
   (`FilterState::prune_exif`) before any `refilter` that follows, so a check
   whose label left the folder cannot empty the strip. Another folder's open
@@ -2208,7 +2204,7 @@ last, and a JPEG folder under `"name"` paged in capture order.
 - Measured: `groups_of` over 5,000 synthetic entries (six groups, a few dozen
   labels) took 5.8 ms in a debug test build.
 - Rule: the status bar's position is the pager's current index over `files`
-  (`pager::position`, the Tauri `positionEl`), not the shown file's index, so
+  (`pager::position`), not the shown file's index, so
   a refilter that hides the file on screen (`p` under `untagged`) moves it at
   once; the name still names the file on screen until the next preview
   arrives. The shown file's index becomes `None` when a refilter hides it
@@ -2231,15 +2227,13 @@ last, and a JPEG folder under `"name"` paged in capture order.
   `(x + 0.5).floor()`, so `-5.5` gives `-5` and `-0.5` gives `0`.
 - Rule: the meta pane's `Analysis` group names the full-size eye score
   `Eye focus`, the one eye-focus measure since the full-eye-sharp-only plan
-  (`docs/plans/20261115-full-eye-sharp-only/plan.md`). The Tauri pane named
-  it `Eyes at full size`.
+  (`docs/plans/20261115-full-eye-sharp-only/plan.md`).
 - Rule: a `refilter` that empties `files` keeps its anchor
   (`filter::KeptAnchor`), a non-empty one or another folder's open drops it.
   A menu change, and only a menu change, anchors on it while no file is
   current, so `Reset` or unchecking the item lands on the file shown before
   the list emptied, else on its `anchor_after_filter` neighbour, else on the
-  first file. This is an improvement of the app: the Tauri `refilter` landed on the
-  first file there.
+  first file.
 - Seen (2026-11-22, Windows 11): with the sort on rating, `3` on an unrated
   file moved it at once to its new place and auto-advance went to its new
   right neighbour. Under an Untagged filter `p` hid the file and landed on the
@@ -2271,11 +2265,11 @@ last, and a JPEG folder under `"name"` paged in capture order.
   presses
   (`../plans/_archived/20261123-todo-measurements/learnings.md`).
 
-### The `Face focus` state is `mark.rs`'s port of `focus.ts` (Inferred)
+### The `Face focus` state is read from `mark::af_eye_state` alone (Inferred)
 
 - Rule: `mark::af_eye_state` is the one place the strip's icon, the filter's
-  `Face focus` items and the overlay's mark color read a file's state from,
-  as `afEyeState` was in the Tauri frontend. It reads `full_eye_sharp` alone
+  `Face focus` items and the overlay's mark color read a file's state from.
+  It reads `full_eye_sharp` alone
   for the eye focus: `Low` under `LOW_FULL_EYE_SHARP`, `Good` when
   the engine's `StoredEyes::photo_tier` holds (at or above
   `GOOD_FULL_EYE_SHARP` with the EAR, pose, eye offset and edge gap cuts, all
@@ -2301,18 +2295,18 @@ last, and a JPEG folder under `"name"` paged in capture order.
 
 ### The bursts are regrouped with the entries and marked with the judgments (Inferred)
 
-`burst.rs` ports `burst.ts`: a burst is consecutive frames in capture order
+`burst.rs` groups the bursts: a burst is consecutive frames in capture order
 no more than `BURST_GAP_MS` (1000 ms) apart, a file without a usable capture
 time a burst of its own. The view keeps the open folder's grouping in
-`bursts`, keyed by the listed path, as the Tauri `bursts` map.
+`bursts`, keyed by the listed path.
 
 - Rule: regroup only in `set_entries`, over `all` with the capture time and
   subsec of `facts`, through `sort::order_files(SortKey::Capture, ..)` (no
   second capture order). Both callers (the open and pass 1's entries read)
   have set `all` first, and another folder's open replaces the grouping
-  there, which stands in for the Tauri reset. `refilter`, a page, a judgment
-  and a trash undo's `all.extend` do not regroup: as in the Tauri app the
-  grouping was stale until the next entries read, a file not grouped yet being
+  there. `refilter`, a page, a judgment
+  and a trash undo's `all.extend` do not regroup: the
+  grouping is stale until the next entries read, a file not grouped yet being
   its own burst for the moves.
 - Rule: the strip's per-cell marks (`burst_marks` over `files`) are set in
   `mark_strip` next to the judgments, so the open, every rebuilding
@@ -2336,23 +2330,20 @@ time a burst of its own. The view keeps the open folder's grouping in
   `l` is the tree's type-ahead anyway.
 - Rule: `paint_strip` paints every on-screen band first, masked to the
   strip, then the cells, so a band reaching across the gap never covers the
-  neighbour's outline. The band is `.cell.burst::before`: `rgba(255, 255,
+  neighbour's outline. The band is `rgba(255, 255,
   255, 0.08)` from the cell's padding box 5 px above and below and 1 px
   right, on a member after another left across the 8 px gap, 2 px out with
   a 6 px radius at the band's first and last cell, the gap and the cell
   being the current `strip::Geometry`'s. `STRIP_PADDING` is 7 px at every
-  strip height, the Tauri strip's, room for the band. The `position/size` badge is shaped
+  strip height, room for the band. The `position/size` badge is shaped
   text at the image box's bottom-right, 2 px in, in the fixed `palette::badge()` (`#fafafa`, the same in every theme as it sits over the photo) over
   one black copy 1 px down and right, as the stars are, painted before the rejected dim so a
   rejected member's badge dims with its cell, and a rejected member's band
-  is drawn at the dimmed alpha (`Roles::band_dimmed`, 0.08 x 0.45) as
-  `.cell.rejected`'s opacity covers the `::before`.
-- Deliberate difference: a selected member's band is painted before the
-  cell's opaque `--muted` fill, so inside the cell the fill covers it; Tauri
-  painted the 8% tint over `--muted` (`isolation: isolate`).
-- Deliberate difference: `burst.ts` builds the time with `Date.UTC`, which
-  rolls a month 00, a day 32 or an all-zero timestamp over into a finite
-  time, so such files could share a burst in the Tauri app. `capture_ms` parses
+  is drawn at the dimmed alpha (`Roles::band_dimmed`, 0.08 x 0.45).
+- Rule: a selected member's band is painted before the
+  cell's opaque `muted` fill, so inside the cell the fill covers it.
+- Rule: a month 00, a day 32 or an all-zero timestamp is never rolled over
+  into a valid time, so such files share no burst. `capture_ms` parses
   strictly (month, the month's days, 23:59:59), and such a file has no
   capture time, a burst of its own.
 
@@ -2367,7 +2358,7 @@ is gpui-component's `StatusBar` with its defaults"): the status text in its
 center region, then, in its right region, the strip position and the
 task indicators, one slot per task kind and the failure slot. The status text is a transient note (an error, the drop
 refusal, the empty-folder and filtered texts) that `present` clears on every
-presented preview, as the Tauri `present`'s `setStatus()` did, followed by
+presented preview, followed by
 `status()`'s suffixes with no leading separator when the note is empty; the
 current file's name and shooting settings live in the meta pane only, which
 holds only the shown photo's details. The position (`pager::position`) is
@@ -2375,7 +2366,7 @@ holds only the shown photo's details. The position (`pager::position`) is
 `all`'s count follows in parentheses (`3 / 80 (120)`, also `3 / 120 (120)`
 when the filter hides nothing), mirroring the lit `Filter ▾`, and while
 more than one file is selected ` · K selected` follows (`3 / 80 (120) · 4
-selected`), as the Tauri `renderMeta`. It shows
+selected`). It shows
 whenever `files` is non-empty, from the listing on, not only once a preview
 has arrived, and not at all with no shown file (the pager's index is 0 on an
 empty list, so a bare format would print `1 / 0`). The position stays in the
@@ -2425,9 +2416,7 @@ dimmed, shows capture order and keeps the stored key.
 
 - Rule: every filter section starts with a `Row::Heading` right after its
   separator (no hover, no click handler, no check slot); `Reset` sits above
-  the first separator without one. Four headings are the app menu's own,
-  as the Tauri `#filter-menu` had none there: `Flag`, `Rating`,
-  `Color label` and `Orientation`. The sort menu has no heading.
+  the first separator without one. The sort menu has no heading.
 - Rule: the leads are drawn per kind in `main.rs`'s `menu_row`, each mark
   as the strip draws it (`MARK_ICON`, `MARK_DOT`, the palette's color, its
   light-surface step on a `popover` `theme::is_light` calls light): the
@@ -2438,7 +2427,7 @@ dimmed, shows capture order and keeps the stored key.
   background and name colors (`palette::label`, the same in dark and light
   themes), `No label` inside a small outline secondary `Tag`; `Portrait` and
   `Landscape` the Lucide `rectangle-vertical` and `rectangle-horizontal`;
-  `Face focus` the Tauri icons (`scan-face` for `Good`, its frown
+  `Face focus` the strip's icons (`scan-face` for `Good`, its frown
   derivative for `Low`, in `MarkState::color`) with an empty 12 px slot for
   `Neutral`; `Eyes` the strip's `eye-off` in the closed-eyes color on
   `Closed` and `Anyone closed` (`Lead::Eyes(true)`), the states the strip's
@@ -2446,15 +2435,15 @@ dimmed, shows capture order and keeps the stored key.
   `Unknown` and `Anyone soft`. `menu.rs` names the kind (`Lead`), never an
   asset path.
 - Rule: the rating rows run 5, 4, 3, 2, 1, 0 stars from the top, the labels
-  are Tags and the orientations have icons, all unlike the Tauri menu on
-  purpose (the user's decision); a later port must not "fix" them back.
+  are Tags and the orientations have icons, all by the user's decision;
+  do not change them back.
 - Rule: the filter menu ends with the folder's EXIF sections, after `Output`
-  (or `Eyes` without an export answer), in the Tauri order and headings
+  (or `Eyes` without an export answer), in this order and under these headings
   (`Camera`, `Lens`, `Aperture`, `Shutter speed`, `ISO`, `Focal length`),
   each a separator, a heading and one item per label, a group the folder
   lacks left out. Numbers sort by value (`f64::total_cmp`), ties by label;
   `Camera` and `Lens` by `exif.rs`'s `text_key`, an approximation of ICU root
-  collation (the Tauri `localeCompare`), not a collator: the NFD string
+  collation, not a collator: the NFD string
   (`icu_normalizer`) weighed per char, a primary from ICU root's order of
   printable ASCII lowercased (punctuation, then digits, then letters; any
   other char after them by its lowercase code point), a secondary from ICU's
@@ -2509,8 +2498,7 @@ dimmed, shows capture order and keeps the stored key.
   bubble-phase `on_mouse_down`) on the popover closes it on any press outside,
   including one on its own button, whose bubble-phase `on_mouse_down` then
   runs for the same press. `Menus` keeps the closed menu and the press's
-  position, so that button press does not reopen it (the Tauri toggle sat
-  inside `#sort` / `#filter`, which its `mousedown` listener spared). The
+  position, so that button press does not reopen it. The
   buttons toggle on `on_mouse_down`, not `on_click`, for that reason; items
   use `on_click`.
 - Rule: `escape` closes an open menu, taken in the key handler before the
@@ -2588,11 +2576,11 @@ the tree's `folder` and `folder-open` and the failure slot's
   variant's `path()` gives (`path()` is not `const`); an icon the default
   `Assets` already holds needs only the path constant. Only a derivative (a
   filled shape, the `scan-face` frown, a thinner stroke) is copied in as an own SVG: copy its
-  base from `lucide-static` at the version the header names (v1.48.0, as
-  the Tauri frontend's `icons.ts` did), add its SVG and path constants and its
+  base from `lucide-static` at the version the header names (v1.48.0),
+  add its SVG and path constants and its
   entry in `SVGS`, and name it in the header comment, with any
   Feather-derived base (the list in `LICENSE-lucide`). The full notice is
-  `crates/app/LICENSE-lucide`, first copied from the Tauri app's.
+  `crates/app/LICENSE-lucide`.
 - Rule: GPUI keeps one `AssetSource` per application. Other sources (here
   `Catalog` and `gpui_kit::assets::Assets`) are composed with `Icons`, in the
   order own derivatives, then the catalog selection, then `Assets`, never
@@ -2610,7 +2598,7 @@ the tree's `folder` and `folder-open` and the failure slot's
 
 `settingsview.rs`'s `SettingsView` is an `Entity` the window creates once and
 holds; `settingsmodal.rs` is its pure model (the open state, the shortcut
-row capturing a key, `modal.ts`'s key rule, the pages' order and titles in
+row capturing a key, its key rule, the pages' order and titles in
 `TABS`). It is shown over the whole window below the title bar, not in a
 dialog (the user's choice, 2026-11-15): `Handpic::render` wraps its root
 `div` (the one with the `Handpic` key context, the focus, the key listener
@@ -2726,8 +2714,8 @@ not open.
   after `home` / `end` / `q`, closes an open sort or filter menu, and opens
   the modal, not while a folder flow or the trash flow is busy; the keymap
   refuses to bind it.
-- Rule: the Cache page (Inferred, not yet observed in the running app; a
-  port of the Tauri `#cache` panel and `clear_index`). It shows
+- Rule: the Cache page (Inferred, not yet observed in the running app).
+  It shows
   `Index cache: <size>`, the index file plus its `-wal` and `-shm` on disk
   (`cache::on_disk_bytes`, a missing file zero, `format_bytes` /
   `SIZE_BASE`), read on `background_spawn` from the path `open_index` opened
@@ -2893,7 +2881,7 @@ not open.
   wide or less. The Sidecar page holds a `Format` item (the three radios)
   and, while the format writes XMP, a `Label names` group (the
   `LABEL_NAMES_NOTE` as its description, one item per color, then a
-  `Lightroom language` item, the Tauri `aria-label`, holding the `Select`
+  `Lightroom language` item holding the `Select`
   (`.small()`, 160 px wide)); the Culling page the auto-advance
   switch and the `Faces in a group photo` `NumberInput` (`.small()`, 120 px
   wide, `GROUP_NOTE` as its description); the Keyboard Shortcuts page one titled group per
@@ -2936,9 +2924,10 @@ not open.
 - Rule: a page scrolls in the component's `list` of its groups, with the
   theme's scrollbar in the `ScrollbarMode::Always` `apply` sets (shown
   whenever the list overflows). Nothing scrolls a focused row into view.
-- Rule: no AI toggle. The user decided on 2026-11-14 not to port the Tauri
-  app's AI features and on 2026-11-21 to remove them; the AI switch's key in a
-  store seeded from the Tauri app stays there, unread.
+- Rule: no AI toggle. The user decided on 2026-11-14 not to bring the earlier
+  app's AI features over and on 2026-11-21 to remove them; that app's switch
+  (`aiEnabled`), in a store an earlier version seeded or in the JSON
+  `--import-settings` names, whose keys are all copied, stays in the store, unread.
 - Not verified headless (mouse clicks and the modal's keys cannot be driven
   by `--auto`): the clicks, the occlusion, the focus cycle and the keyboard
   click. All are read from GPUI's `window.rs`, `div.rs` and `tab_stop.rs` at
@@ -2982,7 +2971,7 @@ call.
   `Check for Updates` always checks and writes nothing.
 - Rule: never two checks at once, and nothing installed twice. A check is
   refused while a check or an install is under way, and once this process
-  installed a version (the Tauri `UpdateRun.installed` rule), until the
+  installed a version (`Updates::installed`), until the
   restart. A failure leaves the app as it was and the button enabled.
 - Rule: who installs. A portable ZIP or a tarball install is downloaded,
   verified and installed without asking (the plan's recorded policy, against
@@ -3115,7 +3104,7 @@ the page in the settings sidebar, a click scrolling to it. gpui-component
 renders each group under `group-{ix}` and each item under `item-{ix}`, so the
 rows' repeated button ids stay unique though the item index restarts in every
 group. Each row is labeled by
-`settingsmodal::shortcut_label` (`settings.ts`'s `shortcutLabels`), each key a
+`settingsmodal::shortcut_label`, each key a
 `Kbd` of `keys::keystroke_of(key)` with a `×` beside it, or
 `settingsmodal::UNASSIGNED` in the muted text color for a row with no key
 (`settingsmodal::unassigned`), then `+`, `Press a key...` or a pending move's
@@ -3136,7 +3125,7 @@ layer covers the window's status line) and leaves the copy
 as it was, a success emits `Change::Keymap`, on which the window replaces
 `settings.keymap` and `bindings` (`Bindings::new`) and writes
 `Keymap::overrides()` under `shortcuts`, deleting the key when there are none
-(`Writes::shortcuts`, the Tauri `update_keymap` rule).
+(`Writes::shortcuts`).
 
 - Rule: the capture sees the raw key in the box's handler. `+` sets
   `capturing` and focuses the box itself, the focus trap's container,
@@ -3161,8 +3150,7 @@ as it was, a success emits `Change::Keymap`, on which the window replaces
   their own mouse down (bubble phase, after the capture-phase drop in the
   same dispatch), `Move` with its own copy of the `PendingMove`, so the
   re-render the press causes cannot remove them first. Enter confirms a move
-  only outside a text field (`SettingsModal::key_in`). This differed from the
-  Tauri app, where only a tab switch or a close cancelled.
+  only outside a text field (`SettingsModal::key_in`).
 - Rule: `tab` and `shift+tab` can be captured. While a row captures, the box
   sets the key context `SettingsCapture` (`settingsview::CAPTURE_CONTEXT`),
   and `main` binds both keys to `NoAction` in it (`capture_keys`, bound with
@@ -3186,7 +3174,7 @@ as it was, a success emits `Change::Keymap`, on which the window replaces
   keymap"); the hand check is pending in
   `../plans/20261113-gpui-settings/learnings.md`.
 
-### A sidecar format switch keeps the Tauri order (Inferred)
+### A sidecar format switch drains, persists, then resets the index (Inferred)
 
 The Sidecar page's three radios (`settingsmodal::FORMATS`) emit
 `Change::SidecarFormat` only for a format other than the one shown
@@ -3196,19 +3184,16 @@ once, so the next judgment, from a key or the MCP companion's
 executor and under the view's `format_switch` lock (one switch at a time), it first checks
 its format against `format_latest`, the one last asked for, written on the main
 thread, and does nothing when a later click superseded it, so back-to-back
-switches end persisted as the radio shows (the Tauri `AppSwitchLock` got the
-same by re-checking the current format inside the lock). Otherwise it drains the judgment stores
+switches end persisted as the radio shows. Otherwise it drains the judgment stores
 (`judgment::Queue::drain`: a store queued before the switch carries the old
 format and must reach the writer before its flush) and runs the engine's
 `sidecar::switch_to`: the writer's flush (`sidecar::DRAIN_TIMEOUT`),
 `sidecarFormat` persisted through `Settings::writes`, `Index::reset_sidecars`.
-The Tauri `switch_format` called the same `switch_to` after its own state
-write, in the same order. Back on the main thread
-it clears `touched`, the undo histories and the step note, as the Tauri
-reopen (`openDirectory`) cleared `touched` and the judgment entries of its
-histories, and re-lists the open folder with `relist`, whose
+Back on the main thread
+it clears `touched`, the judgment entries of the undo histories and the step
+note, and re-lists the open folder with `relist`, whose
 `sidecar::reconcile_of` runs only after the reset. A failure goes to the
-settings view's own line (`SettingsView::failed`) and, as in the Tauri app, the
+settings view's own line (`SettingsView::failed`), and the
 folder is not re-listed.
 
 - Rule: a listing already under way when the format changes reconciles with
@@ -3219,8 +3204,7 @@ folder is not re-listed.
   through `reset_sidecars` under the `format_switch` lock). While the format
   writes XMP the Sidecar page shows the five name fields
   (`Input`) and a `Select` of `i18n::presets()` languages; a
-  field's commit (Enter or blur; Escape commits and closes, as the Tauri
-  field's `change` fired when the closing dialog takes its focus) or a
+  field's commit (Enter or blur; Escape commits and closes) or a
   language's choice normalizes the five with `sidecar::label_names_setting`, shows them back
   and emits `Change::LabelNames` only when they differ. The window then
   writes `labelNames` and puts the names in force on the main thread (a
@@ -3235,7 +3219,7 @@ folder is not re-listed.
 `import::root_setting` / `pattern_setting` (an invalid stored pattern reads as
 `%Y/%F`). The Import page shows the root in a read-only field with `Choose…`
 (one `InputGroup`, see "The settings modal is its own entity"), the
-`importsettings.ts` texts (`settingsmodal::IMPORT_NOTE`, `root_note`,
+page's texts (`settingsmodal::IMPORT_NOTE`, `root_note`,
 `IMPORT_PATTERN_EXAMPLES`, `IMPORT_SPECIFIERS`), the pattern in a
 `Input` field and the example line, `import::today_example` (the
 app crate has no `chrono`), recomputed on the field's every
@@ -3271,7 +3255,7 @@ An index an earlier build kept under another folder is not picked up; pass
 - Rule: `reconcile` drops every row of the folder it was not given, so it
   always gets the whole listing; `--size` / `--max` narrow only what is shown.
 - Rule: on Windows `canonicalize` gives `\\?\D:\...`, and every index key and
-  listed path in the app carries that prefix, as in the Tauri app. Key
+  listed path in the app carries that prefix. Key
   anything compared with the index or the scan's `ready` paths (strip cells,
   thumbnails, the watcher's owner string) on `FileStat.path.to_string_lossy()`
   or the canonical `PathBuf`, never on a path rebuilt from the user's argument.
@@ -3290,8 +3274,8 @@ waiting), so the `VACUUM` never races it.
 ### The hot list is set before the scan's workers start (Measured)
 
 `run_scan`'s workers take the first file of the hot list not yet taken, else
-the next in listing order. With the hot list sent right after `Scan::start`
-(as the Tauri frontend did after `start_scan`), the first wave of the 22
+the next in listing order. With the hot list sent right after `Scan::start`,
+the first wave of the 22
 workers had already taken files 0-10 of a 373-file folder opened at file 199;
 with `ScanFocus::set` called on the handle before `Scan::start`, the first
 committed batch was the 20 files of the strip's range around 199 plus 0 and 1
@@ -3360,7 +3344,7 @@ yet the paint) cut RAF's A - B from +5.08 to +1.94 ms at 3 pass 2 threads, the
   | off   | 11-12 %    | 16     | 9.3           | 17.3          | 4.26    |
 
   At about 10 % load the read p50 was 8.8 to 9.6 ms with the pause and 9.3
-  ms without; the spread follows the machine's load, not the pause. Tauri's
+  ms without; the spread follows the machine's load, not the pause. The earlier app's
   figure (14-16 ms p50 at cap 2 with the pause) was taken on the SATA SSD.
   The SATA runs could not be
   taken that day: another process was reading `D:` at 250 to 480 MB/s
@@ -3511,7 +3495,7 @@ it lands. One read is in flight across both, and each slot holds one crop.
 
 ### The prefetch ring holds the decoded neighbours (Inferred)
 
-`prefetch.rs` ports `prefetch.ts`: `Ring` holds the decoded previews of the
+`prefetch.rs`'s `Ring` holds the decoded previews of the
 current file's two neighbours (the next one in the paging direction first,
 wrapping at the ends of the list as the pager's `Next` / `Previous` do, never
 the current file and no file twice), at most `PREFETCH_PIXEL_CAP` (32 MP,
@@ -3576,8 +3560,7 @@ reduced scale (see "The fit view decodes at the canvas's DCT scale" below).
 ### Pass 2 runs on pass 1's thread (Inferred)
 
 `Scan::start`'s thread runs `index::run_faces_scan` over `faces_todo` right
-after `run_scan`, with the same `ScanFocus` and cancel flag, as the Tauri
-app's `run_faces_pass` did on its one task, but on `faces_threads()` (an
+after `run_scan`, with the same `ScanFocus` and cancel flag, but on `faces_threads()` (an
 eighth of the cores) rather than pass 1's `scan_threads()`: on 22 threads it
 cost paging +9.4 ms on ARW and +89 ms on RAF at p50, and on a quarter (6)
 still +13 ms on RAF
@@ -3601,7 +3584,7 @@ it.
 
 - Rule: the deferred resync (`finished`) runs at the scan's end (`FacesDone`
   with no pass 3, else `AllFacesDone`), not at pass 1's
-  `Done`, as the Tauri frontend drained its deferred rescan at `faces-done`. A
+  `Done`. A
   re-listing during pass 2 would be harmless (a canceled file keeps its old
   `faces_extractor`, so the next scan resumes it) but would restart the pass;
   waiting for its end keeps a burst of changes from restarting it over and
@@ -3628,7 +3611,7 @@ as `key: <name> action=…` for every keystroke, and not GPUI's.
 under the app's own folder, or to `--log <path>` (see
 `app-log.md`'s "Size and rotation"), with one `write` per line on a
 `Mutex<File>` opened for append and the size kept in memory; past 1 MB it
-starts anew as the Tauri app's did: `File::create` (truncate) and a replaced
+starts anew, no earlier file kept: `File::create` (truncate) and a replaced
 handle, never `set_len` or a remove on the open file, because on Windows a
 file open for append cannot be truncated by `set_len` and a remove while the
 handle is open can leave the name pending deletion. The timestamp is a
@@ -3664,9 +3647,9 @@ GPU.
 
 A large downscale (a RAF fit to a 1600 px window) may alias. Not settled: one
 captured 1:1 crop of a 4416x2944 RAF fit view, a clapboard wall without fine
-repeating texture, shows no moire, but no comparison with the Tauri app or a
+repeating texture, shows no moire, but no comparison with the earlier app or a
 hard-case image has been made. Three app-side RAF frames showed no moire;
-the comparison with the Tauri app was left pending (see the pending manual check in
+the comparison with the earlier app was left pending (see the pending manual check in
 the gpui-port plan's `learnings.md`).
 
 ### The image sprite cannot rotate (Inferred)
@@ -4151,11 +4134,11 @@ caps are `LineCap::Butt` and joins `Miter`. `with_style(PathStyle::Stroke(..))`
 could set square caps, but gpui re-exports `StrokeOptions` and not lyon's
 `LineCap`, so naming one would need a direct `lyon` dependency. The `f` mark's
 crosshair arms are therefore lengthened by half the stroke width at both ends
-(`overlay.rs`'s `segments`), where the Tauri mark's `lineCap = "square"`
-reaches, so each arm end keeps the 1 px dark outline. The AF frame is a closed
+(`overlay.rs`'s `segments`), where square caps
+would reach, so each arm end keeps the 1 px dark outline. The AF frame is a closed
 polygon (`add_polygon(.., true)`) and needs no caps.
 
-- Rule: stroke an open path that must look like a canvas square cap by
+- Rule: stroke an open path that must look square-capped by
   extending its ends by half the width; do not add `lyon` for it.
 
 ### A canvas paints text through the window's text system (Inferred)
@@ -4168,17 +4151,16 @@ cell. The run's font comes from `window.text_style().to_run(len)`.
 
 ### Text has no stroke; a label's halo is dark copies (Inferred)
 
-GPUI shapes and paints glyphs filled only; there is no text stroke like the
-canvas `strokeText` the Tauri face labels used for their 3 px dark halo. A
+GPUI shapes and paints glyphs filled only; there is no text stroke to give
+the face labels a 3 px dark halo. A
 dark quad behind the label was the other option; it hides more of the face
-than the Tauri halo did. `overlay.rs`'s `paint_label` instead paints the
+than a halo does. `overlay.rs`'s `paint_label` instead paints the
 label in `rgba(0, 0, 0, 0.8)` at the eight 1 px offsets and then in the
-label color on top, a ring about as wide as the Tauri stroke's outer
-1.5 px, which keeps the look close to the Tauri app's. That it reads on a
+label color on top, a ring about as wide as the outer 1.5 px of a 3 px
+stroke. That it reads on a
 bright face is not yet checked by eye. A dot is a `paint_quad` whose corner radii are
 half its side, with no `PathBuilder` arc. The label's line height is the
-shaped line's `ascent + descent`, so its origin is the text's top, as the
-canvas's `textBaseline = "top"`.
+shaped line's `ascent + descent`, so its origin is the text's top.
 
 - Rule: halo text over a picture with offset dark copies; do not paint a box
   behind it.
@@ -4405,14 +4387,13 @@ rev, not seen:
 - A shifted letter arrives as the lower-case letter with `shift` set
   (`shift+x`). A shifted digit or punctuation key arrives as the character it
   types with `shift` cleared (`!` for Shift+1, from `get_shifted_key`),
-  where `keys.ts` names it from `event.code` (`shift+1`); no default key is
+  not as `shift+1`; no default key is
   one, but a user override such as `shift+1` would not match.
 - With Ctrl or Alt held, a digit is `MapVirtualKeyW`'s unshifted character,
-  `1` on a US or JIS layout (`ctrl+alt+1`), but `&` on AZERTY, where the
-  Tauri app's `event.code` said `1`. Windows reports AltGr as Ctrl+Alt,
-  so on a layout with AltGr `ctrl+alt+<digit>` is also what AltGr+digit
-  sends; the default color keys were the Tauri app's, so AltGr+digit behaved
-  the same there.
+  `1` on a US or JIS layout (`ctrl+alt+1`), but `&` on AZERTY, which
+  the default color keys (`ctrl+alt+1` and on) do not match. Windows reports AltGr as Ctrl+Alt,
+  so on a layout with AltGr `ctrl+alt+<digit>`, a default color key, is also
+  what AltGr+digit sends.
 
 ### The canvas's size reaches the view through a shared cell (Inferred)
 
@@ -4513,7 +4494,7 @@ settles, so the ring's entry is read again rather than painted upscaled.
 `peaking.rs`'s job (resize to the drawn size, then the Sobel) takes 25-60 ms on
 a fit view, several frames, so it runs on `cx.background_spawn`, reading the
 shown `RenderImage`'s bytes through its `Arc` without a copy. One job is in
-flight, as the Tauri worker held one request: under a held key each page
+flight: under a held key each page
 would otherwise queue a job on the executor the next preview decode runs on.
 A layer replaced while a job is out is never computed; the reply takes the
 newest unsent layer next. The fit view's drawn size is known only in the paint
@@ -4528,9 +4509,9 @@ deferred.
 
 ### The fit view's overlay is resized bilinearly (Measured)
 
-The overlay is computed at the drawn device size, as the Tauri app rasterised
-the bitmap at that size first. `image::imageops::resize` with
-`FilterType::Triangle`, the nearest to a canvas `drawImage`, was kept: at
+The overlay is computed at the drawn device size, the image resized to it
+first. `image::imageops::resize` with
+`FilterType::Triangle` (bilinear) was kept: at
 scale 1.0 it takes about 22-25 ms for a 1616x1080 ARW to 1275x852 and 47-67 ms
 for a 4416x2944 RAF to 1278x852, the Sobel 5-7 ms on top. So on a RAF the
 overlay comes about 50-60 ms after the image; the held-key measurement showed
@@ -4580,8 +4561,7 @@ from the key's press until its release. The pinned `gpui-pre`'s
 `Window::paint_image` takes a `grayscale: bool` that the sprite shader turns
 into the color's luminance, alpha kept, on all three backends, so the fit
 image in the preview canvas's closure and `zoom::Paint`'s placeholder and crop
-pass `Hold::is_on()` and no texture is re-uploaded or copied. Unlike the Tauri
-app, whose CSS filter on `#canvas` also grayed them, the peaking layer, the
+pass `Hold::is_on()` and no texture is re-uploaded or copied. The peaking layer, the
 focus mask, the `f` overlay and the performance graph keep their colors, by the user's choice,
 so they stay readable over the gray photo.
 
@@ -4616,8 +4596,7 @@ auto-repeated press calls no `cx.notify()`.
 `d` (the keymap's `performance`) toggles `perfgraph.rs`'s `Overlay`. Showing
 it starts recording in `perf.rs`'s `Perf`, the engine's `perf::Sampler`,
 whose thread only sends `Event::Perf` into the view's one channel (the
-sample is stamped with `Instant::now()` when the view takes it, as the Tauri
-listener stamped `performance.now()`), and a 500 ms `cx.notify()` loop held as
+sample is stamped with `Instant::now()` when the view takes it), and a 500 ms `cx.notify()` loop held as
 an `Option<Task<()>>`; hiding it stops all three and drops what was
 recorded. `Sampler::stop` only signals, so one late sample can still arrive
 and the model drops it. The graph is painted by the preview canvas's closure
@@ -4628,7 +4607,7 @@ neither view and takes no input.
 A switch's latency point is completed in the same `cx.defer` as the `page`
 line, from the same `timing::Stages`, its value `keypress_to_pixels` and its
 bar the eight `page` stages stacked (they do not sum to the value, see
-"`keypressToPixels` differs from the Tauri app's"). A page no key or strip
+"`keypressToPixels` runs from the latest press to `present`"). A page no key or strip
 click turned (an open, a refilter, a re-listing) starts at `switched`, the
 time `request` was last called, and is built only while the overlay is on;
 the `pending` slot carries whether it was keyed, and only a keyed one prints
@@ -4677,8 +4656,8 @@ unknown one, the slot's hover showing the task's tip in a gpui-component
 task leaves its slot empty at the same width, so the right region's
 content width is constant and neither the other circles nor the position
 move as tasks start and end (the user's decision for the one circle,
-2026-11-22; before, the position shifted about 20 px). The Tauri app drew a
-bar along the row's top edge (`#scan-progress`); the circle is the user's
+2026-11-22; before, the position shifted about 20 px). A circle, not a
+bar along the row's top edge as in the earlier app, is the user's
 decision.
 
 - Rule: the icon sits beside the circle, not inside it. `ProgressCircle`
@@ -5179,9 +5158,9 @@ decision, 2026-11-23), opened `Windowed` with no `display_id`.
   cases are unit-tested on every platform. The restore path (`place`) is
   unchanged.
 
-- Rule: `lastFolder` is the Tauri app's key and plain-string value, so a store
-  seeded from a Tauri `settings.json` reopens the Tauri app's last folder on
-  the first launch. It is written where a listing sets `self.dir`, every open
+- Rule: `lastFolder` is a plain string, and a store that holds one (saved by
+  an earlier session or given through `--import-settings`) reopens that folder
+  at launch while it is a directory (`session::startup_folder`). It is written where a listing sets `self.dir`, every open
   (the command line's included), as `context::shown_path` of the canonical
   path (a `\\?\` verbatim path would not reveal in the tree), and only when it
   differs from the last value, so a watcher re-listing writes nothing.
@@ -5240,8 +5219,8 @@ decision, 2026-11-23), opened `Windowed` with no `display_id`.
 
 ### `open` shows the OS folder picker, a later open winning (Inferred)
 
-The `open` action (`ctrl+o`, `meta+o` on macOS) is `pick_folder`, the Tauri
-`openFolder`: it reads the `opens` counter, calls `cx.prompt_for_paths` with
+The `open` action (`ctrl+o`, `meta+o` on macOS) is `pick_folder`:
+it reads the `opens` counter, calls `cx.prompt_for_paths` with
 the options of the settings' `Choose…` (`directories: true, files: false,
 multiple: false`) and, in a `cx.spawn`, opens the chosen folder through
 `open(path, None, None)`, as a click in the tree does (whole, without
@@ -5260,8 +5239,8 @@ multiple: false`) and, in a `cx.spawn`, opens the chosen folder through
 
 ### The preview area says why it shows no photo (Inferred)
 
-`empty.rs` is the port of `empty.ts`: `state` judges, in `emptyState`'s
-order, no folder (`dir` unset), no listed file (`all` empty), no shown file
+`empty.rs` says which message to show: `state` judges, the earlier case
+winning, no folder (`dir` unset), no listed file (`all` empty), no shown file
 (`files` empty, the text being `filter::FILTERED_TEXT`), a failed preview of
 the current file, a failed 1:1 read of it (`ZoomFailed`, `ZOOM_FAILED_TEXT`,
 `The 1:1 view of this file could not be shown.`), else nothing; `text` gives the state's message and
@@ -5307,9 +5286,8 @@ the message is an `absolute`, full-size, centered child in `muted_foreground` at
   220 px panes it was one line, as before (results in
   `../plans/_archived/20261127-empty-text-wrap/results.md`).
 - Rule: "the current file's preview failed" is `shown` being
-  `Shown::Failed` at `pager.current()` with the 1:1 view off (Tauri's
-  `previewFailedSeq === seq && !comparing && !zoomed`; there is no compare
-  view). A page turn moves `pager.current()` off `shown`'s index, so the
+  `Shown::Failed` at `pager.current()` with the 1:1 view off.
+  A page turn moves `pager.current()` off `shown`'s index, so the
   message goes at once; `refilter` moves `shown`'s index through
   `filter::shown_after`, so it stays with the failed file.
 - Rule: "the current file's 1:1 read failed" is `Zoom::read_failed`: the
@@ -5328,9 +5306,9 @@ the message is an `absolute`, full-size, centered child in `muted_foreground` at
   draws a failure and draws a success only after the pager has moved on, the
   ring never holds the failed file, and a failed crop releases an earlier
   page's held crop (`zoom::arrived`).
-- Rule: `dir` is set when the listing arrives, as Tauri's `openDir`, so the
+- Rule: `dir` is set when the listing arrives, so the
   hint shows while the first open's listing runs.
-- The no-folder text is `empty.ts`'s, with its "Drop a folder onto the
+- The no-folder text starts with a "Drop a folder onto the
   window" clause (see the drop section below).
 - Seen (2026-11-22, Windows 11): rebinding `open` to `space` made the
   message end `Or press Space.` within 150 ms of the settings
@@ -5350,35 +5328,31 @@ the message is an `absolute`, full-size, centered child in `muted_foreground` at
 ### A folder dropped onto the window opens, a later drop winning (Inferred)
 
 The root `div` of the window's `render` takes the drop
-(`on_drop::<ExternalPaths>`, `drop_paths`), a port of the Tauri
-`tauri://drag-drop` listener and `dropped_dir`, whose pure rules are in
-`dropped.rs` (copied, since the app crate did not depend on the Tauri
-crate). One dropped folder opens through `open(path, None, None)`, as
+(`on_drop::<ExternalPaths>`, `drop_paths`), whose pure rules are in
+`dropped.rs`. One dropped folder opens through `open(path, None, None)`, as
 a click in the tree does; one dropped file, of any kind, opens its parent
 folder, the file not selected; no path, several paths, or a path that is
-neither a directory nor a file opens nothing and puts the Tauri
+neither a directory nor a file opens nothing and puts
 `Drop a single folder or RAW file.` (`DROP_TEXT`) on the status line.
 
-- Rule: the directory test is a `stat`, run on `cx.background_executor()`
-  as Tauri ran it in `spawn_blocking`, then `open` in `this.update`.
-- Rule: drops are ordered among themselves by the view's `drops` counter, the
-  port of `dropCounter`: a drop whose resolve finishes after a later drop
+- Rule: the directory test is a `stat`, run on `cx.background_executor()`,
+  then `open` in `this.update`.
+- Rule: drops are ordered among themselves by the view's `drops` counter:
+  a drop whose resolve finishes after a later drop
   opens nothing. Unlike `pick_folder`, a drop is not dropped because `opens`
-  moved on while it resolved; Tauri minted its folder token only after the
-  path has resolved. `open` defers under a running trash or delete as for
+  moved on while it resolved. `open` defers under a running trash or delete as for
   any open, so the drop has no gate of its own.
 - Rule: GPUI fires `on_drop` only on a hovered hitbox, and the settings,
   the trash dialog and the folder dialogs are `occlude()`d layers, so
   a drop over an open dialog or the settings does not reach the root and is
   ignored (the settings layer starts below the title bar, so a drop on the
   bar itself is not; see the settings modal's pointer rule) (as a
-  click in the tree is blocked by the same layers), where Tauri's drop had been
-  window-wide except under its format gate.
+  click in the tree is blocked by the same layers).
 - Rule: while an OS file drag is over the window, the main area (the tree,
-  the preview and the meta pane, the Tauri `#main`) shows the outline of
-  the Tauri `body.dragging #main`, 3px in `--ring`: `drop_outline`, an
-  absolute child laid over that area, so the outline covers its content as
-  the CSS `outline-offset: -3px` does instead of shrinking it. GPUI applies
+  the preview and the meta pane) shows an outline,
+  3 px in the theme's `ring`: `drop_outline`, an
+  absolute child laid over that area, so the outline covers its content
+  instead of shrinking it. GPUI applies
   a drag-over style only to an element with a hitbox, and only while its own
   hitbox (`drag_over::<ExternalPaths>`) or its group's
   (`group_drag_over::<ExternalPaths>` on the root's `DROP_GROUP`) is under
@@ -5394,7 +5368,7 @@ neither a directory nor a file opens nothing and puts the Tauri
 
 ### The folder tree is a `uniform_list` over rows kept in the view (Inferred)
 
-The left pane (220 px by default, the Tauri `#side`; see the pane widths below) sits beside the preview canvas and
+The left pane (220 px by default; see the pane widths below) sits beside the preview canvas and
 above the strip, which still spans the window, so `strip_clicked` still takes
 the event's window `x` as the strip's. Its rows are `tree::Tree::rows`,
 rebuilt into the view's `tree_rows` whenever the tree changes (never in
@@ -5648,21 +5622,21 @@ context meets the app view's) is not verified.
 
 ### The panes are one `Panels` value, stored under `panels` (Inferred)
 
-`panels.rs` is the port of `panels.ts` and of the Tauri `panels_setting`:
+`panels.rs` holds the panes shown and the value stored for them:
 `Panels { left, strip, right }`, all shown by default, `toggle(Panel)`,
 `toggle_sides` (Lightroom's Tab: hide both side panes when either is shown,
 else show both), `from_setting` and `setting`. `settings.rs` reads it into
 `Settings.panels`, and the view holds it as `panels`. `toggleLeft`,
 `toggleRight`, `toggleStrip` and `toggleSides` all go through
-`change_panels`, the port of `changePanels`.
+`change_panels`.
 
 - Rule: `change_panels` sets the panes, hands the keyboard back from the tree
   when the left pane is now hidden (by `toggleLeft` and `toggleSides` alike),
   re-cuts a 1:1 crop (`zoom_resized`), writes `panels` as
   `{"left": bool, "strip": bool, "right": bool}` and repaints. The preview
   canvas is `flex_1`, so it takes the space a hidden pane frees.
-- Rule: the stored value is the Tauri key and shape, so a store seeded from
-  the Tauri `settings.json` comes up with the Tauri app's panes; a missing or
+- Rule: a store that holds a `panels` value (saved by an earlier session or
+  given through `--import-settings`) comes up with those panes; a missing or
   non-boolean entry, or a value that is not an object, means shown.
 - Rule: under `--auto` every pane starts shown whatever the store holds, and
   nothing is written to `panels` (`remember_panels` off, set in `main` on the
@@ -5672,8 +5646,7 @@ else show both), `from_setting` and `setting`. `settings.rs` reads it into
   launch-only suppression flag has the same choice: set a field after `new`, or
   add `#[allow]` as `shared-crates.md` does for `Writer::set`.
 - Rule: hiding the strip removes its pane, the header with `Sort` / `Filter`
-  included, as in the Tauri app, where the menus sat in the strip's header,
-  and closes an open menu; the status row (the status line, the position and
+  included, and closes an open menu; the status row (the status line, the position and
   the circle) stays. The strip's bookkeeping (range, thumbnails) keeps
   running while it is hidden.
 - Not measured: the toggles on macOS and Linux are covered by the CI build
@@ -5776,7 +5749,7 @@ gives it its last width with no code.
 ### The strip's height is one number, stored under `stripHeight` (Inferred)
 
 `stripheight.rs` holds the strip's height in logical px, its cells' area:
-`DEFAULT` 128 (the Tauri strip's, the former fixed `STRIP_HEIGHT`), `MIN` 96,
+`DEFAULT` 128 (the former fixed `STRIP_HEIGHT`), `MIN` 96,
 `MAX` 302 (a 270 px high image box, the stored thumbnail's height) and
 `PREVIEW_MIN` 240 for the preview. The drawn strip pane is `HEADER` (32 px)
 taller, the header row holding `Sort ▾` / `Filter ▾` over the cells, and
@@ -5789,10 +5762,10 @@ means the cells' height, so it needed no migration. `Strip` holds the cells' `st
 7 px `STRIP_PADDING` above and below, the 16 px `NAME_HEIGHT` and the box's
 1 px border each side, at 3:2 with its width rounded to whole px; the cell is
 the box plus the border, the pitch the cell plus the 8 px gap. At 128 that is
-the Tauri strip's 144 x 96 box, 146 x 114 cell and 154 px pitch. Only the
+a 144 x 96 box, 146 x 114 cell and 154 px pitch. Only the
 image box scales; the name, the stars, the flag dot, the burst badge and the
 face icon keep their sizes. The box stays 3:2 and the default 144 x 96
-rather than the 144 x 144 of the Tauri strip's `img`, which held a portrait
+rather than 144 x 144, which would hold a portrait
 thumbnail at 96 x 144 (the user's decision, 2026-11-23): a portrait shows at
 64 x 96 by default, and a taller strip enlarges it.
 
@@ -5872,7 +5845,7 @@ The view holds one `handpic_engine::treewatch::TreeWatch` whose callback sends
 `tree_changed`, which every change of the tree runs, computes
 `Tree::watched_folders` and, when it differs from the set last handed over,
 hands the whole set to `TreeWatch::set` on `background_spawn`, each hand-over
-awaiting the one before it (the Tauri `set_tree_watches` chain), so two sets
+awaiting the one before it, so two sets
 never apply out of order. `TreeChanged` re-lists the node only while it is
 still expanded and drawn (the event and a collapse can cross); a failed
 re-list is logged and leaves the node as it was, since deleting a folder
@@ -5935,7 +5908,7 @@ the layer priority `ContextMenu` gives its menu): `anchored`'s default
 `AnchoredPositionMode::Window` takes the `MouseDownEvent`'s window position
 as is, and its default fit, `AnchoredFitMode::SwitchAnchor`, puts the menu
 on the pointer's other side when it overflows an edge and then still snaps
-it inside, as the Tauri `menuPosition`.
+it inside.
 
 - Rule: the `.context_menu()` extension (`ContextMenuExt`) is not used. It
   places its menu with `snap_to_window_with_margin` at a fixed
@@ -5954,7 +5927,7 @@ it inside, as the Tauri `menuPosition`.
   `PopupMenu` key context, which act before `key_down`; any other key bubbles
   from the menu's focus to the view's root `div` (the deferred layer keeps
   its parent's dispatch node), where `key_down` drops the menu, refocuses the
-  view and then acts as usual, as in the Tauri app. Opening a folder
+  view and then acts as usual. Opening a folder
   operation's dialog drops it too.
 - Rule: the component's look: 14 px text, the check column only when some
   item is checked, a disabled item muted and inert, and a scrollable menu
@@ -5969,7 +5942,7 @@ it inside, as the Tauri `menuPosition`.
   filter menu's label rows, in place of the plain text.
 
 - Rule: the strip menu's judgment groups follow the filter menu
-  (`menu::filter_rows`), not `context.ts`: the flags run Pick, Unflag,
+  (`menu::filter_rows`): the flags run Pick, Unflag,
   Reject, the rating runs from 5 stars down to the unrated (`clear`), and the
   labels Red to Purple, then `No label`. An item's label is a `menu::Label`,
   and the rating rows are its `Stars`, drawn by the same `menu_label` helper
@@ -5978,8 +5951,8 @@ it inside, as the Tauri `menuPosition`.
   two menus cannot drift. A test in `context.rs` pins the order to
   `filter_rows`'. The filter menu's flag dots, label squares and section
   headings are not drawn here (the user's decision).
-- Rule: the strip's right-click follows the Tauri strip's `contextmenu`
-  handler: a cell outside the selection becomes the selection alone, one
+- Rule: the strip's right-click settles the selection first:
+  a cell outside the selection becomes the selection alone, one
   inside keeps it, and the focus moves to the cell either way; the strip's
   empty area opens nothing. The menu's targets are `selection::targets`,
   taken when it opens. Its judgment items carry the keymap's action names
@@ -5987,8 +5960,8 @@ it inside, as the Tauri `menuPosition`.
   key does, so they act on the selection as it is when picked; each item's
   shortcut is its action's first key, carried as the keymap's name and
   spelled by `Kbd::format` (`ctrl+alt+1` as `Ctrl+Alt+1`, `space` as
-  `Space`, `⌘A` on macOS), not `keys.ts`'s `displayKey` and not
-  `Keymap::accelerator_for`, which spelled keys for the Tauri menu bar.
+  `Space`, `⌘A` on macOS), not by `settingsmodal::display_key`, the running
+  text's spelling, and not by `Keymap::accelerator_for`, a menu accelerator's.
 - Rule: the reveal item calls `cx.reveal_path`, which on Windows selects the
   item in its parent through the desktop folder's `ParseDisplayName` (`open_target_in_explorer`)
   and only logs a failure. A root (`D:\`) has no parent, so the folder menu
@@ -5997,13 +5970,13 @@ it inside, as the Tauri `menuPosition`.
   canonical folder). The shell refuses a prefixed path: `SHParseDisplayName`
   returned `E_INVALIDARG` (`0x80070057`) for `\\?\C:\Windows\notepad.exe` and
   `S_OK` without the prefix (measured from PowerShell, 2026-11-14), so the
-  strip's reveal passes `context::shown_path` (`trash.ts`'s `shownPath`).
+  strip's reveal passes `context::shown_path`.
 - Rule: the copy items write the tree's spelling of the path and the row's
   name, or the strip's targets' paths and file names, one per line, through
   `cx.write_to_clipboard(ClipboardItem::new_string(..))`. The strip's paths
   go through `context::shown_path` (`context::copied_paths`), so the
-  clipboard holds the tree's spelling: the Tauri app wrote the listed paths
-  with the verbatim `\\?\` prefix, which the shell and many other programs
+  clipboard holds the tree's spelling: the listed paths carry
+  the verbatim `\\?\` prefix, which the shell and many other programs
   refuse.
 - Tested: `uitest.rs`'s `the_strip_menu_takes_the_arrows_and_enter_and_hands_other_keys_on`
   and `the_tree_menu_takes_the_arrows_and_enter` right-press a strip cell
@@ -6046,7 +6019,7 @@ mouse listeners were the smaller change.
   keyboard; a press of any button outside it (`on_mouse_down_out`, the
   capture phase, so the press still reaches its target) hands it back; a
   right press in the pane does neither. A press on the right-click menu hands
-  it back too, as a Tauri menu button took the focus: the menu may be drawn
+  it back too: the menu may be drawn
   over the pane, which `on_mouse_down_out` (a bounds test, not occlusion)
   does not count as outside, so a `canvas` over the menu's wrapper registers
   a capture-phase `on_mouse_event` that tests the press against its bounds
@@ -6071,17 +6044,16 @@ mouse listeners were the smaller change.
   gate by name. An inline rename still owns every key
   (`rename_owns_keys` returns before the gate), so it does not open them
   there.
-- Rule: this departs from the Tauri app on purpose (the user's request).
-  There, Left / Right were the WAI-ARIA tree keys (expand, collapse, first
-  child, parent); here they page the strip whatever has the keyboard, the
+- Rule: Left / Right are not the WAI-ARIA tree keys (expand, collapse, first
+  child, parent), on purpose (the user's request): they page the strip
+  whatever has the keyboard, the
   cursor reaches a parent or child only through Up / Down, Home / End and
-  type-ahead, and plain Space is the expand / collapse toggle, so it is no
-  longer a type-ahead character (type-ahead cannot match past a space in a
+  type-ahead, and plain Space is the expand / collapse toggle, so it is
+  not a type-ahead character (type-ahead cannot match past a space in a
   folder name). Modified arrows (`shift+arrow`, `alt+arrow`) stay
-  swallowed. A parity pass with `tree.ts` / `treekeys.ts` keeps this.
+  swallowed.
 - Rule: opening a folder from the tree, by a click on its name or `enter`,
-  leaves the keyboard with the tree, as in the Tauri app (`folders.ts`'s
-  `openFolder` and `main.ts`'s `openDirectory` never blur the tree); the
+  leaves the keyboard with the tree; the
   open's reveal puts the cursor on the opened folder.
 - Inferred from `gpui_windows`' `process_key`: type-ahead takes the
   keystroke's own `key_char` (`keys::typed_char`), since `key_name`
@@ -6209,9 +6181,8 @@ listing itself ran has no scan yet; `opened` cancels the scan it starts when
   `Resync::open` first, so `Resync::busy` covers the listing it starts and a
   trash or delete waits for it.
 - Rule: a folder open discards a held run; a held run that drains while a
-  dialog is asking is dropped, as the Tauri closure checked `trashFlow.busy`.
-- Rule: the run's result: `trashed_status` as the `step_note` (the Tauri
-  `note`, a toast and `get_status`'s note), each failure through `write_failed`
+  dialog is asking is dropped.
+- Rule: the run's result: `trashed_status` as the `step_note` (a toast and `get_status`'s note), each failure through `write_failed`
   (`<name>: could not move to the Trash: <message>`), kept apart from the
   judgment write failures and the folder operations' in `trash::Failures` by
   their `Origin`: the next trash-family run's start (`run_trash`,
@@ -6243,12 +6214,12 @@ listing itself ran has no scan yet; `opened` cancels the scan it starts when
 ### A trash run is undone through the same gate, and outlives a folder switch (Inferred)
 
 `history.rs`'s entry is `Entry::Judgments(Batch)` or `Entry::Trash(TrashEntry
-{ id, run_id, count, dirs })`, the Tauri `undo.ts` `Entry`. A move that
+{ id, run_id, count, dirs })`. A move that
 recorded a run pushes it and clears the redo history (`record_trash`); a
 redo's new run is pushed without clearing it (`redone_trash`), as a redone
 batch is. `step` and `Undo::forget` see only batches: the view's `step`
-looks at the top first (`top_trash`) and hands a run to `step_trash`, as the
-Tauri `step` did, so `history::step` returns `None` with a run on top and
+looks at the top first (`top_trash`) and hands a run to `step_trash`,
+so `history::step` returns `None` with a run on top and
 leaves it there.
 
 - Rule: an undo or a redo of a run goes through `idle::IdleGate` as the run
@@ -6409,8 +6380,8 @@ the backdrop's condition and the gate's `Held` variant.
   dialog steps aside (`FolderOps::aside`) once the folders exist, `Import…`
   brings it back, Escape on it steps aside again and Cancel cancels. While
   the flow is busy, `FolderOps::busy` keeps the settings, the trash dialog
-  and the other folder flows shut, as `importFlow.busy` did in the Tauri
-  app; `import_busy` is the flag the folder rename refuses on.
+  and the other folder flows shut;
+  `import_busy` is the flag the folder rename refuses on.
 - Rule: a quit mid-import sets the flag and waits for nothing: the copy
   removes the temp file of the file in flight when it sees the flag, but a
   process that exits first can leave that file under its `.handpic-tmp` name in
@@ -6526,8 +6497,8 @@ the watcher back when the rename fails or the split leaves the folder.
   the in-flight count and the resync as a sidecar run does, so no listing
   or scan starts under it, and drains the judgment stores and the sidecar
   writer first.
-- Rule: every folder rename ends in `folderops`' `folder_renamed`, a port of
-  `main.ts`'s `folderRenamed`: `Tree::rename_folder` re-keys the node and
+- Rule: every folder rename ends in `folderops`' `folder_renamed`:
+  `Tree::rename_folder` re-keys the node and
   everything under it with their state (a child or node already at the new
   path is dropped only where the old one is there to replace it, so a
   parent the watcher re-listed before `folder_renamed` keeps its new row;
@@ -6592,14 +6563,14 @@ selection; `rename.rs` is the pure part (`commit`, `edit_outcome`,
   are dropped at once, so the lost focus that follows an Enter decides
   nothing. A confirm (`PressEnter` or `Blur`) while the window is inactive is ignored: GPUI blurs the
   focused element when the window deactivates (the focus path of an inactive
-  frame is empty), and the edit waits for the window to come back as the
-  Tauri blur checked `document.hasFocus()`. Any press outside the input
+  frame is empty), and the edit waits for the window to come back.
+  Any press outside the input
   focuses the window's root (`track_focus` on any button) and so confirms.
   After Enter or Escape the root is focused again and the tree has the
   keyboard.
 - Inferred: a row scrolled out of the `uniform_list`'s range is not laid
-  out, so a live edit scrolled away loses the focus and confirms; the Tauri
-  input stayed in the DOM. A confirm on a folder the tree no longer has does
+  out, so a live edit scrolled away loses the focus and confirms.
+  A confirm on a folder the tree no longer has does
   nothing.
 - Rule: a confirmed name goes through the gate as `HeldOp::Rename` under
   `Rename…` (`gate_request`): run at once with no listing, scan or run under
@@ -6623,7 +6594,7 @@ selection; `rename.rs` is the pure part (`commit`, `edit_outcome`,
   click on the open folder's name (not a root, no Ctrl / Shift) and fired by
   a `spawn_in` timer; any press in or outside the tree pane, any key and a
   second click (`click_count` 2) disarm it. That click neither reopens the
-  folder, as in the Tauri tree, nor toggles the row; the open row toggles
+  folder nor toggles the row; the open row toggles
   from its icon, indent, gaps or count, or with a modified click on the
   name.
 - The operations' rules during a scan, in one place: `Rename…`, `Rewrite
@@ -6702,14 +6673,13 @@ selection; `rename.rs` is the pure part (`commit`, `edit_outcome`,
 
 ## Timings
 
-### `keypressToPixels` differs from the Tauri app's (Inferred)
+### `keypressToPixels` runs from the latest press to `present` (Inferred)
 
-The `page` line uses the Tauri line's `wait` / `read` / `decode` meanings,
-collapses `ipc + post + worker` into `hop` (the time from the background result
-to the update on the main thread), and splits `draw` into
-`frameWait + paint + present`. `keypressToPixels` includes `present`; Tauri's
-stopped at `drawImage`. It starts at the latest press of the file that ended up
-shown. `source=read|prefetch` says whether the image came from its own read or
+In the `page` line `wait` runs from the press to the request, `hop` from the
+background result to the update on the main thread, `frameWait` from there to
+the start of the paint, and `paint` and `present` follow. `keypressToPixels`
+runs from the latest press of the file that ended up
+shown to the end of `present`. `source=read|prefetch` says whether the image came from its own read or
 the prefetch ring; a hit's `read`, `decode`, `orient` and `hop` are 0, and
 its `wait` is the time `go` took before the hit. An HDR PQ CR3's HEVC decode
 (`reader::Undecoded::decode`) counts in `decode`, after `read` ends. `px=` is the preview JPEG's
@@ -6752,7 +6722,7 @@ external ruler, three runs each, `--no-prefetch`; see
 
 ### The meta pane is `div` rows, and its cost lands in `present` (Measured)
 
-The right-hand pane (220 px by default, the Tauri `#info` width) lays out the file
+The right-hand pane (220 px by default) lays out the file
 name (and the error line of a failed preview), the `meta.rs` groups and the
 notes as `div`s, with no position (that is the status bar's), built from
 the `Metadata` that `load` formats on the background thread next to the
@@ -6982,7 +6952,7 @@ RAF, `frameWait` -0.76 / -0.26 ms, `paint` and `present` within 0.05 ms;
 ### During pass 1 the preview reads what the scan already read (Measured)
 
 Stepping with the arrow through 520 cold ARW files while pass 1 ran (27.7 s),
-the preview `read` was 0.96 ms p50 and 1.22 ms p95, against Tauri's 14-16 ms
+the preview `read` was 0.96 ms p50 and 1.22 ms p95, against the earlier app's 14-16 ms
 p50 at `READ_SLOTS` 2. The hot list puts the current file and the strip's range
 first, so the next file's head is usually cached before the press. A build
 without the pause read the same at p50 / p95; its one 336 ms read came on a

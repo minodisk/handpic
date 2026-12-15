@@ -52,30 +52,22 @@ function names and one test-local variable name change.
    change, so the diff stays reviewable and stays clear of the out-of-scope
    lines.
 
-### Out of scope (never touched; a parallel PR deletes this code and text)
+### Out of scope (never touched)
 
-- `crates/app/src/settings.rs`, `crates/app/src/args.rs`,
-  `crates/app/src/datadir.rs`.
-- Every passage about the `settings.json` seed, `--import-settings` or
-  `LEGACY_IDENTIFIERS`. As of main `89788c67` that is:
-  - `CLAUDE.md` lines 295-302 (the `datadir.rs` description) and 328-332 (the
-    `settings.rs` seed description).
-  - `docs/agents/app.md`: the section "The settings live in the app's own
-    store, seeded once" (Tauri on lines 1366, 1373, 1378), the MCP test-run
-    rule (2007-2008), the "no AI toggle" rule (2898-2900), and the lines that
-    mention `--import-settings` or `LEGACY_IDENTIFIERS` without the word
-    Tauri (1430, 3025, 3223, 4282).
 - `docs/plans/**`, `CHANGELOG.md`, `todo.md`.
 - `crates/app/Cargo.lock` (`tauri-winrt-notification`).
 - `crates/core/src/xmp.rs` (the legacy `xmp:Rating` -1).
 
-In scope although they mention the seed (the parallel PR removes the
-automatic `settings.json` seed and `LEGACY_IDENTIFIERS`; the
-`--import-settings` flag stays): the `lastFolder` rule and the `panels` rule
-of `docs/agents/app.md` (lines 5141-5142 and 5623-5624) and
-`crates/app/src/filter.rs:222`. They are rewritten to describe the stored
-value, or a value given through `--import-settings`, with no Tauri
-`settings.json`.
+The plan first also left out `crates/app/src/settings.rs`, `args.rs`,
+`datadir.rs` and every passage about the `settings.json` seed,
+`--import-settings` or `LEGACY_IDENTIFIERS`, because the parallel PR #1419
+was deleting that code and text. #1419 has merged, so what it left is in
+scope: the remaining lines of `docs/agents/app.md` in Step 2, and
+`crates/app/src/settings.rs` (four comment lines) and `CLAUDE.md` in Step 3.
+#1419 removed the automatic `settings.json` seed and `LEGACY_IDENTIFIERS`;
+the `--import-settings` flag stays. A passage about a stored value describes
+it as the stored value, or one given through `--import-settings`, with no
+Tauri `settings.json`.
 
 ## Steps
 
@@ -168,13 +160,11 @@ value, or a value given through `--import-settings`, with no Tauri
     - `cargo fmt` does not re-wrap comments here (no `rustfmt.toml`), so
       keep lines within the surrounding width by hand.
 
-- [ ] Step 2: Rewrite `docs/agents/app.md`
+- [x] Step 2: Rewrite `docs/agents/app.md`
   - Done when:
-    - `git grep -n -i tauri -- docs/agents/app.md` prints only the
-      out-of-scope lines listed under "Out of scope" (six lines at main
-      `89788c67`: 1366, 1373, 1378, 2007, 2898, 2900; fewer or none if the
-      parallel PR merged first), and `git diff` shows none of those lines
-      changed.
+    - `git grep -n -i tauri -- docs/agents/app.md` prints nothing (a line
+      that cites the archived plan folder `20261118-remove-tauri` would be
+      allowed; there is none).
     - `git grep -n -E '\b[a-z]+(\.test)?\.ts\b|index\.html' --
       docs/agents/app.md` prints nothing.
     - `mise run ci:local` passes locally (lychee with `--include-fragments`)
@@ -213,24 +203,23 @@ value, or a value given through `--import-settings`, with no Tauri
       `lastFolder` is written; a missing or non-boolean entry meaning shown)
       as it is. Do not say the value is seeded automatically or name a
       `settings.json`.
-    - If the parallel PR has merged and already reworded either rule, keep
-      its wording and only confirm no Tauri reference is left.
+    - The MCP test-run rule ("an earlier Tauri build may hold it") and the
+      "no AI toggle" rule ("a store seeded from the Tauri app"), first left
+      to #1419, are in scope: name no app in the first, and in the second
+      keep the user's dated decision and describe the unread key as one a
+      store already holds or `--import-settings` copies in.
 
-- [ ] Step 3: Rewrite `CLAUDE.md` and the remaining guides, and verify the
-      whole tree
+- [ ] Step 3: Rewrite `CLAUDE.md`, the remaining guides and the comments of
+      `crates/app/src/settings.rs`, and verify the whole tree
   - Done when:
     - `git grep -il tauri -- . ':!docs/plans' ':!CHANGELOG.md' ':!todo.md'`
-      lists only: `CLAUDE.md`, `crates/app/Cargo.lock`,
-      `crates/app/src/datadir.rs`, `crates/app/src/settings.rs`,
-      `docs/agents/app.md`, `docs/agents/app-log.md`,
-      `docs/agents/shared-crates.md` (fewer if the parallel PR merged
-      first).
-    - In those files the remaining lines are only: `CLAUDE.md` line 329
-      (the seed description); the six out-of-scope lines of `app.md` (1366,
-      1373, 1378, 2007, 2898, 2900); and the plan paths
+      lists only `crates/app/Cargo.lock`, `docs/agents/app-log.md` and
+      `docs/agents/shared-crates.md`.
+    - In those two guides the remaining lines are only the plan paths
       `docs/plans/_archived/20261118-remove-tauri/...` in `app-log.md`
       (line 64) and `shared-crates.md` (lines 1372 and 1820), which name a
       folder that cannot be renamed.
+    - The diff of `crates/app/src/settings.rs` holds only comment lines.
     - `git grep -n -E '\b[a-z]+(\.test)?\.ts\b|index\.html' -- crates
       CLAUDE.md docs/agents` prints nothing.
     - `docs/humans/performance.md` and `docs/humans/performance.ja.md`
@@ -239,8 +228,12 @@ value, or a value given through `--import-settings`, with no Tauri
   - Implementation approach (as far as it is known; omit if unknown):
     - Assumes Steps 1 and 2 are merged, so the tree-wide greps above are
       the final check.
-    - `CLAUDE.md`: 45 lines hold a Tauri or `.ts` reference (lines 346 to
-      813, plus 329, which stays). Remove "a port of `X.ts`" / "the port of
+    - `crates/app/src/settings.rs`: four comment lines (4, 56, 89 and 167 at
+      `5e5c85f4`): the module doc ("as the Tauri app did"), `last_folder`
+      ("the Tauri app's key"), the logged write failure ("as in the Tauri
+      app") and the shortcuts write ("as the Tauri `update_keymap` saves
+      them"). Describe the stored values and the rule itself.
+    - `CLAUDE.md`: about 45 lines hold a Tauri or `.ts` reference. Remove "a port of `X.ts`" / "the port of
       `X.ts`" / "after `index.html`'s ..." and the Tauri references from
       the module descriptions; each description already says what the
       module holds, so most edits are deletions. Delete the closing
@@ -248,9 +241,7 @@ value, or a value given through `--import-settings`, with no Tauri
       ... they are in git history." (lines 811-814), which has nothing left
       to explain.
     - `CLAUDE.md` wraps the Layout section as one long paragraph. Do not
-      re-wrap it, and leave lines 295-302 and 328-332 byte-identical, so
-      the parallel PR's hunks there do not conflict. The nearest in-scope
-      edits are at lines 346 and 348.
+      re-wrap it.
     - `docs/agents/shared-crates.md`: lines 1301, 1325, 1338 (measurement
       entries: "the earlier app's `faces_of` / `eyes_of` command"), 827
       (`focus.ts` `photoTier`), 1371 ("before the remove-tauri plan": name
@@ -286,20 +277,15 @@ value, or a value given through `--import-settings`, with no Tauri
   and the two `app.md` rules (5141-5142, 5623-5624) are in scope by the
   caller's decision. `filter.rs:235`, `sort.rs:14` and `19`, `session.rs:2`,
   `panels.rs:2` and `app.md:774` mention the Tauri app's keys, values or
-  identifier in the same way; they are outside the three excluded files and
-  do not mention the seed, so the plan treats them as in scope too. If the
-  parallel PR also edits any of these, the later PR to merge gets a small
-  comment-only conflict to resolve by taking the wording without Tauri.
+  identifier in the same way, so the plan treats them as in scope too.
 - **Unavoidable residue.** The archived plan folder is named
   `20261118-remove-tauri`, so three guide lines that cite it still match
   `git grep -i tauri`. The acceptance check has to allow those paths.
 - **`docs/humans/performance.md` / `.ja.md`.** Not in the requirement's
   enumeration command, but not out of scope either; Step 3 includes them
   (two lines each, both languages).
-- **Order against the parallel PR.** If it merges first, the out-of-scope
-  residue shrinks and a rebase may touch `CLAUDE.md` and `app.md`; re-run
-  the greps after the rebase. If this plan's steps merge first, the
-  parallel PR rebases over comment-only changes outside its lines.
+- **The parallel PR merged first.** #1419 merged before Step 2, which is why
+  the lines first left to it moved into Steps 2 and 3 (see "Out of scope").
 - **Invented rationale.** Replacing "as the Tauri app's" on a constant
   tempts a made-up reason. The rule is to state the value and what it
   controls, and to give a reason only when the surrounding code or guide
