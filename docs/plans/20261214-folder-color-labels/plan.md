@@ -286,3 +286,4 @@ accepted).
 ## Progress
 
 (2026-12-15) Step 1 complete
+(2026-12-16) Step 2 complete, except two hands-on checks of its "Done when" that are still pending as `learnings.md` records: the agent's MCP / `screenshot` run of the label on the tree row, and the user's right-click of the label group
