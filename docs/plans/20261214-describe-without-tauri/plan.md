@@ -294,3 +294,4 @@ Tauri `settings.json`.
 ## Progress
 
 - (2026-12-16) Step 1 complete
+- (2026-12-16) Step 2 complete
