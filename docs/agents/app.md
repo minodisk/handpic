@@ -1529,8 +1529,9 @@ back; a new key then `Ctrl+Shift+Z` did nothing; after `q` and a new index
   keeps the trash runs; a re-listing keeps them and a step drops the files
   no longer listed.
 - Rule: `label_known` for a store is true when the entry was
-  seen, or (for an undo / redo, which has no command) the restored label
-  differs from the current one. A `ClearAll` on a file whose entry was not seen
+  seen, when the judgment changes the label (for an undo / redo, which has no
+  command, the restored label differs from the current one), or when the
+  command is `ClearAll`. A `ClearAll` on a file whose entry was not seen
   still goes out when it changes nothing, so `judgment.rs` has
   `writes` next to `changed`; do not fold the two into one test. A failed
   undo / redo store also drops its file from the entry it pushed onto the
@@ -6684,7 +6685,9 @@ the prefetch ring; a hit's `read`, `decode`, `orient` and `hop` are 0, and
 its `wait` is the time `go` took before the hit. An HDR PQ CR3's HEVC decode
 (`reader::Undecoded::decode`) counts in `decode`, after `read` ends. `px=` is the preview JPEG's
 stored size and `decoded=` the size it was decoded at for the fit view, both
-unrotated.
+unrotated. The earlier app's `keypressToPixels` stopped at the canvas
+`drawImage`, before the presentation, so the two apps' values do not cover the
+same span.
 
 ### A keyed page waits for the vsync tick on Windows (Measured)
 
