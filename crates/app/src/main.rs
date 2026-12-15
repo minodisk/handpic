@@ -8343,7 +8343,7 @@ fn paint_burst_band(
     }));
 }
 
-/// `.cell span.marks`: an icon 2 px inside the image box's bottom-left, in
+/// An icon 2 px inside the image box's bottom-left, in
 /// `slot` 0 the face focus icon's and in slot 1 the closed-eyes mark's right
 /// of it, so neither moves when the other is drawn.
 fn paint_face_icon(
@@ -8389,7 +8389,7 @@ fn paint_mark_icon(
     paint(at, color, window);
 }
 
-/// `.cell span.count`: the `position/size` badge at the image box's
+/// The `position/size` badge at the image box's
 /// bottom-right, over a 1 px dark copy as the stars are.
 fn paint_burst_badge(
     mark: &BurstMark,

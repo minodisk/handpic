@@ -46,11 +46,9 @@ const TOGGLE_STRIP_DEFAULT: &str = if MACOS {
 };
 
 /// Every action in the order the shortcuts panel shows them, with its
-/// default keys. Key names follow `crates/app/src/keys.rs`'s `key_name`: a
-/// plain key is lower-cased, with `" "` as `"space"`; with a modifier held,
-/// the name is `ctrl+alt+shift+meta+` (only the modifiers held, in that
-/// order) and the key, named from its physical key (`Digit1` -> `1`,
-/// `Comma` -> `,`), as Option and Shift change the typed character.
+/// default keys. Key names follow `crates/app/src/keys.rs`'s `key_name`: the
+/// modifiers held, in `ctrl+alt+shift+meta+` order, then the key lower-cased,
+/// the arrows as `arrowleft` and so on, the space bar as `space`.
 const DEFAULTS: &[(&str, &[&str])] = &[
     ("previous", &["arrowleft"]),
     ("next", &["arrowright"]),
