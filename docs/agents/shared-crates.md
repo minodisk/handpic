@@ -823,8 +823,8 @@ zero `pick` (now `flag`), which lost a pick set during a switch.
 
 ### The good-photo mark's rule is validated against the user's stars; know what it can claim (Hit)
 
-`crates/engine/src/index.rs`'s `StoredEyes::photo_tier` (a port of the
-earlier app's `focus.ts` `photoTier`) says whether a frame is good. The rule needs the
+`crates/engine/src/index.rs`'s `StoredEyes::photo_tier`
+says whether a frame is good. The rule needs the
 stored `full_eye_sharp`, `eyes_ear`, `pose`, `eye_offset` and `edge_gap`;
 `af_eye_state` makes Low from `full_eye_sharp` too, on the consumer's side,
 no longer from the preview's in-focus probability, which the
@@ -1298,7 +1298,7 @@ so `docs/humans/performance.md`'s numbers stay comparable.
 
 These three were measured through the earlier webview app, but the Rust code
 they time is what the app still runs: the scan's pass 1
-(`index::run_scan`), `ondemand::read_faces` (then the removed Tauri app's `faces_of` command) and
+(`index::run_scan`), `ondemand::read_faces` (then the earlier app's `faces_of` command) and
 `ondemand::read_eyes` (then its `eyes_of` command; the GPUI app calls the two reads from `overlay::detect` / `overlay::judge`). They moved here from
 `docs/humans/performance.md` / `.ja.md`, which keep only measurements a reader
 can repeat with the app or the CLI.
@@ -1322,7 +1322,7 @@ can repeat with the app or the CLI.
   file and ~16ms per file, the effective throughput works out to ~63MB/s
   (derived, not measured). The thread-count sweep that pins this on the drive
   (2026-09-22, `handpic-cli scan`) stays in `performance.md`.
-- **The Tauri app's `faces_of` command, now `ondemand::read_faces` (2026-09-25).** Read the preview +
+- **The earlier app's `faces_of` command, now `ondemand::read_faces` (2026-09-25).** Read the preview +
   `detect_around`. Linux WSL2 (24 hardware threads), release build, the
   command's body called directly on two α7 V ARWs read from the Windows NTFS
   drive, warm page cache, 20 calls each after a first one:
@@ -1335,7 +1335,7 @@ can repeat with the app or the CLI.
   The first call of a session also builds the model. A cold read from a card
   or a slow disk, and the redraw, are not in these numbers. The timing ran
   from a temporary `#[ignore]`d test removed before committing.
-- **The Tauri app's `eyes_of` command, now `ondemand::read_eyes` (2026-10-07).** Windows 11,
+- **The earlier app's `eyes_of` command, now `ondemand::read_eyes` (2026-10-07).** Windows 11,
   release build, one thread, `main` at `392f9c25`, the
   `#[ignore]`d `times_eyes_of_on_real_files` test (in
   `crates/engine/src/ondemand.rs`), run with no app running; the first file of each set left out because
@@ -1368,8 +1368,8 @@ can repeat with the app or the CLI.
   smaller, and the detection, which the pose does not touch, moved as much.
   Both runs were faster than the table above; a first run of the after build
   straight after compiling it read 81-92ms and 144-160ms.
-- Source: `docs/humans/performance.md` before the remove-tauri plan
-  (`docs/plans/20261118-remove-tauri/plan.md`, Step 5).
+- Source: `docs/humans/performance.md` before Step 5 of
+  `docs/plans/_archived/20261118-remove-tauri/plan.md`.
 
 ### `output::outputs_in` feeds a destructive filter, so it never guesses (Inferred)
 
@@ -1811,7 +1811,7 @@ final footer block. The release PR stayed at the old version after merge.
 ### Before deleting or renaming a guide, grep the whole tree, archived plans included (Hit)
 
 Archived plans link to guides (`docs/plans/_archived/*/plan.md` linked
-`tauri-app.md` and `ui-styling.md`), and `ci:local`'s lychee run fails on the
+two guides removed since), and `ci:local`'s lychee run fails on the
 dead links. A plan's "nothing else links it" claim is not evidence. Run
 `git grep -n '<guide>.md' -- docs` first. Turn each hit in an archived plan into
 the plain name marked "removed since" rather than a link. The same applies to a

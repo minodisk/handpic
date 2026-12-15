@@ -43,3 +43,32 @@
   with JavaScript's `toFixed` / `Math.round` (the meta pane's numbers, which a
   test name also mentions) and "the DOM's `detail`" in the delete dialog's
   rule.
+
+## Step 3
+
+- The two greps miss names that came with a reference here too. Listing every
+  backticked camelCase or snake_case word of `CLAUDE.md` that occurs nowhere
+  in `crates`, `tools` or the root scripts found `metaGroups`, `toggleZoom`,
+  `requestCrop` and `burstOf`; all are gone.
+- Corrected against the code rather than only reworded: `CLAUDE.md` said the
+  no-folder message had no drop clause, while `empty.rs`'s `OPEN_TEXT` starts
+  with "Drop a folder onto the window"; and the `Analysis` rows left to
+  "`metaGroups`' rows" are now named (the eye state with its openness, the
+  head pose), as `meta::analysis` lists them.
+- `CONTRIBUTING.md` says "the earlier app's releases (up to 1.10.0)" rather
+  than the plan's "the 1.x releases": `CHANGELOG.md` starts at 0.1.0.
+- `shared-crates.md` cited the remove-tauri plan at its path from before the
+  archive move; it now cites the `_archived/` one.
+
+## Deferred issues (todo candidates)
+
+- Comments still point at the removed web frontend under names the plan's
+  greps do not match, left alone by rewrite rule 4 ("do not hunt for
+  others"). In the app: `style.css`'s tokens in `crates/app/src/theme.rs`
+  (the `danger_hover` field and `DARK`) and `crates/app/src/perfgraph.rs`
+  (the color constants), and "`commands.rs`'s three `filter_setting` tests"
+  in `crates/app/src/filter.rs`'s tests. In the engine: "the frontend" in
+  `crates/engine/src/{diagnostics,exif,index,sidecar,trash,watch}.rs` (with
+  `scan_folder` and `openDir` in `watch.rs`, the `sidecar-error` event in
+  `sidecar.rs`) and "the webview" in `crates/engine/src/shortcuts.rs`. Basis:
+  the final whole-tree check of Step 3.

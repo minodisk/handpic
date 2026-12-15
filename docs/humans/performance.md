@@ -203,7 +203,7 @@ The app's pager (`crates/app`, then still experimental), from the key to the fra
 In ms as the median of three runs' p50 / p95, each run n=20, timer-driven
 presses, measured on 2026-11-09: Windows 11, release build with SIMD mozjpeg,
 i7-13700, RTX 4060 Ti, 5120x1440 at 59 Hz, SATA SSD, files warmed by a throwaway
-run, load up to 15 % during the timed presses but with the earlier Tauri app open and other work
+run, load up to 15 % during the timed presses but with the earlier app open and other work
 on the machine. The p95 is the largest of 20 samples.
 
 | Case | keypressToPixels | read | decode | frameWait | paint |
@@ -218,7 +218,7 @@ below, so it does not meet them either. Per-run numbers, the conditions and whic
 [`results.md`](../plans/20261109-gpui-port/results.md).
 
 A re-measurement the same day, alternating the pager with the spike's own binary
-with the earlier Tauri app closed (three runs each, 60 presses over the 20 files), had
+with the earlier app closed (three runs each, 60 presses over the 20 files), had
 the pager at 20.2 ms on ARW and 65.9 ms on RAF and the spike's binary at 19.9 ms
 and 64.6 ms (median of the three runs' p50 `keypressToPixels`). The pager's page
 work matches the spike's; on RAF the roughly 1 ms left over is consistent with

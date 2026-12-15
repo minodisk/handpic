@@ -209,7 +209,7 @@ Tauri `settings.json`.
       keep the user's dated decision and describe the unread key as one a
       store already holds or `--import-settings` copies in.
 
-- [ ] Step 3: Rewrite `CLAUDE.md`, the remaining guides and the comments of
+- [x] Step 3: Rewrite `CLAUDE.md`, the remaining guides and the comments of
       `crates/app/src/settings.rs`, and verify the whole tree
   - Done when:
     - `git grep -il tauri -- . ':!docs/plans' ':!CHANGELOG.md' ':!todo.md'`
@@ -217,7 +217,7 @@ Tauri `settings.json`.
       `docs/agents/shared-crates.md`.
     - In those two guides the remaining lines are only the plan paths
       `docs/plans/_archived/20261118-remove-tauri/...` in `app-log.md`
-      (line 64) and `shared-crates.md` (lines 1372 and 1820), which name a
+      (line 63) and `shared-crates.md` (lines 1372 and 1820), which name a
       folder that cannot be renamed.
     - The diff of `crates/app/src/settings.rs` holds only comment lines.
     - `git grep -n -E '\b[a-z]+(\.test)?\.ts\b|index\.html' -- crates
@@ -251,7 +251,8 @@ Tauri `settings.json`.
     - `docs/agents/app-log.md:22` (the log folder's shape: describe the
       shape, `data_local_dir()/<identifier>/logs`, which the sentence
       already does), `docs/agents/tract-onnx-inference.md:323`,
-      `CONTRIBUTING.md:126` ("the 1.x releases (up to 1.10.0)"),
+      `CONTRIBUTING.md:126` ("the earlier app's releases (up to 1.10.0)",
+      as its 0.x releases count too),
       `.claude/skills/develop/README.md:673`, `tools/app-icon/gen.py:27`
       (a comment naming the `tauri icon` command: describe the entry set
       kept instead).

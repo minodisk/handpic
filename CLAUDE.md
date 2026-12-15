@@ -348,9 +348,9 @@ with the bounds clamped into its visible area; all off under `--auto`;
 visible area, in Windows' workspace coordinates on Windows), the
 folder written on every open, the geometry on quit, `src/sort.rs` the strip's order (`SortKey`: name by `natord`,
 capture time then subsec, rating with a reject after the unrated;
-`order_files`, a port of `sort.ts`, which the window's one `refilter` applies
+`order_files`, which the window's one `refilter` applies
 to the listing `all` to give the `files` everything else indexes into),
-`src/burst.rs` the bursts (a port of `burst.ts`: `group_bursts` over `all`
+`src/burst.rs` the bursts (`group_bursts` over `all`
 in capture order through `order_files`, frames no more than `BURST_GAP_MS`
 apart, regrouped whenever the entries are set; `burst_marks` and
 `burst_badge`, each strip cell's band and `position/size` badge; `burst_step`
@@ -372,10 +372,10 @@ count rows, the strip's closed-eyes mark and the filter's `Anyone closed` /
 `set_group_min_faces` writes it, refilters and, on a lowering, re-lists the
 open folder as a watcher change does, so pass 3 picks up the rows that now
 meet it, a raise starting nothing,
-`src/filter.rs` the strip's filter (`FilterState` and `passes`, a port of
-`filter.ts`: flags, stars, labels,
+`src/filter.rs` the strip's filter (`FilterState` and `passes`:
+flags, stars, labels,
 orientation, `Face focus`, `Eyes`, `Output` and the per-folder EXIF groups
-`src/exif.rs` builds (a port of `exif.ts`); the `Eyes` section's
+`src/exif.rs` builds; the `Eyes` section's
 `EyesItem`s match an `EyesFacts`, the judged face's stored eye state
 (`Open`, `Closed`, `Unknown`) and the `group::shown` counts
 (`AnyoneClosed`, `AnyoneSoft`, a count of at least 1), a file passing
@@ -385,8 +385,7 @@ when any checked item matches; `Stored`, the
 file a refilter or a re-listing lands on; the listed files' `Facts` and
 `FILTERED_TEXT`), which the same `refilter` applies after the sort,
 `src/menu.rs` the strip header's `Sort ▾` and `Filter ▾` menus (`sort_rows` and
-`filter_rows`, after `index.html`'s `#sort-menu` and `#filter-menu`
-without the `Face focus` help, the filter menu heading every section, its
+`filter_rows`, the filter menu heading every section, its
 rating rows from 5 stars down, its `Eyes` section ending in `Anyone closed`
 and `Anyone soft`, and each kind its own lead; `apply`, what a
 click on an item does, the window writing the changed sort or filter;
@@ -407,7 +406,7 @@ popover's `x`), then
 gpui-component's controls draw, with the title bar's
 `icons/64x64.png` for `img(..)`),
 `src/settingsmodal.rs` the settings modal's model (open state, the pages' order and titles, the key
-rules of `modal.ts` less Tab, which `Root` takes, the keymap edits refusing `APP_KEYS`, the Keyboard Shortcuts page's groups: `ShortcutGroup`, `SHORTCUT_GROUPS` and `shortcut_group`, an unknown action under `General`, and `shortcut_rows`, each group's rows in the keymap's order but the Judgment group's in the strip menu's, the actions it does not hold after them) and `src/settingsview.rs`
+rules, Tab left to `Root`, the keymap edits refusing `APP_KEYS`, the Keyboard Shortcuts page's groups: `ShortcutGroup`, `SHORTCUT_GROUPS` and `shortcut_group`, an unknown action under `General`, and `shortcut_rows`, each group's rows in the keymap's order but the Judgment group's in the strip menu's, the actions it does not hold after them) and `src/settingsview.rs`
 its entity, opened on `ctrl+,` (`meta+,` on macOS) as an opaque, occluding layer the window draws beside its own root `div` under the title bar, over the rest of the still-painted main layout, its box under a focus trap (closed by Escape or its `×`; `tab` / `shift+tab` captured as a shortcut through a `NoAction` key context),
 its body gpui-component's `Settings` (a searchable sidebar of pages, a text field letting its keys through by the `Input` key context, a pointer press cancelling a capture) over its controls (`Button`,
 `Switch`, `Radio`, `Select`, `Kbd`, `Input`, `InputGroup`),
@@ -415,21 +414,21 @@ holding the Sidecar page's format radios and label names (`Input` fields, the Li
 `src/update.rs` that Updates page's pure parts and the update flow (`Updates`: the phases `Idle`, `Checking`, `Available`, `Downloading`, `Verifying`, `ReadyToRestart` and `Failed` set around the engine's `update::check` and `update::install`, which the window runs on threads of their own, their answers arriving as `scan::Event::Update`; a portable or tarball install downloaded, verified and installed without asking, an Inno Setup install's setup staged by `update::stage_setup` and kept in `Staged`, any other kind given the release page; the version this process installed never checked or installed again; `auto_checks`, a release build's automatic check, at launch and on every `CHECK_TICK` (a minute) while the window lives, not under `--auto`, only while the flow rests (`Updates::rests`: `Idle` or `Failed`, nothing installed) and at most once an hour by the store's `updateCheckedAt`, one rule and one value for both; the texts, the restart notice `get_status` reports and the restart toast's text (`restart_toast`) and the `update` state `get_status` reports), whose `Restart Now` (the Updates page's or the restart toast's) the window runs as GPUI's `cx.restart()` on the executable the launch found, after the quit handlers' drains, or, on an Inno Setup install, as `cx.quit()` with `relaunch` set, a last quit handler starting the staged setup on every quit (`update::run_setup`), the staging folder cleared at launch,
 `src/cache.rs` that Cache page's pure parts (its texts and confirmation, `on_disk_bytes`, the index file with its `-wal` and `-shm`, and `ClearFlow`, a press held for the view's idle point, asked, re-checked and run, dropped when the settings close, or an MCP confirm run or held without asking, `confirmed`), whose clear the window runs as `Index::clear` off the UI thread under the gate's in-flight count, then re-lists the open folder and re-reads the tree's cached counts,
 `src/wrap.rs` whether `previous` / `next` wrap at the strip's ends (`Mode`: `Hold`, the default, `Always`, `Never`, stored as `wrapAtEnds`; `MODES`, the radios; `Wrap::moves`, asked by the window's `page` before the pager's wrapping `go`: away from the ends always, at one `Always` yes and `Never` no, `Hold` on a fresh press or once a held key's repeats have found that end for `HOLD`, 0.6 s, the count cleared by a move, a key-up, the window's deactivation and the view's blur; MCP `navigate` a fresh press),
-`src/keys.rs` names a GPUI keystroke the keymap's way (`key_name`, a port of
-`keys.ts`'s `keyName`), gives a key name's keystroke back for `Kbd` to draw
+`src/keys.rs` names a GPUI keystroke the keymap's way (`key_name`),
+gives a key name's keystroke back for `Kbd` to draw
 (`keystroke_of`) and resolves it to its action (`Bindings`),
 `src/judgment.rs` one file's judgment (`State`: stars, flag, label, from an
 `IndexedFile`) and what a judgment key makes of it (`Command`, `apply`,
-`label_known`, `advances_after`, `should_advance`, a port of the Tauri `judge` and `advance.ts`;
+`label_known`, `advances_after`, `should_advance`;
 `State::judged` and `after_last_judged`, the file `lastJudged` moves to)
 and `store`, the `ratings` row then the engine's sidecar `Writer`, which the
 window spawns at startup and drains in `App::on_app_quit`, `src/history.rs`
 the undo and redo of the judgments and the moves to the Trash (`History`, a
-port of `undo.ts`'s bounded stack, its `Entry` a judgment `Batch` or a
-`TrashEntry`, `step`, the Tauri `step` rule, `undone_trash`, and `Undo`, the
+bounded stack, its `Entry` a judgment `Batch` or a
+`TrashEntry`, `step`, one judgment batch undone or redone, `undone_trash`, and `Undo`, the
 two histories, whose judgment batches go when another folder opens and whose
 trash runs stay), `src/selection.rs` the strip's
-multi-selection (`Selection`, a port of `selection.ts`: `click`, `press`,
+multi-selection (`Selection`: `click`, `press`,
 a left press in the strip, which keeps a multi-selection a plain press lands
 inside for a drag and collapses it on a release with no drag, `extend`,
 `all`, `prune`, `settle`, `restore`, `targets` and `judgments`, a command's
@@ -461,7 +460,7 @@ within `STOP_TIMEOUT` on every quit,
 `src/strip.rs` is the thumbnail strip's pure
 model (the cells' `Geometry`, the image box, cell and pitch `Geometry::of`
 derives from the strip's height, the scroll offset, the range kept with `RANGE_MARGIN`,
-hit testing and which cell to ask for next, with `strip.ts`'s `missing` /
+hit testing and which cell to ask for next, with the `missing` /
 `ready` / `failed` bookkeeping, and each cell's judgment `Marks`: the stars,
 the flag dot, the dimmed reject and the label's `Tint`, and its hover texts'
 `tip_regions`: the label's name over the name band, the scan's error over the
@@ -477,11 +476,11 @@ and content width, synced on every render, the offset a drag or a track click
 sets taken once at the top of `render`), and `src/thumbs.rs` the thumbnails of the strip's range, read
 `MAX_IN_FLIGHT` at a time through the index's read-only connection, decoded
 and turned upright, released into the view's `retired` list when their cell
-leaves the range, `src/focus.rs` the scan's hot list (`scan_focus_paths`, a
-port of `scanfocus.ts`: the current file, then the strip's range nearest
+leaves the range, `src/focus.rs` the scan's hot list (`scan_focus_paths`:
+the current file, then the strip's range nearest
 first), handed to `ScanFocus` before the scan starts and `SCAN_FOCUS_DELAY`
 after the current file or the range last changed, `src/hold.rs` the scan pause a preview holds from its read until its image is painted (`PaintHold`), `src/prefetch.rs` the ring of
-decoded neighbour previews (`Ring`, a port of `prefetch.ts`: the current
+decoded neighbour previews (`Ring`: the current
 file's two neighbours, the paging direction's first, under
 `PREFETCH_PIXEL_CAP`, each image either in the ring or on screen, cleared on
 an open or a re-listing and narrowed by `retain` on a `refilter`, the
@@ -503,11 +502,11 @@ which the view's `screenshot` takes after the next drawn frame or as it is
 after `SCREENSHOT_FRAME_WAIT`, ahead of `companion::answer` and so whatever the
 view is doing; `encode`, scaled to the asked long edge, never up, and a PNG,
 off the UI thread; its pure parts also built for the tests),
-`src/companion.rs` the answers to its tool calls (a port of `companion.ts`
-over a snapshot of the view: the strip's selection, its targets as
+`src/companion.rs` the answers to its tool calls (over
+a snapshot of the view: the strip's selection, its targets as
 `selected`, the current photo's `photo_tier` (`good` or null, the engine's
 `StoredEyes::photo_tier` over its `Facts`' focus), its burst
-(`burstOf`, each frame's sharpness and `eye_sharpness`, the stored
+(each frame's sharpness and `eye_sharpness`, the stored
 `full_eye_sharp`, from the `Facts`, and its `rank` by `burst::burst_ranks`), the coverage table
 (`Coverage`: every keymap action, right-click item, menu item, folder
 operation and settings page mapped to its tool, to a tool refused with
@@ -568,7 +567,7 @@ re-lists the open folder (`Resync`: at once when idle, else once the listing
 or scan under way ends, a burst collapsing into one), the current file
 landing where `filter::anchor_after_filter` puts it, the strip keeping the same files in view (`strip.rs`'s
 `carried_offset`) and the loaded thumbnails of files still listed
-(`carried_indices`), `src/mark.rs` the port of `focus.ts`'s mark states
+(`carried_indices`), `src/mark.rs` the focus mark's states
 (`af_eye_state`: Good / Neutral / Low, Good being the engine's
 `StoredEyes::photo_tier`, which holds the rule and its cuts, Low being
 `full_eye_sharp` under `LOW_FULL_EYE_SHARP`; `MarkState`'s `color`, the palette's, and the strip cell's `icon`), `closed_eyes_mark`, the strip cell's closed-eyes mark rule (the judged face's stored eye state closed, or a closed count of at least 1 as `group::shown` gives it at the threshold, so none from the counts under the gate), `focus_mark`, `upright_point` and the face boxes' `face_marks`,
@@ -579,13 +578,13 @@ color or a label color is defined, each a step of a gpui-component
 chromatic `Mark`, the stars, pick, reject, Good and the closed eyes, at
 step 400 over the photo and on a dark surface, at 700 on a light one;
 `face`, the face focus states; `badge`; `shadow`, the one black copy at
-`MARK_SHADOW` under every strip mark over the photo), `src/faces.rs` the port of `faces.ts`'s
+`MARK_SHADOW` under every strip mark over the photo), `src/faces.rs` the
 `FaceCache` (each path detected once, kept by path, a clear dropping the
-answers issued before it), `src/eyes.rs` the port of `eyes.ts`'s `EyesCache`
+answers issued before it), `src/eyes.rs` the `EyesCache`
 (one judgment in flight, unknown eyes cached, a clear dropping the answers
 issued before it, and the latest ticket's id in a shared atomic the
 engine's `current` check reads, so while a judgment runs only a clear
-supersedes it, a newer request's id following only a settle or a clear), `src/facemesh.rs` the port of `facemesh.ts` (MediaPipe's
+supersedes it, a newer request's id following only a settle or a clear), `src/facemesh.rs` the judged face's mesh as the `f` overlay draws it (MediaPipe's
 face parts outline and iris edges, `mesh_edges`, `mesh_points`), and
 `src/overlay.rs` the
 `f` overlay: the toggle, the current file's `Focus` read through the index's
@@ -597,31 +596,31 @@ settles; both cleared on every listing), drawn only on the current file's own
 image, and the painting of the AF mark, the face boxes with their landmark
 dots, the judged face's mesh and the upright labels over the upright image's
 bounds, `src/meta.rs` the right-hand meta pane's rows (`groups`,
-a port of `meta.ts`'s `metaGroups` over the engine's `exif::Metadata`, which
+over the engine's `exif::Metadata`, which
 `load` builds next to the preview: the `EXIF` and `Maker note` groups, the
 latter also carrying the index's AF point and frame (`af_rows`) after
 `AF tracking`, and an `Analysis` group (`analysis`) of every value passes 1
-to 3 stored for the shown file: `metaGroups`' rows with its labels and
-strings, the full-size eye score named `Eye focus`, the closed probability, the EAR, the mesh's eye
+to 3 stored for the shown file: the full-size eye score named `Eye focus`, the eye state with its
+openness, the closed probability, the EAR, the head pose, the mesh's eye
 offset, the edge gap, the preview's sharpness, the gate count as `Similar
 faces` on every frame, and pass 3's `Faces judged`, `Faces with closed eyes`
 and `Faces with soft eyes` through `group::shown` at the group threshold,
 none under the gate; both from the window's
 `Facts` of the file, never the on-demand eyes judgment; `name_segments`, the
 file name heading cut after each `_`, `-` and space), `src/viewonly.rs`
-whether a folder is JPEG-only and so view-only (`is_view_only`, a port of
-`viewonly.ts`), whose `VIEW_ONLY_NOTE` the strip header's badge shows (a
+whether a folder is JPEG-only and so view-only (`is_view_only`),
+whose `VIEW_ONLY_NOTE` the strip header's badge shows (a
 gpui-component `Tag`, `view_only_badge`), and
 which keeps such a folder in capture order (`sort_for`), `src/empty.rs` why
-the preview area shows no photo (a port of `empty.ts`: `state`, no folder, no
+the preview area shows no photo (`state`: no folder, no
 listed file, no shown file, then a failed preview of the current file, then
 a failed 1:1 read of it; `text`, `NO_FILES_TEXT`, `filter::FILTERED_TEXT`,
 `PREVIEW_FAILED_TEXT` and `ZOOM_FAILED_TEXT`; and
-`open_hint`, the no-folder message with the `open` action's keys, still
-without the Tauri drop clause), which the window centers over the preview
+`open_hint`, the no-folder message, to drop a folder or click, with the
+`open` action's keys), which the window centers over the preview
 canvas, the no-folder message opening the folder picker on a click, and `src/zoom.rs` the 1:1 view on `z` (`CROP_MAX`,
-`crop_size` and the crop read, a port of the Tauri `focus_crop`, turned
-upright on the CPU; the `Zoom` state machine of `toggleZoom` / `requestCrop`,
+`crop_size` and the crop read, turned
+upright on the CPU; the `Zoom` state machine,
 one read in flight, an earlier page's crop held on screen until the current
 one arrives, a resize re-cut after `CROP_RESIZE_DEBOUNCE`,
 `read_failed`, the current page's read failed with no crop of it held, and
@@ -633,7 +632,7 @@ shows without a read, each dropped by a page elsewhere, a re-listing
 (`relisted`) or another viewport (`fit`), a failed one silent until `z`; and where
 the crop and the scaled-preview placeholder are painted, one JPEG pixel per
 device pixel with the focus point at the canvas center), `src/tree.rs` the
-left pane's folder tree (a port of the state half of `tree.ts`: the roots,
+left pane's folder tree (its state: the roots,
 each folder's listed children, expansion, RAW count and failed listing, the
 cached counts of the index's `folder_counts` table (`set_cached_counts`,
 keyed by the tree's own spelling, which an unlisted row shows until a listing
@@ -655,12 +654,12 @@ click in its pane and hands back on `escape` or a press elsewhere,
 reads of it on one thread in the order given (`Queue`, drained before a
 folder rename or a date split and on quit),
 `src/treekeys.rs` the keymap actions that still run while the tree has the
-keyboard (`TREE_PASSTHROUGH`, `tree_gate`, after `treekeys.ts` but also
-letting the strip's `previous` / `next` through, so Left / Right page the
-strip, unlike the Tauri app; the settings key, no keymap action, passes
+keyboard (`TREE_PASSTHROUGH`, `tree_gate`: `open`, the pane
+toggles and the strip's `previous` / `next`, so Left / Right page the
+strip; the settings key, no keymap action, passes
 ahead of it in the window's handler),
 `src/context.rs` the
-right-click menus (a port of `context.ts`: the items with their action, label,
+right-click menus (the items with their action, label,
 shortcut (the keymap's key name, which the window draws as `Kbd` text), checked and disabled state, `folder_groups`, the tree's reveal,
 `Copy Path`, `Copy Folder Name`, `Refresh`, the color label group (the seven
 colors and `No label` as Tags, the folder's checked, disabled without a
@@ -673,7 +672,7 @@ stars) and `Move to Trash…` / `Delete Permanently…`,
 and `Target`, what an open menu acts on), which the window shows as
 gpui-component's `PopupMenu` in a `deferred` / `anchored` layer at the
 pointer, `src/trash.rs` the strip's `Move to Trash…` /
-`Delete Permanently…` (a port of `trash.ts`: `dialog_text`, the delete
+`Delete Permanently…` (`dialog_text`, the delete
 dialog's `swallowed_by_delete` and `confirms_delete`, `progress_status`,
 `trashed_status` and `TrashFlow`, idle / asking / running with the button
 the dialog opens on and what a key does in it; for the undo,
@@ -691,22 +690,23 @@ that keeps a press from moving the focus) and runs through the engine's `trash::
 `trash::undo_run` and redoing it with `trash::redo_run`, `src/idle.rs` the gate holding
 a confirmed run, or a run's undo or redo, for the end of the listing or scan under way (`IdleGate`, one
 held operation, a later request replacing it, and the in-flight count no
-listing starts under; `cancels_scan`, a port of `idle.ts`), `src/dialog.rs` the
+listing starts under; `cancels_scan`, whether the held operation stops the scan, as a
+move to the Trash or a delete does, rather than waiting it out), `src/dialog.rs` the
 confirmation dialog model the folder operations share (the content, which
 buttons are enabled, the one the focus goes to, and what Escape, Enter and
 Space do), `src/folderops.rs` the
 folder menu's operations (the flow under way, one at a time, their dialog
 opened as a gpui-component `Dialog` through `modal.rs` like the trash
-dialog's), `src/sidecars.rs` the port of `sidecars.ts`
-(`Rewrite Sidecars from Index…` / `Delete Sidecars…`), `src/sequence.rs` the
-port of `sequence.ts` (`Sequence JPEG Timestamps…`), `src/import.rs` the port
-of `import.ts` (`Import…`, and `done_notification`, the OS notification of a
+dialog's), `src/sidecars.rs` the dialog text and flow of
+`Rewrite Sidecars from Index…` / `Delete Sidecars…`, `src/sequence.rs` those
+of `Sequence JPEG Timestamps…`, `src/import.rs` those
+of `Import…` (and `done_notification`, the OS notification of a
 run's end posted only while the window is not active: `Import finished` or
-`Import canceled` over the status line's `done_status`), `src/datefolder.rs` the port of `datefolder.ts`
-(`Rename by Capture Date…`), `src/rename.rs` the port of `rename.ts`'s folder
-parts (the tree's inline `Rename…`), and `src/peaking.rs`
+`Import canceled` over the status line's `done_status`), `src/datefolder.rs` the dialog text and flow of
+`Rename by Capture Date…`, `src/rename.rs` the tree's inline folder
+`Rename…`, and `src/peaking.rs`
 the focus peaking overlay on `e` (`PEAKING_THRESHOLD`, `PEAKING_COLOR` and the
-Sobel of `peaking.ts`; one layer per view, the fit view and the 1:1 crop,
+Sobel; one layer per view, the fit view and the 1:1 crop,
 keyed by the source image and its drawn device size, one job in flight on the
 background executor, the fit view's image resized to its drawn size first;
 its `luma`, `sobel` and `overlay_of` shared with the mask),
@@ -724,7 +724,7 @@ ending it, and `release`, on the window's deactivation and the view's blur;
 release ends;
 only the photo, the fit view and the 1:1 placeholder and crop, is drawn with
 the image sprite's grayscale flag, the overlays keeping their colors),
-`src/perf.rs` the performance overlay's data (`Perf`, a port of `perf.ts`:
+`src/perf.rs` the performance overlay's data (`Perf`:
 the engine's `perf::Sample`s stamped on arrival and the per-switch
 `timing::Stages` of the last `WINDOW`, recording only while on, the latency
 axis maximum never below `LATENCY_FLOOR` and the read axis maximum never
@@ -732,7 +732,7 @@ below `READ_FLOOR_BPS`; `latency_start`, the key else the selection change),
 `src/perfgraph.rs` the overlay on `d` (`Overlay`: the engine's
 `perf::Sampler`, whose samples reach the view as `Event::Perf`, and a 500 ms
 redraw, both only while shown; the pure layout, `x_of`, `y_of`, `stack` over
-the `page` line's stages and `shown`; `paint`, a port of `drawPerf`
+the `page` line's stages and `shown`; `paint`, which draws it
 as a 120 px band along the bottom of the preview canvas over the fit view
 and the 1:1 crop alike), `src/progress.rs` the status row's task indicators (`tasks`,
 every running task from the view's `Sources`, each a `Task` of its `Kind`,
@@ -743,7 +743,7 @@ the fixed kind order scan, trash (a Move to Trash / Delete Permanently run,
 its redo or undo), folder (a folder operation's run), update (its download or
 verify), a kind's running task before the operation the idle gate holds,
 which is unknown; `slots`, each kind's slot with its first task; `fraction`,
-a port of `progress.ts`'s `progressWidth`; `Ended`, the operation that last
+how full a counted one's circle is; `Ended`, the operation that last
 came back, listed until `LINGER` after its end, a cache clear left out;
 `failures`, the `get_status` error lines, each `Failure` with the `Source`
 its dismiss clears, the sidecar notes, the export listing's failure, the
@@ -766,8 +766,8 @@ error: the step note (`set_step_note`) and an import's result are
 transient in-app gpui-component notifications (`toast`, under one id, the
 next replacing it) and the update's restart notice a sticky one with
 `Restart Now` (`toast_restart`, pushed once),
-and `src/panels.rs` the panes shown (`Panels`, a
-port of `panels.ts` and the Tauri `panels_setting`: `toggle`, `toggle_sides`,
+and `src/panels.rs` the panes shown (`Panels`:
+`toggle`, `toggle_sides`,
 `from_setting` and `setting`, the `panels` value of the settings store, a
 missing or non-boolean entry meaning shown), which the window's
 `change_panels` sets on `toggleLeft`, `toggleRight`, `toggleStrip` and
@@ -796,12 +796,12 @@ the window's room on every window resize, and writes at the
 drag's end (neither read nor written under `--auto`), next to
 `open`, the OS folder picker whose folder opens as a click in the tree does
 unless another open came first, and `src/dropped.rs` the rules of a drop onto
-the window (a port of the Tauri `dropped_dir`: `single`, the one path a drop
+the window (`single`, the one path a drop
 names, `dropped_dir`, a directory as is and a file by its parent, and
 `DROP_TEXT`, the status line's refusal), which the window's root `div` takes
 through `on_drop::<ExternalPaths>`, resolving off the UI thread, a later drop
 winning, and opening the folder as a click in the tree does, while
-`drop_outline` draws the Tauri drag outline over the main area; `main.rs`'s
+`drop_outline` draws the drag outline over the main area; `main.rs`'s
 `open_main` starts the UI layers and opens the window, which `main` and the
 test-only `src/uitest.rs` both call (`Ui`, the view opened on GPUI's
 `TestAppContext` over a temporary index, library and settings store, GPUI's
@@ -819,11 +819,6 @@ they resolve the latest release, check the download against its
 `/Applications/Handpic.app` on macOS, `~/.local/bin/handpic` on Linux
 through the release's `install.sh` asset (`packaging/linux/install.sh`, a
 different script), and the silent per-user setup on Windows.
-
-The `.ts` files a `crates/app` module is called a port of (`sort.ts`,
-`filter.ts`, `focus.ts` and the rest), and the Tauri commands some are ported
-from, were the removed Tauri app's frontend and commands; they are in git
-history.
 
 ## Language
 
