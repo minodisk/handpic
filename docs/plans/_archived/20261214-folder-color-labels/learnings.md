@@ -82,6 +82,17 @@
   so a lock the test holds across `ui.update` would deadlock a run that waits
   on it; the rename test holds the store from a thread of its own.
 
+## Wrap-up
+
+- The agent's hands-on check ran on Linux on 2026-12-16 and passed
+  ([results.md](results.md)). The user's right-click check is still not run
+  and is filed in `todo.md`.
+- The `screenshot` tool cannot capture on Linux. Launching with
+  `WAYLAND_DISPLAY` empty puts the window under XWayland, where `XGetImage`
+  through `libX11.so.6` (Python's `ctypes`, no extra package) reads that window
+  alone.
+- The repeated re-listing below was reproduced in the running app.
+
 ## Deferred issues (todo candidates)
 
 - **Pending manual check (an agent's): the label on the tree row, over MCP.**
