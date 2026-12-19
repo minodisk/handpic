@@ -1887,8 +1887,9 @@ unchanged name (`rename::confirm_name`) and a rename while an import runs
 (`RENAME_REFUSED`). While `mcpAllowDestructive` is on it is an
 `Op::Rename` previewed as a `Pending`, whose confirm (refused while the gate
 holds an operation, which `gate_request` would drop) runs `request_rename`,
-the inline edit's own tail: run at once, or held for the scan's end with the
-row's pending name, then `run_rename` and `folder_renamed`, so the open
+the inline edit's own tail: run at once, or held with the row's pending
+name while the scan it cancels stops, then `run_rename` and
+`folder_renamed`, so the open
 folder follows its new path. While it is off, the equivalent of a dialog is
 the inline editor itself: the folder must be a row the tree draws, and
 `ask_rename` opens the editor on it with the name filled in and selected
@@ -6227,7 +6228,9 @@ way) or a run in flight: idle, it runs at once on `background_spawn`
 canceled without a join (`Running::cancel`), so it still ends through `Done`
 and `FacesDone`, whose `finished` drains the gate first. A run held while the
 listing itself ran has no scan yet; `opened` cancels the scan it starts when
-`cancels_scan(gate.waiting())`.
+`cancels_scan(gate.waiting())`. `cancels_scan` is true for `Move to Trash`,
+`Delete Permanently` and the folder `Rename…` (see "The tree's inline
+rename").
 
 - Rule: while a run is in flight the gate's in-flight count is up and
   `Resync::hold` keeps the resync busy, so a watcher change or a tree
@@ -6634,7 +6637,16 @@ selection; `rename.rs` is the pure part (`commit`, `edit_outcome`,
 - Rule: a confirmed name goes through the gate as `HeldOp::Rename` under
   `Rename…` (`gate_request`): run at once with no listing, scan or run under
   way, else held with its row showing the new name muted and italic after a
-  clock, `PENDING_TITLE` on hover, until it runs, without canceling the scan.
+  clock, `PENDING_TITLE` on hover, until it runs. Held during a scan, it
+  cancels the scan as a held `Move to Trash` does (`self.scan.cancel()`, and
+  `Resync::changed` marking a re-listing for the scan's end), so it runs as
+  soon as the scan's thread has ended (`finished` drains it), not after the
+  whole scan; held during a listing, `opened` cancels the scan it starts.
+  The reopen under the new path (`Resync::open` dropping the mark), or the
+  marked re-listing when the rename does not reopen the open folder (another
+  folder, a failure, a dropped or refused rename), rescans what the canceled
+  scan left. Held on another run in flight alone (`Resync::busy` false), it
+  cancels and marks nothing.
   `gate_request`, which the trash, the undo and the sidecar requests use
   too, discards first, so a held rename replaced by another request has its
   mark cleared and says `Rename… was canceled` (not when a re-edit of the
@@ -6656,10 +6668,10 @@ selection; `rename.rs` is the pure part (`commit`, `edit_outcome`,
   folder nor toggles the row; the open row toggles
   from its icon, indent, gaps or count, or with a modified click on the
   name.
-- The operations' rules during a scan, in one place: `Rename…`, `Rewrite
-  Sidecars from Index…` and `Delete Sidecars…` are held by the gate and
-  never cancel the scan; `Move to Trash` and `Delete Permanently` are held
-  and cancel it; `Rename by Capture Date…` is refused with `SCAN_RUNNING`;
+- The operations' rules during a scan, in one place: `Rewrite Sidecars from
+  Index…` and `Delete Sidecars…` are held by the gate and never cancel the
+  scan; `Move to Trash`, `Delete Permanently` and `Rename…` are held and
+  cancel it; `Rename by Capture Date…` is refused with `SCAN_RUNNING`;
   `Sequence JPEG Timestamps…` and `Import…` ignore the scan.
 - Seen on Windows 11 on 2026-11-22: a held rename's row showed `◷ Later`
   muted and italic with `Renames when the scan finishes` on hover, the pane
@@ -6672,6 +6684,14 @@ selection; `rename.rs` is the pure part (`commit`, `edit_outcome`,
   rename; no prefetch starts while a folder rename is in flight now (see "A
   folder rename releases the watches, then follows in the tree and
   reopens"). The real-device repeat is pending in `todo.md`.
+- Since 2026-12-19 a held rename cancels the scan instead (the entry above
+  is from before): on a folder of about 2000 files the pending row had
+  stayed for the whole scan. The UI test
+  `a_held_rename_cancels_the_scan_and_the_renamed_folder_scans_the_rest`
+  holds a `ReadSlots` pause that would keep the scan past the test's wait
+  and sees the folder renamed and reopened under it, then the rest scanned.
+  Not yet seen on Windows 11, including whether the earlier timing's
+  `Access denied` comes back (pending in `todo.md`).
 - Seen on Windows 11 on 2026-11-22: a single click on the open row's name
   opened the field after about 0.5 s; a double-click, a click followed by Up
   and two clicks about 280 ms apart opened none; two clicks about 480 ms

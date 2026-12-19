@@ -67,10 +67,14 @@ impl<T> IdleGate<T> {
 }
 
 /// Whether the operation held under `label` stops the running scan rather
-/// than waiting it out: its files are about to go, so scanning them is
-/// wasted.
+/// than waiting it out: a move to the Trash or a delete, whose files are
+/// about to go, so scanning them is wasted, and a folder `Rename…`, which
+/// should not wait for a scan its reopen or re-listing restarts anyway.
 pub fn cancels_scan(label: Option<&str>) -> bool {
-    matches!(label, Some("Move to Trash" | "Delete Permanently"))
+    matches!(
+        label,
+        Some("Move to Trash" | "Delete Permanently" | "Rename\u{2026}")
+    )
 }
 
 #[cfg(test)]
@@ -173,14 +177,14 @@ mod tests {
     }
 
     #[test]
-    fn cancels_scan_for_move_to_trash_and_delete_permanently() {
+    fn cancels_scan_for_move_to_trash_delete_permanently_and_rename() {
         assert!(cancels_scan(Some("Move to Trash")));
         assert!(cancels_scan(Some("Delete Permanently")));
+        assert!(cancels_scan(Some(crate::rename::LABEL)));
     }
 
     #[test]
     fn cancels_scan_not_for_the_operations_that_wait_out_the_scan_nor_for_none() {
-        assert!(!cancels_scan(Some("Rename…")));
         assert!(!cancels_scan(Some("Undo Move to Trash")));
         assert!(!cancels_scan(Some("Delete Sidecars")));
         assert!(!cancels_scan(None));

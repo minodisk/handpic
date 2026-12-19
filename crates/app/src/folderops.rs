@@ -2044,8 +2044,10 @@ impl Handpic {
 
     /// A confirmed name, through the gate under `Rename…`: run at once with
     /// no listing, scan or run under way, else held, its row showing the new
-    /// name in the pending style, without canceling the scan. Refused while
-    /// an import runs.
+    /// name in the pending style. A held rename cancels the scan, as a held
+    /// move to the Trash does, and runs once it has stopped; a listing under
+    /// way has its scan canceled as it starts (`opened`). Refused while an
+    /// import runs.
     pub(crate) fn request_rename(&mut self, path: String, name: String, cx: &mut Context<Self>) {
         if self.folderops.import_busy() {
             self.set_step_note(Some(RENAME_REFUSED.to_owned()), cx);
@@ -2063,7 +2065,18 @@ impl Handpic {
                 self.run_rename(held, cx);
             }
             Some(_) => {}
-            None => log::info!("rename: held for the scan's end"),
+            None => {
+                log::info!("rename: held for the scan's end");
+                // Held on another run in flight alone, there is no scan to
+                // stop and no listing to clear a mark.
+                if self.resync.busy() {
+                    self.scan.cancel();
+                    // Busy, so this only marks the re-listing at the scan's
+                    // end, which rescans what the canceled scan left when the
+                    // rename does not reopen the folder (an open drops it).
+                    self.resync.changed();
+                }
+            }
         }
         cx.notify();
     }
