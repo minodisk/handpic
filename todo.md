@@ -1011,3 +1011,23 @@ The `describe-without-tauri` feature rewrote the comments of `crates/engine/src/
 #### TODO
 
 - [ ] Decide whether to delete `accelerator_for` and `accelerator` with their tests. Done when both functions and their tests are gone with `mise run ci:local` passing (`forbidden` and its "is a menu accelerator" refusal stay), or a comment on them says why they are kept.
+
+### Docs: CLAUDE.md's `src/idle.rs` description names only Move to Trash and Delete Permanently beside `cancels_scan`
+
+#### Background
+
+The `rename-cancels-scan` feature made a held folder `Rename…` cancel the running scan too (`idle::cancels_scan` now covers `Rename…`), so the `src/idle.rs` description in `CLAUDE.md` is incomplete. It was left unchanged because that plan was constrained not to change `CLAUDE.md`. Plan: `docs/plans/_archived/20261219-rename-cancels-scan/plan.md`. Files: `CLAUDE.md`, `crates/app/src/idle.rs`.
+
+#### TODO
+
+- [ ] In `CLAUDE.md`'s `src/idle.rs` description, say that `cancels_scan` also covers a held folder `Rename…`, or reword it so the list of labels cannot go stale.
+
+### App: real-device check that a held folder rename cancels the running scan (rename-cancels-scan)
+
+#### Background
+
+`rename-cancels-scan` made a held folder `Rename…` (the tree's inline rename and MCP `rename_folder`) cancel the running scan instead of waiting for pass 1, 2 and 3 to end; the rename runs once the scan's thread has ended and the reopen rescans what was left. CI and the unit and UI tests (`idle.rs`, `uitest.rs`: `a_held_rename_cancels_the_scan_and_the_renamed_folder_scans_the_rest`) cover the gate and the resume; the Windows file-handle timing (a rename right after a cancel; an earlier held rename once failed with `Access denied (os error 5)`) was never exercised on a device. Plan: `docs/plans/_archived/20261219-rename-cancels-scan/plan.md`. Files: `crates/app/src/folderops.rs` (`request_rename`), `crates/app/src/idle.rs`, `crates/engine/src/rename.rs`.
+
+#### TODO
+
+- [ ] On Windows 11, driven by an agent through the MCP tools and `Handpic.log` (no key press needed): build the branch (`mise run app:dev` or a release build) with `mcpAllowDestructive` on, a fresh `--index`, `--settings` and `--log`, and a copy of a few hundred RAW files under `D:\Photos\tests\`. `open_folder`, then `rename_folder` and its confirm while `get_status` reports pass 2 (`analyzing`). Expect the log's `scan faces` line with `canceled=true`, `rename: … renamed to …` within seconds and no `Access denied (os error 5)`, the folder reopened under the new name, and the scan resuming on the remaining files only. Record the result in `docs/agents/app.md` beside the "Since 2026-12-19 a held rename cancels the scan" entry. Not runnable here: it needs a Windows 11 host, and this host is Linux (WSL2) whose agent cannot drive the Windows side.

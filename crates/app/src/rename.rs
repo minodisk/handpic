@@ -1,9 +1,9 @@
 //! The folder tree's inline rename, kept pure: which typed name is worth
-//! sending, the edit deciding once, the rename held until the scan ends and
-//! the name its row shows meanwhile, the slow second click that starts an
-//! edit, and the folders whose rename is in flight; the window draws the
-//! editor with `gpui-component`'s `Input` and runs the rename from
-//! `folderops.rs`.
+//! sending, the edit deciding once, the rename held until the scan it
+//! cancels has stopped and the name its row shows meanwhile, the slow second
+//! click that starts an edit, and the folders whose rename is in flight; the
+//! window draws the editor with `gpui-component`'s `Input` and runs the
+//! rename from `folderops.rs`.
 
 use std::time::{Duration, Instant};
 
@@ -88,9 +88,10 @@ pub fn commit(rename: &mut InlineRename, decision: Decision) -> Option<Decision>
     Some(decision)
 }
 
-/// A confirmed rename the gate holds until the scan ends: its row shows
-/// `name` in the pending style meanwhile. `id` tells two marks of the same
-/// path and name apart.
+/// A confirmed rename the gate holds until the scan it canceled has stopped
+/// (or the listing or run under way ends): its row shows `name` in the
+/// pending style meanwhile. `id` tells two marks of the same path and name
+/// apart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pending {
     id: u64,

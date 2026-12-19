@@ -72,10 +72,11 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   folder. `Enter` renames, `Escape` cancels, and a click anywhere else
   renames too; an empty or unchanged name just ends the edit, and while
   the edit is live every key goes to the text box. A rename confirmed
-  while a scan runs waits for the scan, the status line saying so, and
-  happens when it ends. Meanwhile the row shows the new name, muted and
-  italic, after a clock icon ("Renames when the scan finishes"), and still
-  opens the folder at its old path. Renaming it again edits the waiting
+  while a scan runs stops the scan and happens as soon as it has stopped,
+  the scan then picking up the remaining files. In that short wait the
+  status line says so and the row shows the new name, muted and italic,
+  after a clock icon ("Renames when the scan finishes"), and still opens
+  the folder at its old path. Renaming it again edits the waiting
   name: a different name replaces it, the original name cancels the
   rename, and `Escape` or the unchanged name keeps it. Opening another
   folder, or another operation pressed during the scan, drops the waiting

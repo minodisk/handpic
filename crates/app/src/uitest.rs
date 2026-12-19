@@ -1073,7 +1073,7 @@ fn a_folder_rename_in_flight_starts_no_prefetch() {
 }
 
 #[test]
-fn a_rename_held_over_the_scan_runs_at_its_end_and_the_ring_fills_again() {
+fn a_rename_held_over_the_listing_runs_once_the_canceled_scan_ends_and_the_ring_fills_again() {
     let mut ui = Ui::open();
     let folder = ui.dir().join("photos");
     fs::create_dir(&folder).unwrap();
@@ -1106,6 +1106,47 @@ fn a_rename_held_over_the_scan_runs_at_its_end_and_the_ring_fills_again() {
     });
 }
 
+/// The scan's reads wait while `pause` is held, longer than `WAIT` in all
+/// over these files, so only a canceled scan lets the rename run within it.
+#[test]
+fn a_held_rename_cancels_the_scan_and_the_renamed_folder_scans_the_rest() {
+    let mut ui = Ui::open();
+    let folder = ui.dir().join("photos");
+    fs::create_dir(&folder).unwrap();
+    let names: Vec<String> = (0..24).map(|i| format!("{i:02}.dng")).collect();
+    for name in &names {
+        fs::write(folder.join(name), dng(1)).unwrap();
+    }
+    let path = folder.to_string_lossy().into_owned();
+    let pause = ui.read(|view| view.slots.pause());
+    ui.update(|view, cx| view.open_from_tree(path.clone(), cx).detach());
+    ui.wait_until("the scan under way", |view| {
+        view.scan_status.pass().is_some()
+    });
+    let held = ui.update(|view, cx| {
+        view.request_rename(path, "renamed".into(), cx);
+        view.gate.waiting()
+    });
+    assert_eq!(held, Some(crate::rename::LABEL));
+    ui.wait_until("the held rename's reopen", |view| {
+        !view.renaming()
+            && view
+                .dir
+                .as_ref()
+                .is_some_and(|dir| dir.ends_with("renamed"))
+    });
+    assert!(ui.dir().join("renamed").exists());
+    assert!(!folder.exists());
+    drop(pause);
+    ui.wait_idle("the renamed folder's scan", names.len());
+    ui.read(|view| {
+        for file in &view.all {
+            let facts = view.facts.get(file).expect("the file's facts");
+            assert!(facts.sharpness.is_some(), "no pass 2 value for {file}");
+        }
+    });
+}
+
 #[test]
 fn the_task_list_holds_the_scan_beside_a_held_rename_and_empties_at_the_end() {
     let mut ui = Ui::open();
@@ -1119,10 +1160,19 @@ fn the_task_list_holds_the_scan_beside_a_held_rename_and_empties_at_the_end() {
     // The scan's reads wait while this pause is held, so its task is there to
     // be seen however fast the machine is.
     let pause = ui.read(|view| view.slots.pause());
-    let held = ui.update(|view, cx| {
-        view.open_from_tree(path.clone(), cx).detach();
+    ui.update(|view, cx| view.open_from_tree(path.clone(), cx).detach());
+    ui.wait_until("the scan's counted task", |view| {
+        view.scan_status.pass().is_some()
+            && view
+                .tasks()
+                .first()
+                .is_some_and(|task| task.kind == progress::Kind::Scan)
+    });
+    // The rename cancels the scan, whose task stays listed until the scan's
+    // thread has ended, so both are seen within the one update.
+    let (tasks, pass) = ui.update(|view, cx| {
         view.request_rename(path, "renamed".into(), cx);
-        view.tasks()
+        (view.tasks(), view.scan_status.pass().unwrap())
     });
     let waiting = progress::Task {
         kind: progress::Kind::Folder,
@@ -1132,20 +1182,13 @@ fn the_task_list_holds_the_scan_beside_a_held_rename_and_empties_at_the_end() {
         cancel: false,
         waiting: true,
     };
-    assert_eq!(held.last(), Some(&waiting));
-    ui.wait_until("the scan's task beside the held rename", |view| {
-        let tasks = view.tasks();
-        tasks.len() == 2 && tasks[0].kind == progress::Kind::Scan
-    });
-    let tasks = ui.read(|view| view.tasks());
+    assert_eq!(tasks.len(), 2);
     assert_eq!(tasks[1], waiting);
     let progress::Amount::Counted { done, total } = tasks[0].amount else {
         panic!("the scan is counted: {:?}", tasks[0]);
     };
-    let pass = ui.read(|view| view.scan_status.pass()).unwrap();
     assert_eq!((pass.1, pass.2), (done, total));
     assert_eq!(tasks[0].tip, format!("{} {done}/{total}", pass.0));
-    drop(pause);
     ui.wait_until("the held rename's reopen", |view| {
         !view.renaming()
             && view
@@ -1153,6 +1196,7 @@ fn the_task_list_holds_the_scan_beside_a_held_rename_and_empties_at_the_end() {
                 .as_ref()
                 .is_some_and(|dir| dir.ends_with("renamed"))
     });
+    drop(pause);
     ui.wait_idle("the renamed folder's preview", 3);
     assert!(ui.read(|view| view.tasks().is_empty()));
 }
