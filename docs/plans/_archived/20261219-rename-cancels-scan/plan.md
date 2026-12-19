@@ -174,3 +174,5 @@ stops, the rename runs as soon as the scan's thread has ended, and the reopen
   later than they would have. Nothing stored is lost.
 
 ## Progress
+
+(2026-12-19) Step 1 complete
