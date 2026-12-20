@@ -46,6 +46,11 @@ the two repository secrets `RELEASE_APP_CLIENT_ID` (the App's Client ID) and
 - The `client-id` input, not `app-id`: at v3 `app-id` carries
   `deprecationMessage: "Use 'client-id' instead."`. Hence the secret
   `RELEASE_APP_CLIENT_ID` rather than `RELEASE_APP_ID`.
+- (2026-12-20, the user's decision) The Client ID is read from the
+  repository variable `vars.RELEASE_APP_CLIENT_ID`, not a secret: it is not
+  secret, and a value that is not secret goes in a variable. Only
+  `RELEASE_APP_PRIVATE_KEY` stays a repository secret. The plan's earlier
+  wording of two secrets is kept as the history.
 
 ## Steps
 

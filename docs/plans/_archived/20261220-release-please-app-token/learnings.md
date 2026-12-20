@@ -18,13 +18,17 @@
   first `mise run ci:local` failed on it. `.github/actionlint.yaml` now ignores
   exactly those two messages for `release.yml`; drop them once an actionlint
   release knows v3.
+- After the PR was opened, the user moved the Client ID from a secret to the
+  repository variable `RELEASE_APP_CLIENT_ID` (`vars.`), since it is not
+  secret; the private key stays a secret. The actionlint ignores were
+  unaffected (they name the action's inputs, not the expressions).
 
 ## Deferred issues (todo candidates)
 
 - Pending manual check (Step 1): after the user creates the GitHub App,
   installs it on `minodisk/handpic` only with `Contents` and `Pull requests`
-  read and write, and registers the repository secrets
-  `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`, merge the PR and
+  read and write, and registers the repository variable
+  `RELEASE_APP_CLIENT_ID` and the secret `RELEASE_APP_PRIVATE_KEY`, merge the PR and
   verify on GitHub that the merge's Release run (`gh run list --workflow
   release.yml`, `gh run view <run ID>`) has a successful `release-please` job
   and that the open PR on `release-please--branches--main` lists #1428 in its

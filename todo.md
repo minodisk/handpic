@@ -5,13 +5,13 @@
 
 #### Background
 
-The `release-please-app-token` feature moved the `release-please` job of `.github/workflows/release.yml` from the expired `RELEASE_PLEASE_TOKEN` PAT to an installation token of a GitHub App (`actions/create-github-app-token@v3`, secrets `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`). CI covers the workflow's syntax (actionlint), but `release-please` runs only on a push to `main`, so the token step, the two secrets and the release PR were never exercised before the merge. The Release run 50435624689 (the merge of #1428) failed with `Bad credentials` and opened no release PR. Plan: `docs/plans/_archived/20261220-release-please-app-token/plan.md`.
+The `release-please-app-token` feature moved the `release-please` job of `.github/workflows/release.yml` from the expired `RELEASE_PLEASE_TOKEN` PAT to an installation token of a GitHub App (`actions/create-github-app-token@v3`, the repository variable `RELEASE_APP_CLIENT_ID` and the secret `RELEASE_APP_PRIVATE_KEY`). CI covers the workflow's syntax (actionlint), but `release-please` runs only on a push to `main`, so the token step, the variable and the secret and the release PR were never exercised before the merge. The Release run 50435624689 (the merge of #1428) failed with `Bad credentials` and opened no release PR. Plan: `docs/plans/_archived/20261220-release-please-app-token/plan.md`.
 
 Files: `.github/workflows/release.yml`, `docs/agents/app.md`.
 
 #### TODO
 
-- [ ] On any platform, after the user has created the App, installed it on `minodisk/handpic` only (Contents and Pull requests, Read and write) and registered both secrets, and the change is merged: `gh run list --workflow release.yml`, then `gh run view <run ID>` on the merge's run. Expected: the `release-please` job succeeds, and `gh pr list --head release-please--branches--main --state open` shows a PR whose changelog lists #1428. If the job fails naming the `workflows` permission, the user adds `Workflows: Read and write` to the App and the job is re-run (record it in `docs/agents/app.md`). Not runnable here: needs the user's App and secrets and the merge first.
+- [ ] On any platform, after the user has created the App, installed it on `minodisk/handpic` only (Contents and Pull requests, Read and write) and registered the variable `RELEASE_APP_CLIENT_ID` and the secret `RELEASE_APP_PRIVATE_KEY`, and the change is merged: `gh run list --workflow release.yml`, then `gh run view <run ID>` on the merge's run. Expected: the `release-please` job succeeds, and `gh pr list --head release-please--branches--main --state open` shows a PR whose changelog lists #1428. If the job fails naming the `workflows` permission, the user adds `Workflows: Read and write` to the App and the job is re-run (record it in `docs/agents/app.md`). Not runnable here: needs the user's App, variable and secret and the merge first.
 - [ ] Ask the user whether to delete the unused `RELEASE_PLEASE_TOKEN` secret once the run above has passed.
 
 ### CI: drop the actionlint ignores for `actions/create-github-app-token@v3` once actionlint knows v3 (release-please-app-token)
