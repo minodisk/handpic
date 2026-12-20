@@ -1127,6 +1127,20 @@ pushes' `release-please` runs nor another candidate.
   never prints the key.
 - Rule: `assets.sh` is the one list of a release's asset names; a new or
   renamed package changes it with the packaging script.
+- Rule: the `release-please` job authenticates with a GitHub App
+  installation token that `actions/create-github-app-token` mints on every
+  run from the repository variable `RELEASE_APP_CLIENT_ID` (the App's
+  Client ID) and the repository secret `RELEASE_APP_PRIVATE_KEY` (its PEM
+  private key). The Client ID is a variable because it is not secret: a
+  value that is not secret goes in a variable, where it stays readable, and
+  only the key in a secret. Both are the repository's, not the `release`
+  environment's: the job declares no environment. The App is installed on this repository only, with
+  `Contents` and `Pull requests` read and write. Not `GITHUB_TOKEN`: a PR it
+  authors triggers no `ci.yml`, so the required `ci` check would never
+  report on the release PR. Not a PAT: it expires, as the one used before
+  did (run 50435624689 failed with `Bad credentials`). The App, its key, the
+  variable and the secret are the user's to change; no agent reads, copies
+  or asks for the key.
 - Rule (decided 2026-11-26, plan `20261126-release-key-environment`): the
   production key lives only in the `release` environment, whose deployment
   branch policy allows only `main` (a custom branch policy, admins not

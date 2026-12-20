@@ -38,8 +38,11 @@ concurrency:
 
 jobs:
   # Opens or updates the release PR, and creates the tag and a draft GitHub
-  # release when that PR is merged. The PAT makes the release PR trigger ci.yml, which
-  # GITHUB_TOKEN-authored PRs do not.
+  # release when that PR is merged. It authenticates with a GitHub App
+  # installation token minted on every run: a GITHUB_TOKEN-authored PR does not
+  # trigger ci.yml, so the required ci check would never report, and the PAT
+  # used before expired. The App is installed on this repository only, with
+  # Contents and Pull requests read and write.
   release-please:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -47,10 +50,15 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      - id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       - id: release
         uses: googleapis/release-please-action@v4
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
 
   # Fails before any build of about 75 minutes: on a version the run may not
   # build or publish, and on an UPDATE_SIGNING_KEY secret that is empty, does
