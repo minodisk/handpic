@@ -46,13 +46,23 @@ jobs:
           EOF
           fi
 
-      # The traffic API needs a PAT with Administration read access, which
-      # GITHUB_TOKEN cannot be given. The same token serves every call, and a
-      # missing or under-scoped one fails the run instead of skipping traffic,
-      # so the problem shows before the 14-day window rolls past.
+      # The traffic API needs Administration read access, which GITHUB_TOKEN
+      # cannot be given, so every run mints a GitHub App installation token,
+      # narrowed to Administration and Contents read. Unlike the personal
+      # access token used before, which expired, it does not run out. The same
+      # token serves every call, and a missing or under-scoped one fails the
+      # run instead of skipping traffic, so the problem shows before the
+      # 14-day window rolls past.
+      - id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-administration: read
+          permission-contents: read
       - name: Take the snapshot
         env:
-          GH_TOKEN: ${{ secrets.STATS_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
         run: tools/stats/snapshot.sh stats
 

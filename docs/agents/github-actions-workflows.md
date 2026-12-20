@@ -19,8 +19,8 @@ Source: the
 
 The first `workflow_dispatch` of the Stats workflow failed with
 `gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN
-environment variable`, although `gh secret list` listed `STATS_TOKEN`. The
-secret had been registered with an empty value: the Git Bash recipe
+environment variable`, although `gh secret list` listed the token secret the
+workflow read then. The secret had been registered with an empty value: the Git Bash recipe
 `read -rs T && printf '%s' "$T" | gh secret set ...` stores whatever was
 read, and nothing had been pasted before Enter. `gh secret list` shows only
 names and dates, so it cannot tell an empty secret from a set one. The tell
@@ -30,6 +30,26 @@ is the run log: the step's environment prints an empty `GH_TOKEN:` line.
   is non-empty before piping it to `gh secret set`. When a `gh` step asks for
   `GH_TOKEN`, look for an empty `GH_TOKEN:` in the run log before suspecting
   the workflow.
+
+### Mint a GitHub App token per run, narrowed per workflow (Inferred)
+
+A fine-grained personal access token expires: the one the Stats workflow
+read stopped every scheduled run from 2026-12-16 with
+`gh: Bad credentials (HTTP 401)`. `stats.yml` now mints an installation
+token with `actions/create-github-app-token@v3` from the App's Client ID, a
+repository variable (`vars.RELEASE_APP_CLIENT_ID`, as it is not secret), and
+its private key, a repository secret, on every run. Its `permission-*` inputs narrow the token below
+what the App is installed with (`stats.yml` asks for Administration and
+Contents read only); a permission the installation lacks, such as one added
+to the App but not yet accepted on its installation, fails the token step.
+actionlint 1.7.12 predates v3: it reports `client-id` as undefined and
+`app-id` as missing, so each workflow file using the action needs those two
+messages ignored under its own `paths` entry in `.github/actionlint.yaml`.
+
+- Rule: read a permission `GITHUB_TOKEN` cannot be given through an App
+  token minted in the job, with `client-id` (v3 deprecates `app-id`) and the
+  `permission-*` inputs the job needs, never a PAT. Add the workflow file's
+  ignore entry to `.github/actionlint.yaml`.
 
 ### Pushing a workflow change needs the `workflow` scope (Hit)
 

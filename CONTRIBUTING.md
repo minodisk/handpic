@@ -115,7 +115,7 @@ The [Stats workflow](./.github/workflows/stats.yml) runs once a day and
 commits a snapshot to the orphan `stats` branch, which holds only CSV files
 and a README (no code, no CI). `downloads.csv` has the columns
 `date,tag,asset,download_count`: one row per asset of every release
-(prereleases and drafts included) per day, dated in UTC. The counts are the
+(prereleases included, drafts not) per day, dated in UTC. The counts are the
 cumulative totals GitHub reports, so the downloads of a period are the
 difference between two dated rows. Every asset keeps its own row, so what
 people download can be told apart from what only the updater fetches. In
@@ -143,12 +143,16 @@ keeps for 14 days at most:
   aggregate and a missed day is lost.
 - `stars.csv`: `date,stargazers_count,forks_count`, the totals on that day.
 
-The workflow reads all of them with the `STATS_TOKEN` repository secret, a
-fine-grained personal access token for this repository with
-`Contents: Read and write` and `Administration: Read-only` (the traffic API
-needs the latter, which `GITHUB_TOKEN` cannot be granted). A missing, expired
-or under-scoped secret fails the run, downloads included, rather than
-silently skipping traffic; renew it before the 14-day window runs out.
+The workflow reads all of them with an installation token of the GitHub App
+whose Client ID is the `RELEASE_APP_CLIENT_ID` repository variable and whose
+private key is the `RELEASE_APP_PRIVATE_KEY` repository secret (both shared
+with release-please),
+installed on this repository only. The App holds `Administration: Read-only`, which the
+traffic API needs and `GITHUB_TOKEN` cannot be granted. Every run mints a
+fresh token narrowed to Administration and Contents read, so nothing expires
+between runs. A missing or malformed Client ID or key, or a permission the App's
+installation lacks, fails the run, downloads included, rather than silently
+skipping traffic.
 
 To take a snapshot now, run the workflow by hand from the Actions tab or with
 `gh workflow run stats.yml`. A second run on the same UTC day replaces that
