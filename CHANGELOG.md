@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.1](https://github.com/minodisk/handpic/compare/v2.7.0...v2.7.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **app:** cancel the running scan for a held folder rename ([#1428](https://github.com/minodisk/handpic/issues/1428)) ([a576614](https://github.com/minodisk/handpic/commit/a576614db04ed276ee6637246312d0829ebf7060))
+
 ## [2.7.0](https://github.com/minodisk/handpic/compare/v2.6.0...v2.7.0) (2026-12-15)
 
 
