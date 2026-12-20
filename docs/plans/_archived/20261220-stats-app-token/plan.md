@@ -44,8 +44,9 @@ Decided by the user: the workflow shares the GitHub App that the
 `release-please` job of `release.yml` moves to in the plan
 `docs/plans/_archived/20261220-release-please-app-token/plan.md` of the branch
 `chore/release-please-app-token` (not merged when this plan was written). It
-uses the same two repository secrets, `RELEASE_APP_CLIENT_ID` (the App's
-Client ID) and `RELEASE_APP_PRIVATE_KEY` (its PEM private key).
+uses the same repository variable `RELEASE_APP_CLIENT_ID` (the App's Client
+ID, not a secret) and repository secret `RELEASE_APP_PRIVATE_KEY` (its PEM
+private key).
 
 Out of this plan, done by the user by hand and checked by the main agent:
 
@@ -58,7 +59,8 @@ Out of this plan, done by the user by hand and checked by the main agent:
   App to approve an added permission; until then a token asking for it is
   refused).
 - Installing the App on `minodisk/handpic` only.
-- Registering the two repository secrets, on their page on github.com.
+- Registering the repository variable and the repository secret, on their
+  pages on github.com.
 - Deleting `STATS_TOKEN`. It is not part of this change; the user is asked
   after the first successful run on `main`.
 
@@ -74,8 +76,8 @@ Out of this plan, done by the user by hand and checked by the main agent:
       README.md` prints nothing (the name stays only under `docs/plans/`,
       whose `_archived/` and `review-history/` folders are not touched)
     - The `snapshot` job has an `actions/create-github-app-token@v3` step
-      with an `id`, given `client-id` and `private-key` from the two
-      repository secrets and `permission-administration: read` and
+      with an `id`, given `client-id` from the repository variable and
+      `private-key` from the repository secret and `permission-administration: read` and
       `permission-contents: read`, and the `Take the snapshot` step's
       `GH_TOKEN` is that step's `token` output. The triggers, the
       `concurrency` block, the workflow-level `permissions: contents: write`,
@@ -92,7 +94,7 @@ Out of this plan, done by the user by hand and checked by the main agent:
       `.github/workflows/stats.yml` ignoring exactly the two false errors of
       actionlint 1.7.12 on `client-id`, with the comment that explains them
     - `CONTRIBUTING.md`, section "Promotion stats": the token paragraph
-      describes the App token (the two secret names, the App installed on
+      describes the App token (the variable and secret names, the App installed on
       this repository only, the `Administration: Read-only` permission the
       traffic API needs and `GITHUB_TOKEN` cannot be granted, the token
       narrowed to Administration and Contents read, that it is minted per run
@@ -109,8 +111,9 @@ Out of this plan, done by the user by hand and checked by the main agent:
     - The PR's GitHub checks pass, the required `ci` check among them
     - Before the merge (the main agent's check, not the implementer's; GitHub
       through `gh` shell commands, no build or other material; it needs the
-      user's manual steps above done first): `gh secret list` shows
-      `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`. It cannot tell an
+      user's manual steps above done first): `gh variable list` shows
+      `RELEASE_APP_CLIENT_ID` and `gh secret list`
+      `RELEASE_APP_PRIVATE_KEY`. The latter cannot tell an
       empty secret from a set one, so the proof is a run of the branch's
       workflow: `gh workflow run stats.yml --ref <branch>`, then
       `gh run list --workflow stats.yml` and `gh run view <run ID>` show it
@@ -139,7 +142,7 @@ Out of this plan, done by the user by hand and checked by the main agent:
       - id: app-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-administration: read
           permission-contents: read

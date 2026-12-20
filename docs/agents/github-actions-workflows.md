@@ -36,8 +36,9 @@ is the run log: the step's environment prints an empty `GH_TOKEN:` line.
 A fine-grained personal access token expires: the one the Stats workflow
 read stopped every scheduled run from 2026-12-16 with
 `gh: Bad credentials (HTTP 401)`. `stats.yml` now mints an installation
-token with `actions/create-github-app-token@v3` from the App's Client ID and
-private key on every run. Its `permission-*` inputs narrow the token below
+token with `actions/create-github-app-token@v3` from the App's Client ID, a
+repository variable (`vars.RELEASE_APP_CLIENT_ID`, as it is not secret), and
+its private key, a repository secret, on every run. Its `permission-*` inputs narrow the token below
 what the App is installed with (`stats.yml` asks for Administration and
 Contents read only); a permission the installation lacks, such as one added
 to the App but not yet accepted on its installation, fails the token step.

@@ -19,3 +19,13 @@
   **Inferred**: no run with the App token has happened yet. Once the
   pre-merge run succeeds (or the token step fails on an unaccepted
   permission), the tag can become Measured / Hit.
+
+## Client ID as a repository variable
+
+- 2026-12-20, by the user's decision, the App's Client ID moved to the
+  repository variable `RELEASE_APP_CLIENT_ID` (`vars.RELEASE_APP_CLIENT_ID`),
+  since it is not secret; the private key stays the repository secret
+  `RELEASE_APP_PRIVATE_KEY`. The release side (PR #1429) follows the same
+  rule. The first trial run on the branch, run 50588591844, failed at the
+  token step because `client-id` was empty: `secrets.RELEASE_APP_CLIENT_ID`
+  did not exist.

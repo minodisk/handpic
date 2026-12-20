@@ -144,12 +144,13 @@ keeps for 14 days at most:
 - `stars.csv`: `date,stargazers_count,forks_count`, the totals on that day.
 
 The workflow reads all of them with an installation token of the GitHub App
-whose Client ID and private key are the `RELEASE_APP_CLIENT_ID` and
-`RELEASE_APP_PRIVATE_KEY` repository secrets (shared with release-please),
+whose Client ID is the `RELEASE_APP_CLIENT_ID` repository variable and whose
+private key is the `RELEASE_APP_PRIVATE_KEY` repository secret (both shared
+with release-please),
 installed on this repository only. The App holds `Administration: Read-only`, which the
 traffic API needs and `GITHUB_TOKEN` cannot be granted. Every run mints a
 fresh token narrowed to Administration and Contents read, so nothing expires
-between runs. A missing or malformed secret, or a permission the App's
+between runs. A missing or malformed Client ID or key, or a permission the App's
 installation lacks, fails the run, downloads included, rather than silently
 skipping traffic.
 
