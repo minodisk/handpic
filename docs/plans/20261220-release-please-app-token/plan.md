@@ -142,3 +142,5 @@ the two repository secrets `RELEASE_APP_CLIENT_ID` (the App's Client ID) and
   whether to delete it is asked after the merge-time run has passed.
 
 ## Progress
+
+- (2026-12-20) Step 1 complete, except the merge-time checks of its "Done when" (the two secrets registered, the Release run's release-please job passing and the release PR listing #1428) that are still pending as learnings.md records
