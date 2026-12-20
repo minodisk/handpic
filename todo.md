@@ -1,6 +1,31 @@
 # todo
 
 ## Cross-cutting / other
+### Release: check that the GitHub App token lets release-please open the release PR (release-please-app-token)
+
+#### Background
+
+The `release-please-app-token` feature moved the `release-please` job of `.github/workflows/release.yml` from the expired `RELEASE_PLEASE_TOKEN` PAT to an installation token of a GitHub App (`actions/create-github-app-token@v3`, secrets `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`). CI covers the workflow's syntax (actionlint), but `release-please` runs only on a push to `main`, so the token step, the two secrets and the release PR were never exercised before the merge. The Release run 50435624689 (the merge of #1428) failed with `Bad credentials` and opened no release PR. Plan: `docs/plans/_archived/20261220-release-please-app-token/plan.md`.
+
+Files: `.github/workflows/release.yml`, `docs/agents/app.md`.
+
+#### TODO
+
+- [ ] On any platform, after the user has created the App, installed it on `minodisk/handpic` only (Contents and Pull requests, Read and write) and registered both secrets, and the change is merged: `gh run list --workflow release.yml`, then `gh run view <run ID>` on the merge's run. Expected: the `release-please` job succeeds, and `gh pr list --head release-please--branches--main --state open` shows a PR whose changelog lists #1428. If the job fails naming the `workflows` permission, the user adds `Workflows: Read and write` to the App and the job is re-run (record it in `docs/agents/app.md`). Not runnable here: needs the user's App and secrets and the merge first.
+- [ ] Ask the user whether to delete the unused `RELEASE_PLEASE_TOKEN` secret once the run above has passed.
+
+### CI: drop the actionlint ignores for `actions/create-github-app-token@v3` once actionlint knows v3 (release-please-app-token)
+
+#### Background
+
+The `release-please-app-token` feature mints the release-please token with `actions/create-github-app-token@v3` and its `client-id` input. actionlint 1.7.12, the newest release and the one `mise.toml` pins, bundles the action's metadata from before v3: it reports `client-id` as undefined and `app-id` as required, though v3's `action.yml` defines `client-id` and deprecates `app-id`. `.github/actionlint.yaml` therefore ignores exactly those two messages for `release.yml`. Plan: `docs/plans/_archived/20261220-release-please-app-token/plan.md`.
+
+Files: `.github/actionlint.yaml`, `.github/workflows/release.yml`, `mise.toml`.
+
+#### TODO
+
+- [ ] Once an actionlint release bundles `actions/create-github-app-token@v3`'s inputs, bump the `mise.toml` pin, remove the two `ignore` entries of `.github/actionlint.yaml` (and the file, if it is left empty), and check that `mise run ci:local` still passes on `release.yml`.
+
 ### Release: check that the regenerated release PR bumps only Handpic's crates in the lockfiles
 
 #### Background
