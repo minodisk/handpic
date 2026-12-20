@@ -4,8 +4,9 @@
 
 - The old secret's name appeared outside `docs/plans/_archived/` only in
   `.github/workflows/release.yml`; `docs/agents/app.md` never named it, so the
-  new rule there is an addition, placed before the signing key's `env` rule
-  after the `UPDATE_SIGNING_KEY` rule.
+  new rule there is an addition, placed after the `assets.sh` rule, so
+  the signing key's `env` rule still follows the signing-key bullet it
+  describes.
 - The change cannot be exercised before the merge: `release-please` runs only
   on a push to `main`, so the merge-time Release run is the first real test of
   the App token and the two secrets.

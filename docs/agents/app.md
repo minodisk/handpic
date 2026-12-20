@@ -1121,6 +1121,12 @@ pushes' `release-please` runs nor another candidate.
   `gh secret list --env release` cannot tell an empty secret from a set one
   ([`github-actions-workflows.md`](./github-actions-workflows.md#an-empty-secret-looks-set-in-gh-secret-list-hit)),
   which is what the guard is for.
+- Rule: the key reaches a job only through `env` on the one step that signs;
+  `sign-production.sh` decodes it into a `mktemp -d` folder under `umask
+  077`, signs through `mise run app:sign` and removes the folder on exit. It
+  never prints the key.
+- Rule: `assets.sh` is the one list of a release's asset names; a new or
+  renamed package changes it with the packaging script.
 - Rule: the `release-please` job authenticates with a GitHub App
   installation token that `actions/create-github-app-token` mints on every
   run from the repository secrets `RELEASE_APP_CLIENT_ID` (the App's Client
@@ -1133,12 +1139,6 @@ pushes' `release-please` runs nor another candidate.
   did (run 50435624689 failed with `Bad credentials`). The App, its key and
   the secrets are the user's to change; no agent reads, copies or asks for
   the key.
-- Rule: the key reaches a job only through `env` on the one step that signs;
-  `sign-production.sh` decodes it into a `mktemp -d` folder under `umask
-  077`, signs through `mise run app:sign` and removes the folder on exit. It
-  never prints the key.
-- Rule: `assets.sh` is the one list of a release's asset names; a new or
-  renamed package changes it with the packaging script.
 - Rule (decided 2026-11-26, plan `20261126-release-key-environment`): the
   production key lives only in the `release` environment, whose deployment
   branch policy allows only `main` (a custom branch policy, admins not
