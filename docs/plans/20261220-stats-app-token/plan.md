@@ -237,3 +237,5 @@ Out of this plan, done by the user by hand and checked by the main agent:
   whether to delete it is asked after the first successful run on `main`.
 
 ## Progress
+
+- (2026-12-20) Step 1 complete
