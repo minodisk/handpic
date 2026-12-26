@@ -44,12 +44,11 @@ use handpic_engine::{
 use crate::companion::{FolderOp, Op};
 use crate::datefolder::{self, DateFolderFlow};
 use crate::dialog::{self, Button, Content, Dialog, Row, Style};
-use crate::import::{self, ImportFlow};
+use crate::import::{self, ImportFlow, Uses};
 use crate::judgment::State;
 use crate::rename::{
-    self, Decision, Held, InlineRename, Outcome, PENDING_TITLE, Pending, PendingRename,
-    RENAME_REFUSED, RENAMING, RenamesInFlight, SLOW_CLICK_DELAY, SlowClick, commit, display_name,
-    edit_outcome,
+    self, Decision, Held, InlineRename, Outcome, PENDING_TITLE, Pending, PendingRename, RENAMING,
+    RenamesInFlight, SLOW_CLICK_DELAY, SlowClick, commit, display_name, edit_outcome,
 };
 use crate::scan::Event;
 use crate::sequence::{self, SequenceFlow};
@@ -74,6 +73,9 @@ pub struct FolderOps {
     /// The plan the import dialog shows, which its run copies.
     import_plan: Option<ImportPlan>,
     import_previews: u64,
+    /// The folders the import run uses, unknown until it has created its
+    /// destination folders.
+    import_uses: Uses,
     /// The import dialog while its run goes on with the dialog aside.
     aside: Option<Dialog>,
     import_cancel: Option<Arc<AtomicBool>>,
@@ -111,10 +113,20 @@ impl FolderOps {
         self.sidecars.busy() || self.sequence.busy() || self.import_busy() || self.date.busy()
     }
 
-    /// An import is under way, its dialog shown or not; a folder rename is
-    /// refused meanwhile.
+    /// An import is under way, its dialog shown or not; a rename of a
+    /// folder it uses is refused meanwhile (`import_uses`).
     pub fn import_busy(&self) -> bool {
         self.import.busy()
+    }
+
+    /// The folders the import under way uses, `None` without one.
+    pub fn import_uses(&self) -> Option<&Uses> {
+        self.import_busy().then_some(&self.import_uses)
+    }
+
+    /// Why the import under way refuses a rename of the folder `path`.
+    fn rename_refusal(&self, path: &str) -> Option<&'static str> {
+        self.import_uses()?.rename_refusal(path, IGNORE_CASE)
     }
 
     /// A folder was opened afresh: the last import's result goes.
@@ -221,10 +233,12 @@ pub enum Message {
     SidecarProgress { done: usize, total: usize },
 }
 
-/// A previewed import: its id, the source and the destination root the run's
-/// log line names, and the plan.
+/// A previewed import: its id, the source as the tree named it (`dir`), the
+/// canonical source and the destination root the run's log line names, and
+/// the plan.
 struct ImportPlan {
     id: u64,
+    dir: String,
     source: String,
     root: String,
     plan: Plan,
@@ -875,6 +889,7 @@ impl Handpic {
                         preview,
                         Some(ImportPlan {
                             id,
+                            dir: read,
                             source,
                             root: settings.root,
                             plan,
@@ -959,7 +974,11 @@ impl Handpic {
             return;
         };
         let Some(ImportPlan {
-            source, root, plan, ..
+            dir,
+            source,
+            root,
+            plan,
+            ..
         }) = self
             .folderops
             .import_plan
@@ -1010,10 +1029,13 @@ impl Handpic {
             log::info!("{}", importer::log_line(&from, &root, &ran));
             let _ = reply.send(ran);
         });
+        let spellings = vec![dir, context::shown_path(&source)];
         cx.spawn(async move |this, cx| {
             let opening = match folders.await {
                 Ok(folders) => this
-                    .update(cx, |this, cx| this.import_started(run, &folders, cx))
+                    .update(cx, |this, cx| {
+                        this.import_started(run, spellings, folders, cx)
+                    })
                     .ok()
                     .flatten(),
                 Err(_) => None,
@@ -1040,12 +1062,15 @@ impl Handpic {
         cx.notify();
     }
 
-    /// The run `run` created its destination `folders`: its dialog steps
-    /// aside unless a cancel was asked for, and the first folder opens.
+    /// The run `run` of `source`, in its spellings, created its destination
+    /// `folders`: a rename of another folder is allowed from here on, its
+    /// dialog steps aside unless a cancel was asked for, and the first
+    /// folder opens.
     fn import_started(
         &mut self,
         run: u64,
-        folders: &[String],
+        source: Vec<String>,
+        folders: Vec<String>,
         cx: &mut Context<Self>,
     ) -> Option<Task<()>> {
         if !self.folderops.import.accepts(run) {
@@ -1059,8 +1084,12 @@ impl Handpic {
             self.follow_folder_dialog(cx);
         }
         cx.notify();
-        let first = folders.first()?;
-        Some(self.open_from_tree(first.clone(), cx))
+        let first = folders.first().cloned();
+        self.folderops.import_uses = Uses::Folders {
+            source,
+            destinations: folders,
+        };
+        Some(self.open_from_tree(first?, cx))
     }
 
     /// The run `run` ended: the dialog closes, the failures go to the notes,
@@ -1078,6 +1107,7 @@ impl Handpic {
         self.folderops.import_progress = None;
         self.folderops.import_cancel = None;
         self.folderops.import_quit = None;
+        self.folderops.import_uses = Uses::Unknown;
         for failure in &ran.failed {
             self.write_failed(
                 trash::Origin::Other,
@@ -2047,10 +2077,10 @@ impl Handpic {
     /// name in the pending style. A held rename cancels the scan, as a held
     /// move to the Trash does, and runs once it has stopped; a listing under
     /// way has its scan canceled as it starts (`opened`). Refused while an
-    /// import runs.
+    /// import under way uses the folder, or has not yet said which it uses.
     pub(crate) fn request_rename(&mut self, path: String, name: String, cx: &mut Context<Self>) {
-        if self.folderops.import_busy() {
-            self.set_step_note(Some(RENAME_REFUSED.to_owned()), cx);
+        if let Some(refusal) = self.folderops.rename_refusal(&path) {
+            self.set_step_note(Some(refusal.to_owned()), cx);
             return;
         }
         let busy = self.resync.busy() || self.gate.in_flight();
@@ -2142,16 +2172,17 @@ impl Handpic {
     /// starts under it: the queued judgment stores, the sidecar writer and the
     /// folder label writes flushed, then the engine's folder rename, which releases the folder
     /// watcher and the tree watches around it. Until it settles, the folder
-    /// and everything under it can be neither opened nor renamed. Refused
-    /// when an import began while it was held; false when it did not start.
+    /// and everything under it can be neither opened nor renamed. Judged
+    /// again as in `request_rename`, since an import can have begun while it
+    /// was held; false when it did not start.
     pub(crate) fn run_rename(&mut self, held: Held, cx: &mut Context<Self>) -> bool {
         let Held { path, name, mark } = held;
-        if self.folderops.import_busy() {
+        if let Some(refusal) = self.folderops.rename_refusal(&path) {
             if let Some(mark) = &mark {
                 self.folderops.pending.clear(mark);
             }
-            self.set_step_note(Some(RENAME_REFUSED.to_owned()), cx);
-            self.record_failed(rename::LABEL, RENAME_REFUSED.to_owned());
+            self.set_step_note(Some(refusal.to_owned()), cx);
+            self.record_failed(rename::LABEL, refusal.to_owned());
             cx.notify();
             return false;
         }
@@ -2541,6 +2572,118 @@ mod tests {
             ui.dir().join("renamed").is_dir(),
             "no renamed folder, step note {note:?}"
         );
+    }
+
+    /// An import's copy under way from `/card`, its folders created; no run
+    /// is behind it.
+    fn importing_into(view: &mut Handpic, destination: &str) {
+        let flow = &mut view.folderops.import;
+        assert!(flow.start());
+        assert!(flow.previewed(Some(1)));
+        let (_, run) = flow.run().unwrap();
+        assert!(flow.started(run));
+        view.folderops.import_uses = Uses::Folders {
+            source: vec!["/card".to_owned()],
+            destinations: vec![destination.to_owned()],
+        };
+    }
+
+    #[test]
+    fn a_folder_the_running_import_does_not_use_is_renamed() {
+        let mut ui = Ui::open();
+        let clicked = expanded_folder(&mut ui);
+        let other = ui.dir().join("other").to_string_lossy().into_owned();
+        ui.update(|view, cx| {
+            importing_into(view, &other);
+            view.request_rename(clicked.clone(), "renamed".into(), cx);
+            assert!(view.gate.in_flight());
+        });
+        ui.wait_until("the rename's end", |view| !view.gate.in_flight());
+        assert!(ui.dir().join("renamed").is_dir());
+        assert!(!Path::new(&clicked).exists());
+        ui.read(|view| assert!(view.folderops.import_busy()));
+    }
+
+    #[test]
+    fn a_folder_the_running_import_uses_is_not_renamed() {
+        let mut ui = Ui::open();
+        let clicked = expanded_folder(&mut ui);
+        let inner = drawn_path(&ui, "inner");
+        ui.update(|view, cx| {
+            importing_into(view, &inner);
+            for path in [&inner, &clicked] {
+                view.step_note = None;
+                view.request_rename(path.clone(), "renamed".into(), cx);
+                assert!(!view.gate.in_flight());
+                assert_eq!(view.step_note.as_deref(), Some(rename::RENAME_USED));
+            }
+        });
+        assert!(Path::new(&inner).is_dir());
+    }
+
+    #[test]
+    fn a_held_rename_of_a_folder_an_import_uses_by_then_is_refused() {
+        let mut ui = Ui::open();
+        let clicked = expanded_folder(&mut ui);
+        ui.update(|view, cx| {
+            view.gate.enter_in_flight();
+            view.request_rename(clicked.clone(), "renamed".into(), cx);
+            assert_eq!(view.gate.waiting(), Some(rename::LABEL));
+            assert!(view.folderops.pending.current().is_some());
+            importing_into(view, &clicked);
+            view.gate.leave_in_flight();
+            view.finished(cx);
+            assert_eq!(view.gate.waiting(), None);
+            assert!(!view.gate.in_flight());
+            assert!(view.folderops.pending.current().is_none());
+            assert_eq!(view.step_note.as_deref(), Some(rename::RENAME_USED));
+        });
+        assert!(Path::new(&clicked).is_dir());
+    }
+
+    #[test]
+    fn a_run_records_the_folders_it_uses_until_it_ends() {
+        let mut ui = Ui::open();
+        let clicked = expanded_folder(&mut ui);
+        let inner = drawn_path(&ui, "inner");
+        let other = ui.dir().join("other").to_string_lossy().into_owned();
+        ui.update(|view, cx| {
+            // A run whose folders are created, then one with none created.
+            for (source, folders, used) in [
+                ("/card".to_owned(), vec![inner.clone()], &clicked),
+                (clicked.clone(), Vec::new(), &clicked),
+            ] {
+                let flow = &mut view.folderops.import;
+                assert!(flow.start());
+                assert!(flow.previewed(Some(1)));
+                let (_, run) = flow.run().unwrap();
+                assert_eq!(view.folderops.import_uses(), Some(&Uses::Unknown));
+                if let Some(opening) = view.import_started(run, vec![source], folders, cx) {
+                    opening.detach();
+                }
+                assert_eq!(
+                    view.folderops.rename_refusal(used),
+                    Some(rename::RENAME_USED)
+                );
+                assert_eq!(view.folderops.rename_refusal(&other), None);
+                view.import_ran(
+                    run,
+                    Imported {
+                        copied: 0,
+                        skipped: 0,
+                        failed: Vec::new(),
+                        canceled: true,
+                        bytes: 0,
+                        elapsed_ms: 0,
+                        folders: Vec::new(),
+                    },
+                    cx,
+                );
+                assert_eq!(view.folderops.import_uses(), None);
+            }
+            assert!(view.folderops.import.start());
+            assert_eq!(view.folderops.import_uses(), Some(&Uses::Unknown));
+        });
     }
 
     #[test]

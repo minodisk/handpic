@@ -653,11 +653,16 @@ title bar, as a window of pages (`Sidecar`, `Culling`, `Keyboard Shortcuts`,
   - **While importing**: flags, ratings and color labels work, in the date
     folder as anywhere, except that a date folder holding only JPEGs is
     view-only (see **JPEG-only folders**), so they apply once it holds a RAW
-    file. `Move to Trash…`, `Delete Permanently…`, Settings, `Rename…`,
+    file. `Move to Trash…`, `Delete Permanently…`, Settings,
     `Rename by Capture Date…`, `Rewrite Sidecars from Index…`,
     `Delete Sidecars…` and `Sequence JPEG Timestamps…` are refused until the
-    run ends, a rename with `Rename… is unavailable while an import runs` on
-    the status line.
+    run ends. `Rename…` works on the folders the import does not use, another
+    date folder included. It is refused for the folders the import copies
+    into and the folders above them, and for the source folder, the folders
+    above it and the folders in it, with
+    `Rename… is unavailable for a folder the running import uses` on the
+    status line. Until the import has created its date folders, every rename
+    is refused with `Rename… is unavailable while an import runs`.
   - **Throughput**: every run writes one line to `Handpic.log` (see
     **Log file**) with the throughput, MB being 10^6 bytes:
     `import: files=120 bytes=5280000000 mb_per_s=41.2 skipped=3 failed=0 canceled=false source=E:\DCIM root=D:\Photos in 128155ms`.

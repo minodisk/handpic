@@ -431,8 +431,8 @@ pub struct View<'a> {
     /// sequencing or import run), else the name of the operation under way
     /// that cannot be canceled.
     pub cancel: Option<Result<Cancel, &'static str>>,
-    /// An import is under way, which refuses a folder rename.
-    pub importing: bool,
+    /// The folders the import under way uses, whose rename it refuses.
+    pub importing: Option<&'a import::Uses>,
     /// A Clear Cache is held, asked or running (`ClearFlow::busy`).
     pub clearing: bool,
 }
@@ -1296,7 +1296,8 @@ fn folder_operation(view: &View, args: &Value, tool: &str) -> Result<Action, Str
 
 /// `rename_folder`, the tree's `Rename…` of the folder `path` to `name`,
 /// whose name the engine checked (`rename::folder_target`), refused while
-/// an import runs. Without `confirm`, it previews while
+/// an import under way uses the folder (`import::Uses`), in the confirming
+/// call too. Without `confirm`, it previews while
 /// `mcpAllowDestructive` is on, else opens the tree's inline rename on the
 /// folder's row with `name` filled in; with it, the rename a preview's `id`
 /// names goes through the gate as a confirmed edit does.
@@ -1308,9 +1309,11 @@ fn rename_folder(view: &View, args: &Value) -> Result<Action, String> {
                 .ok_or("id must be the number a preview returned")
         })
         .transpose()?;
-    if view.importing {
-        return Err(rename::RENAME_REFUSED.into());
-    }
+    let refused = |path: &str| {
+        view.importing
+            .and_then(|uses| uses.rename_refusal(path, IGNORE_CASE))
+            .map_or(Ok(()), |refusal| Err(refusal.to_owned()))
+    };
     if !confirm {
         if id.is_some() {
             return Err("an id goes with confirm: true".into());
@@ -1318,6 +1321,7 @@ fn rename_folder(view: &View, args: &Value) -> Result<Action, String> {
         let path = folder_path(
             given_field(args, "path").ok_or("path must be the folder's absolute path")?,
         )?;
+        refused(&path)?;
         let typed = given_field(args, "name")
             .and_then(Value::as_str)
             .ok_or("name must be the folder's new name")?;
@@ -1363,8 +1367,11 @@ fn rename_folder(view: &View, args: &Value) -> Result<Action, String> {
     match view.pending {
         Some(Pending {
             id: pending,
-            op: op @ Op::Rename { .. },
-        }) if *pending == id => Ok(Action::Run(op.clone())),
+            op: op @ Op::Rename { path, .. },
+        }) if *pending == id => {
+            refused(path)?;
+            Ok(Action::Run(op.clone()))
+        }
         _ => Err(format!(
             "no preview of rename_folder has id {id}; preview again"
         )),
@@ -2467,6 +2474,7 @@ mod tests {
         },
         get_settings, get_status, get_view, not_in_app, previewed, started, tree_reply,
     };
+    use crate::import::Uses;
     use crate::{
         burst::BurstMember,
         context,
@@ -2550,7 +2558,7 @@ mod tests {
             held: false,
             pending: None,
             cancel: None,
-            importing: false,
+            importing: None,
             clearing: false,
         }
     }
@@ -5938,17 +5946,49 @@ mod tests {
                 .unwrap_err()
                 .starts_with("mcp_allow_destructive is off")
         );
-        let importing = View {
-            importing: true,
-            ..view(&[])
+    }
+
+    #[test]
+    fn rename_folder_is_refused_for_a_folder_the_import_under_way_uses() {
+        let pending = Pending {
+            id: 5,
+            op: Op::Rename {
+                path: "/d/a".into(),
+                name: "b".into(),
+            },
         };
+        let uses = |destination: &str| Uses::Folders {
+            source: vec!["/card".into()],
+            destinations: vec![destination.into()],
+        };
+        let during = |uses: &Uses, args: Value| {
+            let importing = View {
+                settings: &ALLOW_DESTRUCTIVE,
+                pending: Some(&pending),
+                importing: Some(uses),
+                ..view(&[])
+            };
+            ask("rename_folder", args, &importing)
+        };
+        let preview = json!({ "path": "/d/a", "name": "b" });
+        let confirm = json!({ "id": 5, "confirm": true });
+        for args in [&preview, &confirm] {
+            assert_eq!(
+                during(&Uses::Unknown, args.clone()),
+                Err("Rename\u{2026} is unavailable while an import runs".into())
+            );
+            assert_eq!(
+                during(&uses("/d/a/2026"), args.clone()),
+                Err("Rename\u{2026} is unavailable for a folder the running import uses".into())
+            );
+        }
         assert_eq!(
-            ask(
-                "rename_folder",
-                json!({ "path": "/d/a", "name": "b" }),
-                &importing
-            ),
-            Err("Rename\u{2026} is unavailable while an import runs".into())
+            during(&uses("/d/c"), preview),
+            Ok(Some(Action::Preview(pending.op.clone())))
+        );
+        assert_eq!(
+            during(&uses("/d/c"), confirm),
+            Ok(Some(Action::Run(pending.op.clone())))
         );
     }
 }

@@ -6838,7 +6838,7 @@ impl Handpic {
                 held: this.gate.waiting().is_some(),
                 pending: this.mcp_pending.as_ref(),
                 cancel: this.cancel_of(),
-                importing: this.folderops.import_busy(),
+                importing: this.folderops.import_uses(),
                 clearing: this.clear.busy(),
             }
         }

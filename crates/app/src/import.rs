@@ -5,6 +5,8 @@
 use handpic_engine::import::{Preview, Ran};
 
 use crate::context::shown_path;
+use crate::rename::{RENAME_REFUSED, RENAME_USED};
+use crate::tree::relation;
 
 /// The operation's name, the dialog's title.
 pub const LABEL: &str = "Import";
@@ -184,6 +186,42 @@ pub enum Dismiss {
     /// Cancel the run under way; its end closes the dialog.
     Cancel,
     None,
+}
+
+/// The folders the import under way uses, which a folder rename must leave
+/// alone.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub enum Uses {
+    /// Not known until the run has created its destination folders.
+    #[default]
+    Unknown,
+    Folders {
+        /// The source folder in each of its spellings.
+        source: Vec<String>,
+        /// The destination folders the run created.
+        destinations: Vec<String>,
+    },
+}
+
+impl Uses {
+    /// Why the folder `path` cannot be renamed now: any folder while the
+    /// used ones are unknown, then a destination or an ancestor of one, and
+    /// the source, an ancestor of it or a folder under it.
+    pub fn rename_refusal(&self, path: &str, ignore_case: bool) -> Option<&'static str> {
+        let Self::Folders {
+            source,
+            destinations,
+        } = self
+        else {
+            return Some(RENAME_REFUSED);
+        };
+        let holds = |used: &String| relation(used, path, ignore_case).is_some();
+        let used = destinations.iter().any(holds)
+            || source
+                .iter()
+                .any(|source| holds(source) || relation(path, source, ignore_case).is_some());
+        used.then_some(RENAME_USED)
+    }
 }
 
 /// The flow of one import, from the tree's menu item to the run's end. The
@@ -622,6 +660,79 @@ mod tests {
         for ran in [plain, mixed, canceled] {
             assert_eq!(done_notification(&ran, false).unwrap().1, done_status(&ran));
         }
+    }
+
+    fn uses(source: &str, destinations: &[&str]) -> Uses {
+        Uses::Folders {
+            source: vec![source.to_owned()],
+            destinations: destinations.iter().map(|d| (*d).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn every_rename_is_refused_until_the_used_folders_are_known() {
+        assert_eq!(
+            Uses::default().rename_refusal("/elsewhere", false),
+            Some(RENAME_REFUSED)
+        );
+    }
+
+    #[test]
+    fn a_rename_is_refused_only_for_a_folder_the_import_uses() {
+        let uses = uses(
+            "/media/card/DCIM",
+            &["/photos/2026/2026-10-24", "/photos/2026/2026-10-25"],
+        );
+        for path in [
+            "/photos/2026/2026-10-24",
+            "/photos/2026/2026-10-25",
+            "/photos/2026",
+            "/photos",
+            "/",
+            "/media/card/DCIM",
+            "/media/card",
+            "/media",
+            "/media/card/DCIM/100MSDCF",
+        ] {
+            assert_eq!(
+                uses.rename_refusal(path, false),
+                Some(RENAME_USED),
+                "{path}"
+            );
+        }
+        for path in [
+            "/photos/2026/2026-10-24/selects",
+            "/photos/2026/2026-10-23",
+            "/photos/2026/2026-10-2",
+            "/photos/2026b",
+            "/media/card/DCIM2",
+            "/media/card/PRIVATE",
+            "/home/me",
+        ] {
+            assert_eq!(uses.rename_refusal(path, false), None, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_used_folder_in_another_case_is_refused_only_when_case_is_ignored() {
+        let uses = uses("/media/Card", &["/Photos/2026"]);
+        for path in ["/photos", "/PHOTOS/2026", "/media/card", "/media/card/DCIM"] {
+            assert_eq!(uses.rename_refusal(path, true), Some(RENAME_USED), "{path}");
+            assert_eq!(uses.rename_refusal(path, false), None, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_used_folder_in_another_windows_spelling_is_refused() {
+        let uses = uses(r"E:\DCIM", &[r"C:\Photos\2026\2026-10-24"]);
+        for path in ["c:/Photos/2026/", r"C:\", "e:/DCIM/", r"e:\DCIM\100MSDCF"] {
+            assert_eq!(
+                uses.rename_refusal(path, false),
+                Some(RENAME_USED),
+                "{path}"
+            );
+        }
+        assert_eq!(uses.rename_refusal("c:/Photos/2025/", false), None);
     }
 
     fn running() -> (ImportFlow, u64) {

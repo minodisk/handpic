@@ -247,6 +247,7 @@ impl RenamesInFlight {
 pub const RENAMING: &str = "A folder is being renamed; try again in a moment.";
 pub const RENAME_CANCELED: &str = "Rename\u{2026} was canceled";
 pub const RENAME_REFUSED: &str = "Rename\u{2026} is unavailable while an import runs";
+pub const RENAME_USED: &str = "Rename\u{2026} is unavailable for a folder the running import uses";
 /// The gate's label of a held rename.
 pub const LABEL: &str = "Rename\u{2026}";
 
