@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.0](https://github.com/minodisk/handpic/compare/v2.7.1...v2.8.0) (2026-12-26)
+
+
+### Features
+
+* **app:** allow folder renames an import does not touch ([#1432](https://github.com/minodisk/handpic/issues/1432)) ([d8adc89](https://github.com/minodisk/handpic/commit/d8adc897f38d53249cff11ecbfee985f0100c038))
+
 ## [2.7.1](https://github.com/minodisk/handpic/compare/v2.7.0...v2.7.1) (2026-12-20)
 
 
