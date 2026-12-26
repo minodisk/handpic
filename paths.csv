@@ -813,3 +813,13 @@ date,path,count,uniques
 2026-12-25,"/minodisk/handpic/pull/1374",2,2
 2026-12-25,"/minodisk/handpic/pulls",11,1
 2026-12-25,"/minodisk/handpic/releases/tag/v2.7.1",4,3
+2026-12-26,"/minodisk/handpic",35,25
+2026-12-26,"/minodisk/handpic/blob/main/CLAUDE.md",1,1
+2026-12-26,"/minodisk/handpic/blob/main/README.ja.md",1,1
+2026-12-26,"/minodisk/handpic/blob/main/crates/app/icons/128x128@2x.png",1,1
+2026-12-26,"/minodisk/handpic/blob/main/docs/agents/app.md",1,1
+2026-12-26,"/minodisk/handpic/blob/main/docs/humans/cameras.md",1,1
+2026-12-26,"/minodisk/handpic/blob/main/docs/humans/performance.ja.md",1,1
+2026-12-26,"/minodisk/handpic/pull/1374",2,2
+2026-12-26,"/minodisk/handpic/pulls",11,1
+2026-12-26,"/minodisk/handpic/releases/tag/v2.7.1",4,3
