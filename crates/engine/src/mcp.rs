@@ -1597,7 +1597,9 @@ impl Companion {
         preview with an `id`, which a second call with that `id` and `confirm: true` runs; \
         otherwise the tree's rename field opens on the folder (which the tree must show) with \
         `name` filled in, and the user confirms with Enter. Waits for a scan under way; \
-        refused while an import runs. Use only when the user asks."
+        refused while a running import uses the folder (its source, or a folder it copies \
+        into, or one above either), and for every folder until the import has created the \
+        folders it copies into. Use only when the user asks."
     )]
     async fn rename_folder(&self, Parameters(args): Parameters<RenameArgs>) -> CallToolResult {
         self.checked_call("rename_folder", move || rename_request(args))

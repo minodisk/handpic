@@ -1897,8 +1897,10 @@ confirm is refused with `a folder operation is under way`
 `rename_folder` is the tree's inline `Rename…` with the name given: the
 engine checks the folder and the name with `rename::folder_target`
 (`check_name`, a root, a name already taken), the companion refuses an
-unchanged name (`rename::confirm_name`) and a rename while an import runs
-(`RENAME_REFUSED`). While `mcpAllowDestructive` is on it is an
+unchanged name (`rename::confirm_name`) and, in the preview and the
+confirming call alike, a rename the import under way refuses
+(`import::Uses::rename_refusal`: `RENAME_USED` for a folder it uses,
+`RENAME_REFUSED` for every folder until its destination folders exist). While `mcpAllowDestructive` is on it is an
 `Op::Rename` previewed as a `Pending`, whose confirm (refused while the gate
 holds an operation, which `gate_request` would drop) runs `request_rename`,
 the inline edit's own tail: run at once, or held with the row's pending
@@ -6457,7 +6459,12 @@ the backdrop's condition and the gate's `Held` variant.
   brings it back, Escape on it steps aside again and Cancel cancels. While
   the flow is busy, `FolderOps::busy` keeps the settings, the trash dialog
   and the other folder flows shut;
-  `import_busy` is the flag the folder rename refuses on.
+  the folder rename is refused only for a folder the import uses
+  (`FolderOps::import_uses`, `import::Uses::rename_refusal`): a destination
+  folder the run created or an ancestor of one, or the source, an ancestor of
+  it or a folder under it. `import_started` records them and `import_ran`
+  drops them; until then (`Uses::Unknown`) every rename is refused. The copy
+  does not recreate a folder renamed under it, so the rest would fail.
 - Rule: a quit mid-import sets the flag and waits for nothing: the copy
   removes the temp file of the file in flight when it sees the flag, but a
   process that exits first can leave that file under its `.handpic-tmp` name in
@@ -6666,8 +6673,8 @@ selection; `rename.rs` is the pure part (`commit`, `edit_outcome`,
   mark cleared and says `Rename… was canceled` (not when a re-edit of the
   same folder replaced it); an open drops it the same way and puts the note
   in the status after its listing (`note_after`). Typing the real name back
-  on the pending row discards it; an import under way refuses it, when
-  confirmed and again when it drains.
+  on the pending row discards it; an import under way that uses the folder
+  refuses it, when confirmed and again when it drains.
 - Rule: the run is the date rename's: in flight with `Resync::hold`, the
   stores and the writer drained, the engine's `rename_folder` with the
   canonical path computed before and after, then `folder_renamed`; a refusal
