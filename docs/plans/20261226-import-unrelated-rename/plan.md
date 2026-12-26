@@ -167,3 +167,6 @@ without a failure.
   copy thread, and stretching the copy is a load test this host must not run.
 
 ## Progress
+
+- (2026-12-26) Step 1 complete, except the manual check on Windows that is
+  still pending, as `learnings.md` records.

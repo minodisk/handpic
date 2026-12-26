@@ -2642,6 +2642,51 @@ mod tests {
     }
 
     #[test]
+    fn a_run_records_the_folders_it_uses_until_it_ends() {
+        let mut ui = Ui::open();
+        let clicked = expanded_folder(&mut ui);
+        let inner = drawn_path(&ui, "inner");
+        let other = ui.dir().join("other").to_string_lossy().into_owned();
+        ui.update(|view, cx| {
+            // A run whose folders are created, then one with none created.
+            for (source, folders, used) in [
+                ("/card".to_owned(), vec![inner.clone()], &clicked),
+                (clicked.clone(), Vec::new(), &clicked),
+            ] {
+                let flow = &mut view.folderops.import;
+                assert!(flow.start());
+                assert!(flow.previewed(Some(1)));
+                let (_, run) = flow.run().unwrap();
+                assert_eq!(view.folderops.import_uses(), Some(&Uses::Unknown));
+                if let Some(opening) = view.import_started(run, vec![source], folders, cx) {
+                    opening.detach();
+                }
+                assert_eq!(
+                    view.folderops.rename_refusal(used),
+                    Some(rename::RENAME_USED)
+                );
+                assert_eq!(view.folderops.rename_refusal(&other), None);
+                view.import_ran(
+                    run,
+                    Imported {
+                        copied: 0,
+                        skipped: 0,
+                        failed: Vec::new(),
+                        canceled: true,
+                        bytes: 0,
+                        elapsed_ms: 0,
+                        folders: Vec::new(),
+                    },
+                    cx,
+                );
+                assert_eq!(view.folderops.import_uses(), None);
+            }
+            assert!(view.folderops.import.start());
+            assert_eq!(view.folderops.import_uses(), Some(&Uses::Unknown));
+        });
+    }
+
+    #[test]
     fn a_label_chosen_just_before_a_rename_follows_the_folder() {
         let mut ui = Ui::open();
         let clicked = expanded_folder(&mut ui);
