@@ -863,3 +863,13 @@ date,path,count,uniques
 2026-12-30,"/minodisk/handpic/releases",3,1
 2026-12-30,"/minodisk/handpic/releases/tag/v2.7.1",6,4
 2026-12-30,"/minodisk/handpic/security",2,2
+2026-12-31,"/minodisk/handpic",60,30
+2026-12-31,"/minodisk/handpic/blob/main/docs/humans/performance.md",2,2
+2026-12-31,"/minodisk/handpic/commits/main",3,1
+2026-12-31,"/minodisk/handpic/discussions",6,2
+2026-12-31,"/minodisk/handpic/issues",4,2
+2026-12-31,"/minodisk/handpic/pull/1374",2,2
+2026-12-31,"/minodisk/handpic/pulls",10,2
+2026-12-31,"/minodisk/handpic/releases",5,2
+2026-12-31,"/minodisk/handpic/releases/tag/v2.7.1",6,4
+2026-12-31,"/minodisk/handpic/security",2,2
